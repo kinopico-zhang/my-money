@@ -13,9 +13,9 @@
   transition: transform .3s cubic-bezier(.32,.72,.35,1);    /* 推入层同款缓出曲线 */
   padding-left: 18px; padding-right: 18px;
   /* 紧凑版 (2.0, 用户令「排布紧凑, 不要上下滚动的元素」): 整层一屏装下 —
-     flex 竖排, 键盘坐底, 类别格吃剩余高 (对齐拉伸); 自建类别塞爆 4 行时
-     格子是唯一的泄压阀 (自己滚), 下拽关层手势在层顶全程有效 (solid() 看
-     格子 scrollTop); 横向裁切兼裁横划换页的出屏影子页 */
+     flex 竖排, 键盘坐底, 类别格 5×3 常显吃剩余高 (行高 1fr 摊开, 15 枚
+     封顶永不滚 — 溢出阀已退役), 下拽关层手势全程归关层; 横向裁切兼裁
+     横划换页的出屏影子页 */
   display: flex; flex-direction: column;
   overflow: hidden;
 }
@@ -76,10 +76,10 @@ body[data-kind="income"] { --kind: var(--green); }
   background: var(--surface-2); border-radius: 14px; padding: 7px 14px;
 }
 .amt-cat { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px;
-  margin-left: max(0px, calc((100% + 16px) / 8 - 34px)); }
-  /* ↑ 圆心对准下面类别格第一列 (2.0 四列格): 格子列宽随屏宽走, 这里用同一道算式
-       (列距共 12px, 半列 - 半图标 40/2); 井的左右衬 14px 让 % 基准比格子坐标系
-       窄了 28px, +16px 补回 */
+  margin-left: max(0px, calc((100% + 12px) / 10 - 34px)); }
+  /* ↑ 圆心对准下面类别格第一列 (2.0 二轮五列格): 格子列宽随屏宽走, 这里用同一道算式
+       (列距共 16px, 半列 - 半图标 40/2); 井的左右衬 14px 让 % 基准比格子坐标系
+       窄了 28px, +12px 补回 */
 .amt-cat:active .ci { filter: brightness(.82); }   /* 按下: 色块压暗一档 (牌自己没底色, 反馈靠图标) */
 .amt-ic {                    /* 类别井: 只管占位 (40 方, 与类别格同尺寸) —
                                 圆底在 svg 里 (平时暗井, 选中随 --sel 翻本色) */
@@ -108,19 +108,21 @@ body[data-kind="income"] { --kind: var(--green); }
                                    立得住, 跟主页账目行同一个色路) */
   font-size: 38px; font-weight: 700; font-variant-numeric: tabular-nums;
 }
-/* 类别格: 4 列常见格 (2.0 挖财版式), 方向色的色块图标 (支出红/收入绿);
-   紧凑版吃层里剩余的高 (flex:1 — 上下都定死时格子摊余下的), 内容顶对齐,
-   溢出 (自建类别塞爆 4 行) 才自己滚 */
+/* 类别格: 5×3 常见格 (2.0 二轮, 用户令「类别改成 5*3, 不要上下拖动, 就在
+   页面上显示」), 方向色的色块图标 (支出红/收入绿); 15 枚封顶整满常显 —
+   溢出阀退役, 行高 1fr 把剩余的高摊进三行 (格子呼吸开, 内容在格里垂直
+   居中), 全量类别走「选类别」树 */
 .cat-tiles {
-  display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px 4px;
-  flex: 1; min-height: 0; align-content: start;
-  overflow-y: auto; overscroll-behavior-y: contain;
+  display: grid; grid-template-columns: repeat(5, 1fr); gap: 9px 4px;
+  grid-auto-rows: 1fr; flex: 1; min-height: 0;
   margin-bottom: 6px;
   will-change: transform;         /* 横划跟手要逐帧 translateX: 提前上合成层,
   逐帧改 transform 不再走主线程重绘 (2026-10-02 用户报「滑动有抖动」的主源);
-  影子页同用本类, 一处声明两页都吃到 */
+  影子页同用本类, 一处声明两页都吃到 — 影子的高由 JS 摆位时钉死 (1fr 行
+  遇绝对定位的不定高盒子会塌, 真页影子就错位了) */
 }
-.cat-tiles .tile { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+.cat-tiles .tile { display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 5px; }   /* 行被 1fr 拉高后内容居中 (顶对齐会全浮上沿) */
 .cat-tiles .ti {              /* 类别井: 只管占位 (40 方) — 圆底在 svg 里 */
   width: 40px; height: 40px;
 }

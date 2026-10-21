@@ -36,7 +36,7 @@ def test_entry_sheet_fullscreen_geometry():
     """记一笔 = 全屏层 (2.0): 底部滑升盖满屏 / 关 = 滑降 (推入层同款曲线);
     白底一路铺到 y=0 — iOS 顶带成「深色状态栏」观感 (亮色绕带总策略), 内容
     (把手) 钉在 --top-clear 之下; 底部浮层的圆角顶盖/软影/高度上限退役。
-    类别格同批换 4 列 (挖财版式)。"""
+    类别格同批 5×3 常显 (2.0 二轮: 不滚, 就在页面上显示)。"""
     blk = _SHEET_CSS.split("#sheet {")[1].split("}")[0]    # #sheet 规则块本体
     assert "position: fixed; top: 0; bottom: 0; left: 0; right: 0;" in blk
     assert "transform: translateY(102%);" in blk \
@@ -45,12 +45,14 @@ def test_entry_sheet_fullscreen_geometry():
         and "max-height" not in blk
     assert "padding: calc(var(--top-clear) + 4px) 0 2px;" in _SHEET_CSS
     #    ↑ 把手顶衬钉在带下 (全屏层自己填带, 内容不进带); 下滑关闭的把手
-    assert "grid-template-columns: repeat(4, 1fr); gap: 9px 4px;" in _SHEET_CSS
+    tiles = _SHEET_CSS.split(".cat-tiles {")[1].split("}")[0]   # 类别格规则块本体
+    assert "grid-template-columns: repeat(5, 1fr); gap: 9px 4px;" in tiles
     # 紧凑批 (2.0, 用户令「排布紧凑, 不要上下滚动的元素」): 整层 flex 竖排
-    # 不再整层滚, 类别格吃剩余高 + 溢出才是唯一的滚体; 键盘 sticky 吸底
-    # 退役 (flex 列末位天然坐底)
+    # 不再整层滚; 二轮类别格 5×3 常显 (行高 1fr 摊满剩余高, 溢出阀退役),
+    # 键盘 sticky 吸底退役 (flex 列末位天然坐底)
     assert "display: flex; flex-direction: column;" in _SHEET_CSS \
-        and "flex: 1; min-height: 0; align-content: start;" in _SHEET_CSS \
+        and "grid-auto-rows: 1fr; flex: 1; min-height: 0;" in tiles \
+        and "overflow-y" not in tiles \
         and "flex: none; z-index: 5;" in _PAD_CSS \
         and "position: sticky" not in _PAD_CSS
 

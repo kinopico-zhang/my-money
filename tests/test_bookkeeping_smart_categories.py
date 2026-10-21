@@ -44,11 +44,11 @@ def test_note_match_wiring():
 
 
 def test_tiles_ranking_wiring():
-    """格子排序接线: chipsHtml 消费 rankCategories 全排序切前 16 格 (2.0 四列 4×4 整满),
-    影子页同走 chipsHtml 一副排序; 手排清单退役 (wiring 测试另钉 not in)。"""
+    """格子排序接线: chipsHtml 消费 rankCategories 全排序切前 15 格 (2.0 二轮
+    5×3 常显整满), 影子页同走 chipsHtml 一副排序; 手排清单退役 (wiring 测试另钉 not in)。"""
     assert "function catOptions(kind)" in _JS
     assert "rankCategories(entries, kind, new Set(byKey.keys()), todayStr())" in _JS
-    assert ".slice(0, 16)" in _JS
+    assert ".slice(0, 15)" in _JS
 
 
 def test_meal_preselect_and_load_order():
@@ -60,4 +60,4 @@ def test_meal_preselect_and_load_order():
     assert 'bookkeeping-categorizer.js?v=1' in _HTML
     assert _HTML.index("amount-calculator.js?v=1") < _HTML.index("bookkeeping-categorizer.js?v=1")
     assert _HTML.index("bookkeeping-categorizer.js?v=1") < _HTML.index("bookkeeping-state.js")
-    assert 'bookkeeping-entry-sheet.js?v=35' in _HTML
+    assert 'bookkeeping-entry-sheet.js?v=36' in _HTML

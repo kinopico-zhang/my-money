@@ -1,6 +1,6 @@
 // bookkeeping-entry-sheet — My Money 记/改一笔 (底部弹层):
 // 顶部收入/支出标签页 + 金额行类别牌 (点开弹类别树选层: 大类手风琴, 点开才见小类)
-// + 4×4 类别格 (2.0 挖财四列; 热度排: 时间窗内频率倒排 → 窗外 LRU → 树序垫底)
+// + 5×3 类别格 (2.0 二轮: 常显不滚; 热度排: 时间窗内频率倒排 → 窗外 LRU → 树序垫底)
 // + 时间 iOS 闹钟式拨轮 (日期/时/分三列; 周期账的开始/结束/入账时刻也借
 //   它拨 — 收列换副面孔) + 标签列表层
 // (单选一枚选中即收, 创建时间新→旧, 顶部可打新标签) + 备注浮层输入
@@ -158,7 +158,7 @@ function chipsHtml(kind, cat) {     // 格子页 html (真页与横划跟手的�
   // 热度排 (2026-10-02 用户点名「lru + 时间窗, 窗口内按频率倒排」): 近 90 天记得多
   //的在前, 窗外但最近用过的随后, 从没记过的树序垫底 — 手排清单退役, 常用的自己会升上来
   return rankCategories(entries, kind, new Set(byKey.keys()), todayStr())
-    .slice(0, 16).map(val =>     // 4×4 整满 (2.0 四列格); 全量类别走「选类别」树
+    .slice(0, 15).map(val =>     // 5×3 常显整满 (2.0 二轮: 格子不滚); 全量类别走「选类别」树
       `<button class="tile${cat === val ? " on" : ""}" data-cat="${esc(val)}">` +
       `<span class="ti">${catIcon(val, kind)}</span><span class="tn">${esc(byKey.get(val))}</span></button>`).join("");
 }
@@ -496,16 +496,12 @@ function closeSheet() {
    按住任意部位下拽关层 (把手那一条走 pointer 版还带点一下关, 这里让给它)。
    横划是跟手的: 定轴后格子跟着指尖走, 对面那页从边上同步滑进来, 松手拖过小半屏
    (或甩得够快) 才真换、不过线弹回; 划/拽过的那一下点击当场吃掉 (不顺着误触格子);
-   层内容超高的机器下拽让给滚动。 */
+   类别格 5×3 常显不滚 (2.0 二轮, 15 枚封顶) — 层里没有滚体, 下拽全程归关层。 */
 (() => {
   const sheet = $("#sheet");
   let x0 = null, y0 = 0, axis = "", dy = 0, ate = false;
-  // 紧凑版 (2.0): 层本体从不滚 (overflow hidden), 唯一可能超高的是类别格 —
-  // 格子滚到顶 (scrollTop 归零) 下拽就归关层, 底下还有货时先让格子滚
-  const solid = () => {
-    const tiles = $("#cat-tiles");
-    return !tiles || tiles.scrollTop < 1;
-  };
+  // 紧凑版 (2.0 二轮): 层本体从不滚 (overflow hidden), 类别格 15 枚封顶
+  // 常显也不滚 — 原 solid() 看门 (滚到顶才许关) 随格子溢出阀一起退役
   const settle = () => { x0 = null; axis = ""; dy = 0; };
 
   let drag = null;               // 横划拖动中: {target/live/dir/anchorX/lastX/lastT/vx/px/tiles/w/ghost}
@@ -533,6 +529,7 @@ function closeSheet() {
       catGhost.style.top = tiles.offsetTop + "px";
       catGhost.style.left = tiles.offsetLeft + "px";
       catGhost.style.width = drag.w + "px";
+      catGhost.style.height = tiles.offsetHeight + "px";   // 行高 1fr 遇不定高会塌, 拿真格的盒高钉死
       catGhost.style.transition = "none";
       catGhost.style.transform = `translateX(${-drag.dir * drag.w}px)`;
       catGhost.hidden = false;
@@ -595,7 +592,7 @@ function closeSheet() {
       axis = "x";                                   // 先定轴向, 定了不反悔
       dragStart(dx < 0 ? "expense" : "income", t, e.timeStamp);   // 左划支出, 右划收入
     } else if (!axis && dy > 12 && dy > Math.abs(dx)) {
-      axis = solid() ? "y" : "scroll";              // 超高时这层在滚, 下拽不抢
+      axis = "y";                                   // 层里没有滚体, 下拽全程归关层
     }
     if (axis === "y") {
       e.preventDefault();                           // 这层拽走: 不让 iOS 顺势橡皮筋

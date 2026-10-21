@@ -86,19 +86,20 @@ def test_row_click_direct_edit():
         and '$("#sheet-copy").hidden = !editingId;' in sheet
     # 删除照旧两道闸 (dc-ok 确认); 空栈收层保险仍在 (push 侧)
     assert "keep = Math.max(keep, 0);" in push
-    # 紧凑版整层不滚: flex 竖排 + 类别格是唯一的泄压阀 (自己滚), 下拽关层
-    # 手势全程有效 — solid() 看格子 scrollTop (层本体从不滚)
+    # 紧凑版整层不滚: flex 竖排, 类别格 5×3 常显摊满 (行高 1fr, 溢出阀
+    # 退役 — 15 枚封顶) — 下拽关层手势全程有效 (solid() 看门随格子不滚退役)
+    tiles = sheet_css.split(".cat-tiles {")[1].split("}")[0]
     assert "display: flex; flex-direction: column;" in sheet_css \
-        and "flex: 1; min-height: 0; align-content: start;" in sheet_css \
-        and "overflow-y: auto; overscroll-behavior-y: contain;" in sheet_css
-    assert "const solid = () => {" in sheet and "tiles.scrollTop < 1;" in sheet
+        and "grid-auto-rows: 1fr;" in tiles \
+        and "overflow-y" not in tiles
+    assert "const solid" not in sheet and 'axis = "y";' in sheet
     assert "position: sticky" not in _static("css/bookkeeping-amount-pad.css")
     # 备注从独占一行收成胶囊挤进字段行 (.note-line 退役)
     assert "note-line" not in html and ".note-line" not in sheet_css \
         and 'class="field note" id="note-btn"' in html \
         and ".field.note { flex: 1 1 auto; }" in sheet_css
     # 版本钉: 整批升号
-    assert 'bookkeeping-entry-sheet.js?v=35' in html \
+    assert 'bookkeeping-entry-sheet.js?v=36' in html \
         and 'bookkeeping-search.js?v=2' in html \
         and 'bookkeeping-push.js?v=19' in html \
         and 'bookkeeping-ledger.js?v=6' in html \
