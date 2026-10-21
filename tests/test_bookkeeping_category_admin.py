@@ -195,6 +195,6 @@ def test_categories_js_wiring():
     assert "setCatColors(tree);" in _static("bookkeeping-categories.js")  # 改色即重灌
     html = _static("bookkeeping.html")      # 图标库/同步/开局脚本只随主页装 (层视图同吃)
     assert "category-icons.js?v=21" in html and \
-           "bookkeeping-sync.js?v=8" in html and "bookkeeping-boot.js?v=12" in html
+           "bookkeeping-sync.js?v=8" in html and "bookkeeping-boot.js?v=13" in html
     css = _static("css/bookkeeping-panes.css")
     assert "pointer-events: none" in css   # 1.7.1: 压暗层不挡点击 (1.7.0 丢了这句, 点大类点不动)

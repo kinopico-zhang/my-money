@@ -73,9 +73,9 @@ def test_bookkeeping_page_has_amount_keyboard():
     顶部收入/支出是标签页不是按钮; 金额行类别牌 (readonly 金额框, 只由键盘写入; 不带人民币符号, 类别牌选上亮本色线稿); 类别格 4×4 热度排
     (时间窗内频率倒排 → 窗外 LRU → 没记过的树序垫底; 没选类别时没写备注按钟点预选餐段; 全量类别走「选类别」树)
     (全部类别点「选类别」弹类别树手风琴选层 (大类标题带图标), 没子类的大类带图标铺成一级行直选),
-    图标圆底平时暗井, 线稿未选中灰、选中翻本色圆底压白线稿 (1.5.2 改款); 备注独占一行 (无边框样, 点开弹 rides 系统键盘的浮层输入:
-    从行原位升起、数字键盘让位、页面不动、贴键盘上方垫不透底, 无完成钮 — 系统键盘回车/点别处收),
-    时间/标签并一行收瘦 (胶囊不描边, 底色自分), 时间点开是 iOS 闹钟式拨轮 (日期/时/分),
+    图标圆底平时暗井, 线稿未选中灰、选中翻本色圆底压白线稿 (1.5.2 改款); 备注收成胶囊挤进字段行 (紧凑批, 点开弹 rides 系统键盘的浮层输入:
+    从胶囊原位升起、数字键盘让位、页面不动、贴键盘上方垫不透底, 无完成钮 — 系统键盘回车/点别处收),
+    时间/标签/备注/周期并一行收瘦 (胶囊不描边, 底色自分), 时间点开是 iOS 闹钟式拨轮 (日期/时/分),
     标签收进牌里点开弹列表 (单选一枚, 选中即收; 创建时间倒排); 全程禁双指缩放;
     把手下拉关闭 + 整层手势 (左右划换收支只换类别, 任意部位下拽关层);
     顶部 My Money 菜单撤了 (页面从同步状态条起 — 垫高让开状态栏; 更新日志/退出登录留在更新日志页);
@@ -109,7 +109,7 @@ def test_bookkeeping_page_has_amount_keyboard():
     assert 'id="amt-cat-ic"' in html and 'id="amt-cat-name"' in html   # 金额行类别牌
     assert 'class="cur"' not in html and ".amt-line .cur" not in css   # 人民币符号撤了
     assert 'id="cat-pick"' in html and 'id="cp-list"' in html   # 类别树选层 (点「选类别」弹)
-    assert 'position: sticky; bottom: 0' in css   # 键盘常驻吸底
+    assert "flex: none; z-index: 5;" in css   # 键盘坐 flex 列末位 (紧凑批: 层不滚, sticky 吸底退役)
     assert 'id="brand-menu"' not in html and "/static/menu-user.js" not in html   # 顶部菜单撤了
     assert "padding: var(--top-clear) 14px 7px;" in css   # 同步条垫高让开状态栏 (顶栏没了它顶头);
     #    独立模式钉 --top-clear 之下 — 系统模糊带里不留常驻内容 (my-music 同款)
@@ -122,8 +122,8 @@ def test_bookkeeping_page_has_amount_keyboard():
     assert 'kind === "income" ? "var(--icon-green)" : "var(--icon-red)"' in icons \
         and "function catColor(" in icons and "#e0554d" not in icons
     #    ↑ 线稿跟收支方向走 (支出柔红/收入柔绿 — 图标专用降饱和档, 高饱和红绿太跳; 一类一色色板撤了), --sel 兜底链盖 --icon-tint
-    assert ".note-line {" in css and ".note-t.empty { color: var(--ink-3); }" in css
-    #    ↑ 备注行: 无边框样, 空时灰提示
+    assert ".field.note { flex: 1 1 auto; }" in css \
+        and ".note-t.empty { color: var(--ink-3); }" in css   # 备注胶囊 (紧凑批收进字段行)
     assert "#note-kb {" in css and "#note-kb[hidden] { display: none; }" in css
     #    ↑ 备注浮层输入 (rides 系统键盘)
     assert "#note-kb::after" in css and "height: var(--shell-h, 100dvh);" in css
@@ -142,7 +142,7 @@ def test_bookkeeping_page_has_amount_keyboard():
     # 时间: 与标签并一行 (备注独占上一行, 点开弹 rides 系统键盘的浮层输入), 名字缩进提示字; 点时间牌弹 iOS 闹钟式拨轮 (日期/时/分)
     assert 'class="row2 one"' in html
     assert 'id="when-btn"' in html and 'id="when-label"' in html
-    assert 'class="note-line"' in html and 'id="note-btn"' in html
+    assert 'class="field note" id="note-btn"' in html
     assert 'id="note-kb"' in html and 'id="f-note"' in html
     assert 'placeholder="输入备注..."' in html
     assert 'id="f-when"' not in html and "datetime-local" not in html  # 系统时间控件退场
@@ -181,7 +181,7 @@ def test_bookkeeping_sheet_kind_colors_and_pad():
     #    ↑ 选中翻本色圆底压白线稿 (1.5.2 续: 底 = 行内 --cc 压深一档, 休眠 --sel 钩子启用)
     assert "--icon-tint: #F6F6F6;" in css \
         and ".ci-ring" not in css   # 未选中圆底 = 浅井一枚 (红/绿淡底撤), 边框规则整个撤掉
-    assert "margin-left: max(0px, calc((100% + 16px) / 8 - 36px));" in css   # 圆心对齐格子第一列 (2.0 四列)
+    assert "margin-left: max(0px, calc((100% + 16px) / 8 - 34px));" in css   # 圆心对齐格子第一列 (图标 44→40)
     assert ".cal-day .e { color: var(--red); }" in css   # 日历每天支出柔红
     assert "font-weight: 650; font-variant-numeric: tabular-nums;\n  color: var(--red);" in css
     #    ↑ 日历格/账目行支出柔红 (收入 .in/.i 盖绿) — 与记一笔同一个色路

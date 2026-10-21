@@ -9,7 +9,7 @@
 /* ---------- 主页流水 + 钉顶顶栏接线 (装在最后: bindEntryList 住
    entry-sheet / pushView 住 push, 都比 render 晚几辆 — 跨模块的顶层
    调用只能放这) ---------- */
-// 行机器 (左滑删除/点行进账单详情) 绑在列表容器上; 哨兵钉视口 (主页的
+// 行机器 (左滑删除/点行直开编辑) 绑在列表容器上; 哨兵钉视口 (主页的
 // 滚动本体是窗口, root 不给 = 视口)
 bindEntryList($("#hf-list"));
 new IntersectionObserver(es => {

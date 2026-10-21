@@ -111,7 +111,7 @@ def test_home_feed_windowing_and_day_group():
     """流水懒加载 (与明细层同思路但单向): HF_CHUNK 一批, 哨兵钉视口 (主页的
     滚动本体是窗口本身); 数据签名不变不重建 (滚位天然保住), 变了重建后先喂
     到原深度再还滚位; dayGroupHtml 是日组的单源模板 (明细层逐日档同一副,
-    行渲染函数可注入); 行机器 = bindEntryList (左滑删/点行进账单详情)。"""
+    行渲染函数可注入); 行机器 = bindEntryList (左滑删/点行直开编辑)。"""
     render = _static("bookkeeping-render.js")
     assert "const HF_CHUNK = 10;" in render
     assert "function dayGroupHtml(date, items, rowHtml) {" in render \

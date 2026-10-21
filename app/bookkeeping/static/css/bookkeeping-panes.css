@@ -53,7 +53,7 @@
   padding: calc(env(safe-area-inset-top, 0px) + 14px) 16px
            calc(env(safe-area-inset-bottom) + var(--tab-h) + 24px);
 }
-/* 顶上没大标题的层 (2.0 报表族全员 + 明细/账单日历 + 账户/计划/账单详情):
+/* 顶上没大标题的层 (2.0 报表族全员 + 明细/账单日历 + 计划):
    内容上沿钉 --content-top (浏览器 = 安全区+36 / 独立模式 = 带底沿) —
    chips 行/步进器/日期标题就是页面第一件, 别让它钻进模糊带 (2.0 报表
    推倒重写后顶部长条随页滚, 不再钉顶); 有 .pane-title 的层 (选择页/
@@ -66,8 +66,7 @@
 .push-pane[data-view="flow-month"] .pane-scroll,
 .push-pane[data-view="cat-bill"] .pane-scroll,
 .push-pane[data-view="day-bill"] .pane-scroll,
-.push-pane[data-view="plan"] .pane-scroll,
-.push-pane[data-view="bill-detail"] .pane-scroll {
+.push-pane[data-view="plan"] .pane-scroll {
   padding-top: var(--content-top);
 }
 /* 搜索页例外: 顶部件 (.se-head) 自己钉层顶 (sticky 贴 0, 背景盖满带区,
@@ -940,28 +939,8 @@
 .push-pane .se-hist-empty {
   padding: 34px 0; text-align: center; font-size: 13px; color: var(--bg-ink);
 }
-
-/* ---------- 账单详情页 (流水/搜索行点按): 类型-类别 + 金额大字 + 字段卡
-   (.card/.row 通用件) + 记录人/时间脚注; 自带底栏 [编辑|复制|删除] ---------- */
-.push-pane .bd-head {
-  background: var(--surface); border-radius: 14px;
-  padding: 18px 16px 16px; margin-bottom: 14px; text-align: center;
-}
-.push-pane .bd-kind { font-size: 12.5px; color: var(--ink-2); }
-.push-pane .bd-amt {
-  margin-top: 4px; font-size: 30px; font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-.push-pane .bd-amt.e { color: var(--red); }
-.push-pane .bd-amt.i { color: var(--green); }
-.push-pane .bd-foot {
-  padding: 2px 2px 0; text-align: center; font-size: 12px; color: var(--ink-3);
-}
-.push-pane .lg-bar.bd-bar button {   /* 文字底栏 (非图标列): 编辑/复制/删除一排 */
-  flex-direction: row; justify-content: center; gap: 4px;
-  padding: 12px 0; font-size: 15px; color: var(--ink-1);
-}
-.push-pane .lg-bar.bd-bar button.del { color: var(--red); font-weight: 600; }
+/* (账单详情页 2.0 退役: 行点按直开记一笔编辑层 — 编辑/复制/删除并进
+   层头, bd-* 样式随层拆净; 用户令「明细点击就直接进入编辑界面」) */
 
 /* ---------- 计划页 (2.0 首页矫正批: 底栏 tab 根层; 账户页 2026-10-21 随
    账户槽删除退役, ac-* 样式一并拆净) ---------- */

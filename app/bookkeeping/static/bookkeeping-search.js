@@ -1,20 +1,18 @@
-// bookkeeping-search — 搜索页 + 账单详情页 (2.0 首页矫正批, 二轮取证
-// 2026-10-21)。搜索 = 首页顶栏放大镜推进来的层: 字段选择器 (全部匹配/类别/
-// 标签/备注/金额 — 挖财八项里账户/成员/商家我们无此维度, 砍) + 输入框 (取消 =
-// 有字清字, 没字收层) + 日期范围片 (起止各选一回日历) + 搜索历史 (localStorage,
-// 点结果行才记 — 挖财口径) + 三统计块 + 「账单明细」结果列 (行 = flatRowHtml
-// 带日期版, 点行进账单详情); 自带底栏 [回收站|日历|记一笔] (own-bar 让主栏让位)。
-// 账单详情 = 流水/搜索行点按的推入层: 类型-类别 + 金额大字 + 字段卡 (时间/标签/
-// 备注/来源 — 来源看 id 带不带":" 认周期) + 记录人/记录时间脚注 + 自带底栏
-// [编辑|复制|删除] (挖财还有「更多」, 砍; 复制 = 记一笔预填该笔全字段当新账记)。
+// bookkeeping-search — 搜索页 (2.0 首页矫正批, 二轮取证 2026-10-21)。搜索 =
+// 首页顶栏放大镜推进来的层: 字段选择器 (全部匹配/类别/标签/备注/金额 — 挖财
+// 八项里账户/成员/商家我们无此维度, 砍) + 输入框 (取消 = 有字清字, 没字收层)
+// + 日期范围片 (起止各选一回日历) + 搜索历史 (localStorage, 点结果行才记 —
+// 挖财口径) + 三统计块 + 「账单明细」结果列 (行 = flatRowHtml 带日期版, 点行
+// 直开编辑); 自带底栏 [回收站|日历|记一笔] (own-bar 让主栏让位)。
+// (账单详情中间层 2.0 退役: 流水/搜索行点按直开记一笔编辑 — bindEntryList
+// 统一改道, 原详情页的编辑/复制/删除全数并进编辑层, 见 bookkeeping-entry-sheet。)
 // 经典脚本按 bookkeeping.html 里的顺序加载, 跨模块引用走全局。
 "use strict";
-/* global $, esc, entries, dirty, persist, render, scheduleSync,
-          pushView, closePushStack, pushStack, openSheet, loadLS, saveLS,
-          creatorName, lgAmt, flatRowHtml, bindEntryList, ownBarHtml,
-          confirmSheet, openActSheet, openRangeCal, repDefRange,
+/* global esc, entries, pushView, closePushStack, pushStack, openSheet,
+          loadLS, saveLS, lgAmt, flatRowHtml, bindEntryList, ownBarHtml,
+          openActSheet, openRangeCal, repDefRange,
           RP_ICON_TRASH, LG_CHEV_DOWN */
-/* exported renderSearchView, renderBillDetailView */
+/* exported renderSearchView */
 
 // 匹配字段 (挖财菜单八项砍到五: 账户/成员/商家无维度)
 const SE_FIELDS = [["all", "全部匹配"], ["cat", "类别"], ["tag", "标签"],
@@ -28,15 +26,12 @@ const SE_ICON_ADD = '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" 
   'stroke="currentColor" stroke-width="2.1" stroke-linecap="round">' +
   '<circle cx="12" cy="12" r="8.6"/><path d="M12 8.2v7.6M8.2 12h7.6"/></g></svg>';
 
-// 开着的层跟着数据走 (bk-render 族): 账变了搜索结果/详情字段重铺, 层关了自摘
+// 开着的层跟着数据走 (bk-render 族): 账变了搜索结果重铺, 层关了自摘
 let liveSearch = null;
-let liveDetail = null;
 document.addEventListener("bk-render", () => {
-  for (const live of [liveSearch, liveDetail]) {
-    if (!live) continue;
-    if (!live.pane.isConnected) { live.cleanup(); continue; }
-    live.refresh();
-  }
+  if (!liveSearch) return;
+  if (!liveSearch.pane.isConnected) { liveSearch.cleanup(); return; }
+  liveSearch.refresh();
 });
 
 // ---------- 搜索页 ----------
@@ -147,8 +142,8 @@ function renderSearchView(target) {
     else closePushStack(pushStack.length - 1);
   });
 
-  // 正文: 历史钮 (清空/回填再搜) + 结果行点按 (bindEntryList 已把行送进账单
-  // 详情, 这边只补历史记账 — 两个监听都泡在同一容器上, 各干各的)
+  // 正文: 历史钮 (清空/回填再搜) + 结果行点按 (bindEntryList 已把行直开
+  // 编辑, 这边只补历史记账 — 两个监听都泡在同一容器上, 各干各的)
   bindEntryList(q(".se-body"));
   q(".se-body").addEventListener("click", e => {
     if (e.target.closest("button.se-hist-x")) { saveLS(SE_HIST_KEY, []); paintBody(); return; }
@@ -183,78 +178,5 @@ function renderSearchView(target) {
     pane,
     refresh: paintBody,          // 数据变了: 结果/统计跟着新 (历史不动)
     cleanup: () => { liveSearch = null; }
-  };
-}
-
-// ---------- 账单详情页 (流水/搜索行点按; 进层前调用方把 id 塞 window.BD) ----------
-function renderBillDetailView(target) {
-  const pane = target.parentElement;
-  const bd = window.BD || {};
-  window.BD = null;
-
-  function fill(e) {
-    const cat = e.category ? e.category.split("/").pop() : "未分类";
-    const inc = e.kind === "income";
-    const src = e.id.includes(":") ? "周期" : "手动";   // 周期账落的账 id = "{规则}:{日子}"
-    const tags = (e.tags || []).map(t => "#" + t).join(" ");
-    const [y, m, d] = e.date.split("-");
-    const wd = ["日", "一", "二", "三", "四", "五", "六"][new Date(+y, +m - 1, +d).getDay()];
-    target.innerHTML =
-      `<div class="bd-head"><div class="bd-kind">${inc ? "收入" : "支出"}-${esc(cat)}</div>` +
-      `<div class="bd-amt${inc ? " i" : " e"}">${inc ? "+" : "-"}${Number(e.amount).toFixed(2)}</div></div>` +
-      '<div class="card">' +
-        `<div class="row"><span class="lbl">时间</span><span class="val">${e.date.replaceAll("-", "/")} 周${wd} ${e.time || ""}</span></div>` +
-        `<div class="row"><span class="lbl">标签</span><span class="val">${esc(tags || "—")}</span></div>` +
-        `<div class="row"><span class="lbl">备注</span><span class="val">${e.note ? esc(e.note) : "—"}</span></div>` +
-        `<div class="row"><span class="lbl">来源</span><span class="val">${src}</span></div>` +
-      '</div>' +
-      `<div class="bd-foot">记录人 ${esc(creatorName(e))} · 记录时间 ` +
-      `${(e.updatedAt || "").slice(0, 10).replaceAll("-", "/")}</div>`;
-  }
-
-  const entry = entries.find(x => x.id === bd.id && !x.deleted);
-  if (!entry) { closePushStack(pushStack.length - 1); return; }   // 点按到删账的间隙: 层直接收走
-  fill(entry);
-
-  // 自带底栏 [编辑|复制|删除] (文字钮一排; 挖财还有「更多」, 砍)
-  const bar = document.createElement("div");
-  bar.className = "lg-bar bd-bar";
-  bar.innerHTML = '<button type="button" data-act="edit">编辑</button>' +
-    '<button type="button" data-act="copy">复制</button>' +
-    '<button type="button" data-act="del" class="del">删除</button>';
-  bar.addEventListener("click", async e => {
-    const b = e.target.closest("button[data-act]");
-    if (!b) return;
-    const cur = entries.find(x => x.id === bd.id && !x.deleted);
-    if (!cur) return;
-    if (b.dataset.act === "edit") {
-      openSheet(cur);
-    } else if (b.dataset.act === "copy") {
-      openSheet({ ...cur, id: null });         // 预填该笔全字段当新账记 (不带 id)
-      $("#sheet-del").hidden = true;           // 复制出来的是新账, 不给删除钮
-    } else {
-      const cat = cur.category ? cur.category.split("/").pop() : "未分类";
-      const ok = await confirmSheet(pane,
-        `删除「${cat} ${cur.kind === "income" ? "+" : "-"}${Number(cur.amount).toFixed(2)}」？`);
-      if (!ok) return;
-      cur.deleted = true;
-      cur.updatedAt = new Date().toISOString();
-      dirty.add(cur.id);
-      persist();
-      render();                                // 发 bk-render → 底下的层自己重铺
-      scheduleSync();
-      closePushStack(pushStack.length - 1);    // 详情层收走
-    }
-  });
-  pane.appendChild(bar);
-
-  liveDetail = {
-    pane,
-    refresh: () => {
-      const cur = entries.find(x => x.id === bd.id && !x.deleted);
-      if (!cur) { closePushStack(pushStack.length - 1); return; }   // 别处删了: 层跟着收
-      fill(cur);
-    },
-    cleanup: () => { liveDetail = null; }
   };
 }

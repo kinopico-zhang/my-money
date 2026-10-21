@@ -4,10 +4,10 @@
 // + 时间 iOS 闹钟式拨轮 (日期/时/分三列; 周期账的开始/结束/入账时刻也借
 //   它拨 — 收列换副面孔) + 标签列表层
 // (单选一枚选中即收, 创建时间新→旧, 顶部可打新标签) + 备注浮层输入
-// (点备注行弹, 从行原位升起 rides 系统键盘; 系统键盘回车/点别处收) + 整层手势
-// (左右划换收支 — 只换类别那一摊; 任意部位下拽关层) + 左滑删除/点行进账单
-// 详情 (行机器 bindEntryList 绑在各列表容器上 — 主页流水/明细/类别账单/
-// 当日账单/搜索同一副; 改账走详情页「编辑」, 确认框留在本页层顶压推入层)。
+// (点备注胶囊弹, 从原位升起 rides 系统键盘; 系统键盘回车/点别处收) + 整层手势
+// (左右划换收支 — 只换类别那一摊; 任意部位下拽关层) + 左滑删除/点行直开
+// 编辑 (行机器 bindEntryList 绑在各列表容器上 — 主页流水/明细/类别账单/
+// 当日账单/搜索同一副; 2.0 账单详情中间层退役, 点行就是改账)。
 // 类别聪明事 (逻辑在 bookkeeping-categorizer.js): 备注收起时按历史备注自动配类别,
 // 新记支出没选类别时按拨轮钟点预选一顿饭 — 手选/带出的绝不覆盖。
 // 金额键盘常驻吸底 (amount-pad), 键盘上的「完成」就是保存。
@@ -18,7 +18,7 @@
           parseTags, todayStr, nowTime, pad, catIcon, catTree, loadLS,
           refreshAmountPreview, matchNoteCategory, buildNoteIndex,
           rankCategories, mealCategoryByHour,
-          resetCyclePanel, closeCycPick, pushView */
+          resetCyclePanel, closeCycPick */
 /* exported closeSheet, fillChips, whenPicked, bindEntryList */
 
 // ---------- 记/改一笔 (底部弹层) ----------
@@ -100,10 +100,10 @@ function addTypedTag() {          // 顶部输入框: 打的新标签直接选�
 let kbSettle = null;              // 键盘升起是一串 resize: 停 80ms 才贴实
 let kbFrom = 0;                   // 出发线: 浮层底边 (备注行那里), 升键过程不往这线以下挪
 
-function updateNoteRow() {        // 备注行: 有字显字, 没字灰提示 (与浮层输入实时同文)
+function updateNoteRow() {        // 备注胶囊: 有字显字, 没字灰提示 (与浮层输入实时同文)
   const v = $("#f-note").value.trim();
   const el = $("#note-label");
-  el.textContent = v || "输入备注...";
+  el.textContent = v || "备注";
   el.classList.toggle("empty", !v);
 }
 
@@ -435,7 +435,8 @@ function openSheet(entry, dayPrefill) {
   sheetTags = entry ? [...(entry.tags || [])] : [];
   updateTagPill();
   resetCyclePanel(entry);       // 周期账面板回零: 新记才开这个口 (初值跟这一笔的日期时刻走)
-  $("#sheet-del").hidden = !entry;
+  $("#sheet-del").hidden = !editingId;      // 改账才亮删除/复制 (复制出来的新账
+  $("#sheet-copy").hidden = !editingId;     // id 是 null, 不给删 — 删的还是原来那笔)
   fillChips();
   updateAmtHead();
   const mask = $("#sheet-mask"), sheet = $("#sheet");
@@ -499,7 +500,12 @@ function closeSheet() {
 (() => {
   const sheet = $("#sheet");
   let x0 = null, y0 = 0, axis = "", dy = 0, ate = false;
-  const solid = () => sheet.scrollHeight <= sheet.clientHeight + 1;   // 没超高: 整层拽得动
+  // 紧凑版 (2.0): 层本体从不滚 (overflow hidden), 唯一可能超高的是类别格 —
+  // 格子滚到顶 (scrollTop 归零) 下拽就归关层, 底下还有货时先让格子滚
+  const solid = () => {
+    const tiles = $("#cat-tiles");
+    return !tiles || tiles.scrollTop < 1;
+  };
   const settle = () => { x0 = null; axis = ""; dy = 0; };
 
   let drag = null;               // 横划拖动中: {target/live/dir/anchorX/lastX/lastT/vx/px/tiles/w/ghost}
@@ -752,6 +758,12 @@ $("#sheet-del").addEventListener("click", () => {
   if (prev) askDelEntry(prev);
 });
 
+$("#sheet-copy").addEventListener("click", () => {   // 复制 = 这笔全字段预填当新账记 (2.0:
+  const cur = entries.find(x => x.id === editingId && !x.deleted);   // 详情中间层退役, 原「复制」
+  if (!cur) return;                   // 底栏钮搬进层头; 存的旧账现拉, 层里改了一半也不带走)
+  openSheet({ ...cur, id: null });    // 不带 id: 层就地翻成新记 (删除/复制钮自己藏)
+});
+
 /* ---------- 账目行左滑删除: 滑出红条, 点了还要再确认一次 (防手滑误删) ----------
    行身 (.sw-body) 整层挪、删除钮垫在身后右侧 (见 bookkeeping-panes.css);
    竖滚意图让给页面, 横滑才接 (preventDefault 钉住页面不让边滑边滚)。
@@ -774,7 +786,7 @@ function staleRow() {        // render() 整体重画会换掉行节点: 攥着�
   return openRow;
 }
 
-function bindEntryList(el) { // 账目行机器: 左滑删除 + 点行进账单详情 (绑在
+function bindEntryList(el) { // 账目行机器: 左滑删除 + 点行直开编辑 (绑在
                              // 各列表容器上 — 主页流水/明细/类别账单/当日
                              // 账单/搜索同一副; 状态 (openRow/sw) 是全局单
                              // 份 — 一次只开一行, 跨容器也只开一行)
@@ -831,10 +843,7 @@ function bindEntryList(el) { // 账目行机器: 左滑删除 + 点行进账单�
     if (t.closest(".sw-del")) { askDelRow(row); return; }   // 点的是删除钮: 走二次确认
     if (staleRow()) { closeOpenRow(); return; }        // 有行开着: 这一下先收它, 不点开
     const entry = entries.find(x => x.id === row.dataset.id);
-    if (entry) {                // 点行 = 账单详情推入层 (挖财同款; 改账走详情页「编辑」)
-      window.BD = { id: entry.id };
-      pushView("bill-detail");
-    }
+    if (entry) openSheet(entry);   // 点行 = 直开编辑 (挖财详情中间层 2.0 退役)
   });
 }
 

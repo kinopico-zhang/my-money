@@ -29,7 +29,7 @@ def test_amount_pad_wacai_layout():
     assert "background: var(--accent); color: var(--accent-ink);" in _PAD_CSS \
         and "background: var(--steel-3);" in _PAD_CSS     # 保存橘 / ⌫再记沉档
     assert "background: var(--steel-2); color: rgba(255,255,255,.8);" in _PAD_CSS \
-        and "height: 38px; font-size: 16px;" in _PAD_CSS  # 运算细条矮一档
+        and "height: 32px; font-size: 15px;" in _PAD_CSS  # 运算细条矮一档 (紧凑批 38→32)
 
 
 def test_entry_sheet_fullscreen_geometry():
@@ -43,9 +43,16 @@ def test_entry_sheet_fullscreen_geometry():
         and "transition: transform .3s cubic-bezier(.32,.72,.35,1);" in blk
     assert "border-radius" not in blk and "box-shadow" not in blk \
         and "max-height" not in blk
-    assert "padding: calc(var(--top-clear) + 7px) 0 3px;" in _SHEET_CSS
+    assert "padding: calc(var(--top-clear) + 4px) 0 2px;" in _SHEET_CSS
     #    ↑ 把手顶衬钉在带下 (全屏层自己填带, 内容不进带); 下滑关闭的把手
-    assert "grid-template-columns: repeat(4, 1fr); gap: 12px 4px;" in _SHEET_CSS
+    assert "grid-template-columns: repeat(4, 1fr); gap: 9px 4px;" in _SHEET_CSS
+    # 紧凑批 (2.0, 用户令「排布紧凑, 不要上下滚动的元素」): 整层 flex 竖排
+    # 不再整层滚, 类别格吃剩余高 + 溢出才是唯一的滚体; 键盘 sticky 吸底
+    # 退役 (flex 列末位天然坐底)
+    assert "display: flex; flex-direction: column;" in _SHEET_CSS \
+        and "flex: 1; min-height: 0; align-content: start;" in _SHEET_CSS \
+        and "flex: none; z-index: 5;" in _PAD_CSS \
+        and "position: sticky" not in _PAD_CSS
 
 
 def test_again_key_chain_and_day_prefill():

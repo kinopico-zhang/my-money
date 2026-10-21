@@ -11,7 +11,7 @@
 //   条目 (行自带全日期时间), 类别/标签组按 |净额| 降序, 月组按时间; 逐日 =
 //   跨月垫月汇总卡 + 日组头 (收 x 支 y 恒两值零也报); 筛选 (类别/标签/
 //   来源) 与报表共用一副 (bk-filter-v1), 统计块/迷你图/列表全跟口径走。
-//   行机器 = entry-sheet 的 bindEntryList (左滑删除/点行进账单详情); 批量行不带
+//   行机器 = entry-sheet 的 bindEntryList (左滑删除/点行直开编辑); 批量行不带
 //   .entry (滑删/点改不绑, 只有复选框)。懒加载窗口单向: 从最新组起头只往
 //   下展开 (LG_CHUNK 一批, 哨兵 root 钉层内滚动本体)。
 //   层自带底栏 [日历|记一笔] (push.js 的 own-bar 让主栏让位); 从明细进的
@@ -130,7 +130,7 @@ function renderLedgerView(target) {   // target = .pane-scroll (层里的滚动�
     '<div class="lg-empty" hidden>还没有账目</div>' +
     '<div class="lg-end" hidden></div>';
   const listEl = q(".lg-list");
-  bindEntryList(listEl);   // 行机器 (左滑删除/点行进账单详情) — 只绑 .entry 行,
+  bindEntryList(listEl);   // 行机器 (左滑删除/点行直开编辑) — 只绑 .entry 行,
                            // 批量行是 .db-row 不沾
 
   // 层自带底栏 [日历|记一笔] (几何贴 #tab-bar: --tab-h 高); 批量态换 [删除(N)]

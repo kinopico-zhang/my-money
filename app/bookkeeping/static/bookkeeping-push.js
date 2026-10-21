@@ -28,25 +28,24 @@
 // 账户/计划两枚 tab 根层回编 (用户点名「底栏你都要抄过来」; 批次 1 曾砍);
 // 同日再砍账户槽 (用户令「账户一栏删掉」— 无账户维度, 资产总览页退役,
 // 底栏归四槽 [计划|⊕/首页|报表|我的])。
-// 搜索 (顶栏放大镜) 与账单详情 (流水行点按) 是首页 tab 的层级层; 账单详情
-// 是语境层 (CTX_VIEWS): 高亮跟底下的来路走 — 首页流水/搜索/明细进的高亮
-// 首页, 类别账单进的归报表 (挖财详情页没底栏, 我们照自带底栏那一套)。
+// 搜索 (顶栏放大镜) 是首页 tab 的层级层。账单详情中间层同批退役 (用户令
+// 「明细点击就直接进入编辑界面」): 行点按直开记一笔编辑层, 不再推层 —
+// 编辑/复制/删除全并进编辑层 (entry-sheet)。
 "use strict";
 /* global renderCategoriesView, renderChangelogView, renderSettingsView,
           renderStatsView, renderTagsView, renderCycView,
           renderLedgerView, renderBillCalView,
           renderCatTrendView, renderCatBillView, renderDayBillView,
           renderFlowMonthView, renderPickView, renderRecycleView,
-          renderSearchView, renderBillDetailView,
-          renderPlanView */
+          renderSearchView, renderPlanView */
 /* exported closePushStack, pushView */
 
 const pushStack = [];   // [{view, pane}] — 设置→类别管理会叠两层
 
 // 视图 → 所属主 tab (2.0): 类别管理/更新日志/标签/周期账是我的页里再推的
 // 层, 高亮归我的; 报表族 (下钻/趋势/账单/流向/选择/回收站) 是报表页里再
-// 推的层, 高亮归报表; 明细/账单日历/搜索/账单详情是首页里再推的层, 高亮
-// 归首页 (栈非空时中央槽已不是 ⊕); 计划是自己的 tab 根层 (账户槽 2026-10-21 删)
+// 推的层, 高亮归报表; 明细/账单日历/搜索是首页里再推的层, 高亮归首页
+// (栈非空时中央槽已不是 ⊕); 计划是自己的 tab 根层 (账户槽 2026-10-21 删)
 const TAB_OF = { stats: "stats", mine: "mine", plan: "plan",
                  categories: "mine", changelog: "mine",
                  tags: "mine", cyc: "mine",
@@ -54,17 +53,12 @@ const TAB_OF = { stats: "stats", mine: "mine", plan: "plan",
                  "day-bill": "stats", "flow-month": "stats",
                  pick: "stats", recycle: "stats",
                  ledger: "home", "bill-cal": "home",
-                 search: "home", "bill-detail": "home" };
+                 search: "home" };
 
-// 语境层: 自己不锚 tab — 栈里底下还有层时高亮跟它走 (账单详情从首页
-// 流水/搜索/明细进的高亮首页, 从类别账单/当日账单进的归报表; 单开时按
-// TAB_OF 兜底)
-const CTX_VIEWS = { "bill-detail": 1 };
-
-// 自带底栏的层: 主栏整栏让位 (lg-bar / bd-bar / pk-foot 各自的栏顶着
+// 自带底栏的层: 主栏整栏让位 (lg-bar / pk-foot 各自的栏顶着
 // pane 底沿, 主栏 z69 压层 65 不藏会两副底栏叠着)
 const OWN_BAR = { ledger: 1, "cat-bill": 1, "day-bill": 1, pick: 1,
-                  search: 1, "bill-detail": 1 };
+                  search: 1 };
 
 /** 按页铺内容 (渲染函数在各视图文件, 全局名字引用 — 加载序上它们都在本文件前)。 */
 function renderView(view, target) {
@@ -74,7 +68,6 @@ function renderView(view, target) {
   else if (view === "ledger") renderLedgerView(target);
   else if (view === "bill-cal") renderBillCalView(target);
   else if (view === "search") renderSearchView(target);
-  else if (view === "bill-detail") renderBillDetailView(target);
   else if (view === "categories") renderCategoriesView(target);
   else if (view === "tags") renderTagsView(target);
   else if (view === "cyc") renderCycView(target);
@@ -127,9 +120,9 @@ function removePaneLater(pane) {
 /** 收层 (栈里保留 keep 层以下): 滑出 + 到点移除; instant = tab 换场,
     立即隐身不演退场。 */
 function closePushStack(keep = 0, instant = false) {
-  keep = Math.max(keep, 0);   // 空栈还来收 (删账时 bk-render 已替详情层收过一趟,
-  while (pushStack.length > keep) {   // 又 closePushStack(-1)) = 无事可做, 别把
-    const item = pushStack.pop();     // undefined 拽出来读 .pane
+  keep = Math.max(keep, 0);   // 空栈还来收 (keep 算出 -1) = 无事可做, 别把
+  while (pushStack.length > keep) {   // undefined 拽出来读 .pane (撞过的坑, 夹住)
+    const item = pushStack.pop();
     if (instant) item.pane.style.display = "none";   // 即切: 不滑出
     else item.pane.classList.remove("open");
     removePaneLater(item.pane);
@@ -137,19 +130,16 @@ function closePushStack(keep = 0, instant = false) {
   updateTabs();   // 收到哪层, 栏上亮到哪 (全收就是亮明细) — 1.15.0
 }
 
-/** 栈顶落在哪个主 tab: 空栈是首页, 别的视图按 TAB_OF 归口; 语境层
-    (bill-detail) 没有自己的 tab — 底下还压着层就跟它的来路走。 */
+/** 栈顶落在哪个主 tab: 空栈是首页, 别的视图按 TAB_OF 归口。 */
 function topTab() {
   const top = pushStack[pushStack.length - 1];
   if (!top) return "home";
-  if (CTX_VIEWS[top.view] && pushStack.length > 1)
-    return TAB_OF[pushStack[pushStack.length - 2].view] || "home";
   return TAB_OF[top.view] || "mine";
 }
 
 /** 刷新底部 tab 栏 (2.0 中央 morph, 底栏四槽): 报表/我的/计划亮栈顶
     所属的 tab; 栏挂 .at-home = 栈收空回首页, 中央槽亮橘 ⊕ (CSS 翻面孔),
-    否则中央槽是「首页」跳回钮。自带底栏的层 (明细/搜索/账单详情…) — 栏在
+    否则中央槽是「首页」跳回钮。自带底栏的层 (明细/搜索…) — 栏在
     69 压在层 (65) 上, 不藏会两副底栏叠着, 栈里压着它们就挂 .own-bar 整栏
     让位 (从明细/搜索再进的账单日历也归它们管 — 那层的垫底跟着不吃主栏的)。 */
 function updateTabs() {

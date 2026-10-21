@@ -16,10 +16,10 @@
 <link rel="apple-touch-icon" href="/bookkeeping/static/apple-touch-icon.png?v=3">
   <link rel="manifest" href="/bookkeeping/static/manifest.json">
   <title>My Money</title>
-<link rel="stylesheet" href="/bookkeeping/static/css/bookkeeping-page.css?v=69">
-<link rel="stylesheet" href="/bookkeeping/static/css/bookkeeping-entry-sheet.css?v=45">
-<link rel="stylesheet" href="/bookkeeping/static/css/bookkeeping-amount-pad.css?v=12">
-<link rel="stylesheet" href="/bookkeeping/static/css/bookkeeping-panes.css?v=41">
+<link rel="stylesheet" href="/bookkeeping/static/css/bookkeeping-page.css?v=70">
+<link rel="stylesheet" href="/bookkeeping/static/css/bookkeeping-entry-sheet.css?v=46">
+<link rel="stylesheet" href="/bookkeeping/static/css/bookkeeping-amount-pad.css?v=13">
+<link rel="stylesheet" href="/bookkeeping/static/css/bookkeeping-panes.css?v=42">
 </head>
 <body data-kind="expense">
 <script src="/static/no-zoom.js?v=2"></script>
@@ -88,7 +88,7 @@
     <div class="cal-grid" id="cal-grid"></div>
   </div>
   <!-- 账单流水 (2.0 二轮取证 2026-10-21): 日历下内嵌铺到底 — 日组头 + 账目行,
-       无月卡无管理钮 (那套在明细层); 行点按 = 账单详情层, 左滑删照旧 -->
+       无月卡无管理钮 (那套在明细层); 行点按 = 直开编辑, 左滑删照旧 -->
   <div class="home-feed" id="home-feed">
     <div class="hf-list" id="hf-list"></div>
     <div class="hf-more" id="hf-more"></div>
@@ -106,6 +106,8 @@
       <button type="button" data-kind="expense" class="exp on">支出</button>
     </div>
     <div class="head-btns">
+      <!-- 复制 (2.0): 详情中间层退役后搬进层头 — 这笔全字段预填当新账记 (改账/新记态藏) -->
+      <button type="button" class="head-btn" id="sheet-copy" hidden aria-label="复制"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15h-.5A2.5 2.5 0 0 1 2 12.5v-8A2.5 2.5 0 0 1 4.5 2h8A2.5 2.5 0 0 1 15 4.5V5"/></g></svg></button>
       <button type="button" class="head-btn" id="sheet-del" hidden aria-label="删除"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9.5 7V5.5a1.5 1.5 0 0 1 1.5-1.5h2a1.5 1.5 0 0 1 1.5 1.5V7"/><path d="M6.5 7l.8 12a2 2 0 0 0 2 1.9h5.4a2 2 0 0 0 2-1.9l.8-12"/><path d="M10 11v6M14 11v6"/></g></svg></button>
       <button type="button" class="head-btn" id="sheet-close" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none"/></svg></button>
     </div>
@@ -116,10 +118,11 @@
     <input id="f-amount" type="text" inputmode="none" readonly placeholder="0.00" autocomplete="off">
   </div>
   <div class="cat-tiles" id="cat-tiles"></div>
-  <button type="button" class="note-line" id="note-btn"><span class="note-t empty" id="note-label">输入备注...</span></button>
   <div class="row2 one">
     <button type="button" class="field when" id="when-btn"><span class="when-t" id="when-label"></span></button>
     <button type="button" class="field tags" id="tag-btn"><span class="tag-t empty" id="tag-label">标签</span></button>
+    <!-- 备注 (2.0 紧凑批): 独占一行退役, 收成胶囊挤进字段行吃剩余宽 (挖财 chips 行同款) -->
+    <button type="button" class="field note" id="note-btn"><span class="note-t empty" id="note-label">备注</span></button>
     <!-- 周期账 (1.15.0): 新记才亮出来 (改账不带周期), 点开周期设置层; 设上了亮蓝写重复法 -->
     <button type="button" class="field cyc" id="cyc-btn" hidden><span class="cyc-t" id="cyc-label">周期</span></button>
   </div>
@@ -235,17 +238,17 @@
 <script src="/bookkeeping/static/bookkeeping-render.js?v=51"></script>
 <script src="/bookkeeping/static/bookkeeping-sync.js?v=8"></script>
 <script src="/bookkeeping/static/bookkeeping-recurring.js?v=2"></script>
-<script src="/bookkeeping/static/bookkeeping-entry-sheet.js?v=34"></script>
+<script src="/bookkeeping/static/bookkeeping-entry-sheet.js?v=35"></script>
 <script src="/bookkeeping/static/bookkeeping-amount-pad.js?v=11"></script>
 <script src="/bookkeeping/static/bookkeeping-settings.js?v=10"></script>
 <script src="/bookkeeping/static/bookkeeping-stats.js?v=35"></script>
 <script src="/bookkeeping/static/bookkeeping-report-shot.js?v=5"></script>
 <script src="/bookkeeping/static/bookkeeping-categories.js?v=11"></script>
 <script src="/bookkeeping/static/bookkeeping-tags.js?v=2"></script>
-<script src="/bookkeeping/static/bookkeeping-ledger.js?v=5"></script>
-<script src="/bookkeeping/static/bookkeeping-search.js?v=1"></script>
+<script src="/bookkeeping/static/bookkeeping-ledger.js?v=6"></script>
+<script src="/bookkeeping/static/bookkeeping-search.js?v=2"></script>
 <script src="/bookkeeping/static/bookkeeping-plan.js?v=1"></script>
-<script src="/bookkeeping/static/bookkeeping-push.js?v=18"></script>
-<script src="/bookkeeping/static/bookkeeping-boot.js?v=12"></script>
+<script src="/bookkeeping/static/bookkeeping-push.js?v=19"></script>
+<script src="/bookkeeping/static/bookkeeping-boot.js?v=13"></script>
 </body>
 </html>

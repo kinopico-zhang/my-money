@@ -5,16 +5,16 @@
    rgb(74,77,91) = --pad-face) 压白字, 键缝底更深一档衬出 1px 缝;
    运算键/再记沉一档 (steel-2/3), ⌫ 按住半秒清空。 */
 .amt-pad {
-  position: sticky; bottom: 0; z-index: 5;
+  flex: none; z-index: 5;       /* 紧凑版 (2.0): 层不滚了, sticky 吸底退役 — 键盘就是 flex 列的末位, 天然坐底 */
   background: var(--pad-gap); border-top: 1px solid var(--pad-gap);   /* 键缝底: 深一档衬出 1px 缝 */
-  margin: 10px -18px 0; padding: 0 0 env(safe-area-inset-bottom);
+  margin: 6px -18px 0; padding: 0 0 env(safe-area-inset-bottom);
 }
 .calc-strip {                          /* 运算细条: 压在数字区上, 矮一档的小键 */
   display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px;
 }
 .amt-pad .calc-strip .k {               /* 细条键: 特异度压过 .amt-pad .k 基脸
   (同为两枚类时顺序说了算 — 挂三枚, 与顺序无关恒赢) */
-  height: 38px; font-size: 16px;
+  height: 32px; font-size: 15px;
   background: var(--steel-2); color: rgba(255,255,255,.8);   /* 运算符 = 沉一档 (次级白图形) */
 }
 .pad-keys {

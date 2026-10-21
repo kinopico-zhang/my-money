@@ -421,7 +421,7 @@ main {
 .tb-add:active { transform: scale(.94); }
 #tab-bar.at-home .tb-home { display: none; }
 #tab-bar:not(.at-home) .tb-add { display: none; }
-/* 自带底栏的层 (明细/搜索/账单详情的 lg-bar/bd-bar, bookkeeping-panes.css):
+/* 自带底栏的层 (明细/搜索/类别账单/当日账单的 lg-bar, bookkeeping-panes.css):
    主栏整个让位 (push.js updateTabs 挂 .own-bar) — 栏在 69 压在层 (65) 上,
    不藏会两副底栏叠着; 层退了栏自己回来 */
 #tab-bar.own-bar { display: none; }

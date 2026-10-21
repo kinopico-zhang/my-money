@@ -23,7 +23,7 @@ def test_tab_bar_push_layers():
     面孔, CSS 管); 右下悬浮加号 fab 一并退役 (记一笔入口全归中央 ⊕); 层挂点
     #push-stack 在主页骨架里, 层样式/层机制/视图脚本随主页一起装 (点开零
     网络零编译 — 「先弹页面再慢慢加载数据」的终极形态); 自带底栏的层
-    (明细/搜索/账单详情) 主栏 own-bar 让位。"""
+    (明细/搜索) 主栏 own-bar 让位。"""
     html = _static("bookkeeping.html")
     css = _static("css/bookkeeping-page.css")
     assert 'id="tab-bar"' in html and 'aria-label="主导航"' in html
@@ -34,13 +34,13 @@ def test_tab_bar_push_layers():
         and '<div id="push-stack"></div>' in html   # fab 退役 (⊕ 进中央槽), 层挂点在骨架
     assert 'href="/bookkeeping/stats' not in html and \
         'href="/bookkeeping/settings' not in html   # 跳页入口退役
-    for src in ("css/bookkeeping-panes.css?v=41",
+    for src in ("css/bookkeeping-panes.css?v=42",
                 "bookkeeping-recurring.js?v=2",
                 "bookkeeping-settings.js?v=10", "bookkeeping-stats.js?v=35",
                 "bookkeeping-report-shot.js?v=5", "bookkeeping-categories.js?v=11",
-                "bookkeeping-tags.js?v=2", "bookkeeping-ledger.js?v=5",
-                "bookkeeping-search.js?v=1", "bookkeeping-plan.js?v=1",
-                "bookkeeping-push.js?v=18", "bookkeeping-boot.js?v=12"):
+                "bookkeeping-tags.js?v=2", "bookkeeping-ledger.js?v=6",
+                "bookkeeping-search.js?v=2", "bookkeeping-plan.js?v=1",
+                "bookkeeping-push.js?v=19", "bookkeeping-boot.js?v=13"):
         assert f'src="/bookkeeping/static/{src}"' in html or \
             f'href="/bookkeeping/static/{src}"' in html, f"主页没装 {src}"
     boot = _static("bookkeeping-boot.js")
@@ -66,7 +66,7 @@ def test_tab_bar_push_layers():
     # 垫底, 旧值防回魂
     assert "padding-bottom: 10px;" not in panes \
         and "var(--tab-h) + 18px" not in panes
-    # 2.0 顶上没大标题的层 (报表族全员 + 明细/账单日历 + 计划/账单详情):
+    # 2.0 顶上没大标题的层 (报表族全员 + 明细/账单日历 + 计划):
     # 内容上沿 = 全局上边界同线 (安全区+36 / 独立模式 80 磨砂带底沿,
     # my-tesla 同款 --content-top) — chips 行/月头步进器就是页面第一件,
     # env+14 会钻进模糊带; 搜索页例外 (顶部件自带 content-top 钉层顶)
@@ -79,8 +79,7 @@ def test_tab_bar_push_layers():
             '.push-pane[data-view="flow-month"] .pane-scroll,\n'
             '.push-pane[data-view="cat-bill"] .pane-scroll,\n'
             '.push-pane[data-view="day-bill"] .pane-scroll,\n'
-            '.push-pane[data-view="plan"] .pane-scroll,\n'
-            '.push-pane[data-view="bill-detail"] .pane-scroll {\n'
+            '.push-pane[data-view="plan"] .pane-scroll {\n'
             '  padding-top: var(--content-top);') in panes
     assert '.push-pane[data-view="search"] .pane-scroll { padding-top: 0; }' in panes
 
