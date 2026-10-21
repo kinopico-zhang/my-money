@@ -1,8 +1,9 @@
-"""2.0 挖财复刻批次 1 (底座换血) 的钉子: 首页蓝渐变封面 (填 iOS 27 顶带) +
-快捷行 + 底栏三槽中央 morph 的橘 ⊕。封面数字/预算条由 renderCover 现算
-(feedMonths 当月口径), 预算读 localStorage bk-budget-v1 (设置输入批次 4 落);
-批次 3 起快捷行明细/日历/周期账全走推入层 (明细 = 账目瀑布流层, 日历 = 账单
-日历层 — 挖财首页不翻月, 月头点开的就是它)。"""
+"""2.0 挖财复刻批次 1 (底座换血) + 首页矫正批 (2026-10-21 二轮取证) 的钉子:
+首页蓝渐变封面 (填 iOS 27 顶带) + 钉顶顶栏 (账本名+搜索, 滚动冷凝) + 快捷行
++ 日历卡 + 账单流水 (日历下内嵌铺到底) + 底栏五槽中央 morph 的橘 ⊕。封面
+数字/预算条由 renderCover 现算 (feedMonths 当月口径), 预算读 localStorage
+bk-budget-v1 (设置输入批次 4 落); 快捷行明细/日历/周期账全走推入层 (明细 =
+账目瀑布流层, 日历 = 账单日历层 — 挖财首页不翻月, 月头点开的就是它)。"""
 from pathlib import Path
 
 _BASE = Path(__file__).parent.parent / "app" / "bookkeeping" / "static"
@@ -15,7 +16,8 @@ def _static(name):
 def test_home_cover_skeleton():
     """封面骨架 (挖财首页同款): 本月支出大数字 + 收入/结余行 + 月预算条
     (设了才亮, 超支翻红); 铺到 y=0 填系统磨砂带 — 顶衬钉在 --top-clear 下,
-    蓝渐变在黑带下成「深蓝状态栏」观感 (ios27-pwa-top-blur 对策)。"""
+    蓝渐变在黑带下成「深蓝状态栏」观感 (ios27-pwa-top-blur 对策)。顶衬另
+    加 68px 给钉顶顶栏让位 (resting 态白字浮在封面蓝上)。"""
     html = _static("bookkeeping.html")
     css = _static("css/bookkeeping-page.css")
     assert '<section class="cover" id="cover">' in html
@@ -28,7 +30,7 @@ def test_home_cover_skeleton():
     cover = css.split(".cover {")[1].split("}")[0]
     assert "margin: 0 -16px;" in cover   # 负边距破 main 侧衬, 渐变全出血
     assert "linear-gradient(180deg, var(--cover-1), var(--cover-2));" in cover
-    assert "padding: calc(var(--top-clear) + 8px) 16px 34px;" in cover
+    assert "padding: calc(var(--top-clear) + 68px) 16px 34px;" in cover
     main = css.split("main {")[1].split("}")[0]
     assert "padding: 0 16px" in main    # main 不再垫顶: 顶衬归封面 (带由蓝底填)
     # 预算条: 白 26% 底槽 + 白芯, 超支翻红警示 (挖财封面同款语义)
@@ -37,6 +39,74 @@ def test_home_cover_skeleton():
     # 快捷行三格骑在封面下沿 (负 margin 压上), 白卡软影是封面蓝投下来的
     assert "margin: -22px 0 12px;" in css.split(".quick-row {")[1].split("}")[0]
     assert "box-shadow: 0 4px 14px rgba(105,140,200,.18);" in css
+
+
+def test_home_top_bar_and_feed_skeleton():
+    """首页矫正批 (二轮取证 2026-10-21): 钉顶顶栏 = 账本名 + 搜索放大镜 —
+    resting 透明浮在封面蓝 (白字), 滚动后 (.scrolled) 翻不透明浅底冷凝 +
+    发丝线 (挖财实锤: 蓝封面随页滚走, 钉住的只是顶栏); 账单流水 = 日历卡下
+    内嵌 feed (日组头+账目行, 全出血无月卡 — 那套在明细层); 底栏五槽
+    [账户|计划|⊕/首页|报表|我的] (账户/计划批次 1 曾砍, 用户点名回编)。"""
+    html = _static("bookkeeping.html")
+    css = _static("css/bookkeeping-page.css")
+    # 顶栏骨架 + 冷凝态
+    assert '<header class="home-top" id="home-top">' in html \
+        and '<span class="ht-title">我的账本</span>' in html \
+        and 'class="ht-search" id="ht-search"' in html
+    top = css.split(".home-top {")[1].split("}")[0]
+    assert "position: fixed; top: 0;" in top and "z-index: 60;" in top \
+        and "max-width: 560px; margin: 0 auto;" in top and "color: #fff;" in top
+    scrolled = css.split(".home-top.scrolled {")[1].split("}")[0]
+    assert "background: rgba(237,242,249,.96);" in scrolled \
+        and "color: var(--ink-1);" in scrolled
+    # 顶栏行为: 滚动听翻 .scrolled (阈值 24px), 搜索 = 推入搜索层 (接线住
+    # boot — 装车序最后一位, 跨模块顶层调用放这)
+    boot = _static("bookkeeping-boot.js")
+    assert 'homeTop.classList.toggle("scrolled", scrollY > 24);' in boot
+    assert '$("#ht-search").addEventListener("click", () => pushView("search"));' in boot
+    # 账单流水骨架: hf-list/hf-more/hf-end/hf-empty 四件 + 全出血
+    assert '<div class="home-feed" id="home-feed">' in html \
+        and '<div class="hf-list" id="hf-list"></div>' in html \
+        and '<div class="hf-more" id="hf-more"></div>' in html \
+        and '<div class="hf-empty" id="hf-empty" hidden>还没有账目</div>' in html
+    feed = css.split(".home-feed {")[1].split("}")[0]
+    assert "margin: 0 -16px;" in feed      # 全出血 (负边距破 main 侧衬)
+    assert ".home-feed .entries { border-radius: 0; }" in css   # 满屏宽不收圆角
+    assert ".home-feed .day-head { padding: 0 16px 6px; }" in css  # 组头找齐版心
+    # 底栏五槽: 账户/计划/报表/我的 + 中央 ⊕/首页 morph
+    for tab in ("accounts", "plan", "stats", "mine"):
+        assert f'data-tab="{tab}"' in html, f"底栏缺 {tab} 槽"
+    assert 'class="tb-add" id="tab-add"' in html \
+        and 'class="tb-home" data-tab="home"' in html
+    assert "五槽等宽: 账户 | 计划 | 中央 | 报表 | 我的" in css
+
+
+def test_home_feed_windowing_and_day_group():
+    """流水懒加载 (与明细层同思路但单向): HF_CHUNK 一批, 哨兵钉视口 (主页的
+    滚动本体是窗口本身); 数据签名不变不重建 (滚位天然保住), 变了重建后先喂
+    到原深度再还滚位; dayGroupHtml 是日组的单源模板 (明细层逐日档同一副,
+    行渲染函数可注入); 行机器 = bindEntryList (左滑删/点行进账单详情)。"""
+    render = _static("bookkeeping-render.js")
+    assert "const HF_CHUNK = 10;" in render
+    assert "function dayGroupHtml(date, items, rowHtml) {" in render \
+        and "function renderHomeFeed() {" in render and "renderHomeFeed();" in render
+    # 签名闸 + 滚位还原
+    assert "if (feedSig === hfBuilt) return;" in render
+    assert "const y = window.scrollY;" in render \
+        and "window.scrollTo(0, y);" in render
+    # 递归喂满整条预拉带 (探针 2026-10-21 抓的哑火死角: 哨兵落在带内
+    # 120~900px — 观察器只认进带边沿不重报, 递归门得跟 rootMargin 同一条带)
+    assert "window.innerHeight + 900)" in render
+    assert "document.documentElement.scrollHeight < y + window.innerHeight" in render
+    # 哨兵 (root 不给 = 视口) + 到底报最早月份在 render; 行机器绑 #hf-list
+    # 与哨兵observe在 boot (bindEntryList 住 entry-sheet, 比 render 晚三辆 —
+    # 顶层调它就是 ReferenceError, 探针 2026-10-21 抓的)
+    assert "到底了 · 最早记到" in render
+    boot = _static("bookkeeping-boot.js")
+    assert 'new IntersectionObserver(es => {' in boot \
+        and '{ rootMargin: "900px" }).observe($("#hf-more"));' in boot
+    assert 'bindEntryList($("#hf-list"));' in boot
+    assert "bindEntryList(" not in render
 
 
 def test_render_cover_and_quick_row_wiring():

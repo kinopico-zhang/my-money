@@ -11,7 +11,7 @@
 //   条目 (行自带全日期时间), 类别/标签组按 |净额| 降序, 月组按时间; 逐日 =
 //   跨月垫月汇总卡 + 日组头 (收 x 支 y 恒两值零也报); 筛选 (类别/标签/
 //   来源) 与报表共用一副 (bk-filter-v1), 统计块/迷你图/列表全跟口径走。
-//   行机器 = entry-sheet 的 bindEntryList (左滑删除/点行改账); 批量行不带
+//   行机器 = entry-sheet 的 bindEntryList (左滑删除/点行进账单详情); 批量行不带
 //   .entry (滑删/点改不绑, 只有复选框)。懒加载窗口单向: 从最新组起头只往
 //   下展开 (LG_CHUNK 一批, 哨兵 root 钉层内滚动本体)。
 //   层自带底栏 [日历|记一笔] (push.js 的 own-bar 让主栏让位); 从明细进的
@@ -24,9 +24,9 @@
           loadLS, saveLS, feedGroups, feedMonths, pushView, openSheet,
           bindEntryList, entries, dirty, persist, render, scheduleSync,
           bkFilterLoad, repScopeList, repRangeOf, repBuckets, bucketFill, trendSvg,
-          flatRowHtml, confirmSheet, RP_CHK, RP_CHK_OFF, RP_ICON_FLT,
-          RP_ICON_BATCH, bindRepChips, repChipsSync, bindRepSel, repSelSync,
-          repFltBadge, openActSheet, openFilterSheet */
+          flatRowHtml, dayGroupHtml, confirmSheet, RP_CHK, RP_CHK_OFF,
+          RP_ICON_FLT, RP_ICON_BATCH, bindRepChips, repChipsSync, bindRepSel,
+          repSelSync, repFltBadge, openActSheet, openFilterSheet */
 /* exported renderLedgerView, renderBillCalView */
 
 const LG_CHUNK = 12;          // 一次往下展开的组数/行批 (懒加载步长)
@@ -130,7 +130,7 @@ function renderLedgerView(target) {   // target = .pane-scroll (层里的滚动�
     '<div class="lg-empty" hidden>还没有账目</div>' +
     '<div class="lg-end" hidden></div>';
   const listEl = q(".lg-list");
-  bindEntryList(listEl);   // 行机器 (左滑删除/点行改账) — 只绑 .entry 行,
+  bindEntryList(listEl);   // 行机器 (左滑删除/点行进账单详情) — 只绑 .entry 行,
                            // 批量行是 .db-row 不沾
 
   // 层自带底栏 [日历|记一笔] (几何贴 #tab-bar: --tab-h 高); 批量态换 [删除(N)]
@@ -223,14 +223,9 @@ function renderLedgerView(target) {   // target = .pane-scroll (层里的滚动�
     if (u.d === "grp")
       return `<div class="lg-grp">${u.head}${rowSet(u.items, true)}</div>`;
     if (u.d === "rows") return rowSet(u.items, true);   // 平铺行批 (无组头)
-    const [y, m, dd] = u.date.split("-");   // 日组: 头收·支恒两值都报 (零也报)
-    const wd = WEEK[new Date(+y, +m - 1, +dd).getDay()];
-    const dayIn = u.items.filter(e => e.kind === "income").reduce((s, e) => s + e.amount, 0);
-    const dayOut = u.items.filter(e => e.kind !== "income").reduce((s, e) => s + e.amount, 0);
-    return `<div class="day-group" data-date="${u.date}">` +
-      `<div class="day-head"><span>${+m}/${+dd} 周${wd}</span>` +
-      `<span>收${lgAmt(dayIn)} 支${lgAmt(dayOut)}</span></div>` +
-      `<div class="entries">${rowSet(u.items, false)}</div></div>`;
+    // 日组模板单源在 render.js dayGroupHtml (主页流水同一副, 头收·支恒两值
+    // 都报零也报); 行渲染函数注入 — 本层的行可能带批量/排序后的形态
+    return dayGroupHtml(u.date, u.items, e => rowSet([e], false));
   }
   function buildUnits() {
     const out = [];
@@ -309,10 +304,10 @@ function renderLedgerView(target) {   // target = .pane-scroll (层里的滚动�
       q(".lg-end").textContent =
         `到底了 · 最早记到 ${+first.slice(0, 4)}年${+first.slice(5, 7)}月`;
     } else if (q(".lg-more").getBoundingClientRect().top <
-               target.getBoundingClientRect().bottom + 120) {
-      drawMore();               // 一屏没填满: 接着喂 (观察器只认"进入视口"的边沿)
-    }
-  }
+               target.getBoundingClientRect().bottom + 900) {
+      drawMore();               // 带内接着喂: 递归喂满整条 900px 预拉带 —
+    }                           // 观察器只认进带边沿, 带内挪动不重报 (哨兵
+  }                             // 落在带内 120~900px = 观察器哑火死角)
 
   function refresh(keepScroll) {          // 重铺 (铺层/切口径/翻档/数据变了都走这)
     const y = keepScroll ? target.scrollTop : 0;

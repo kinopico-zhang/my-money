@@ -21,7 +21,7 @@ def test_bookkeeping_ledger_waterfall_feed():
     ledger = (base / "bookkeeping-ledger.js").read_text(encoding="utf-8")
     merge = (base / "bookkeeping-merge.js").read_text(encoding="utf-8")
     state = (base / "bookkeeping-state.js").read_text(encoding="utf-8")
-    # 主页不再有列表 (整条搬明细层): 列表骨架/哨兵/空态全退役
+    # 1.x 的老列表骨架退役 (首页矫正批回编的流水用自家的 hf-* 件)
     for gone in ("feed-top", "entry-list", "feed-more", "list-empty",
                  "feed-end", "cal-bar"):
         assert f'id="{gone}"' not in html
@@ -39,6 +39,9 @@ def test_bookkeeping_ledger_waterfall_feed():
     assert "const LG_CHUNK = 12;" in ledger and "function drawMore()" in ledger
     assert "drawLess" not in ledger and "feedStart" not in ledger
     assert "new IntersectionObserver" in ledger and 'rootMargin: "900px"' in ledger
+    # 递归门跟 rootMargin 同一条带 (900px): 哨兵落在带内 120~900px 时观察器
+    # 不重报 (只认进带边沿), 递归得把整条带喂满 — 快甩到底不再卡半截
+    assert "target.getBoundingClientRect().bottom + 900)" in ledger
     assert "root: target" in ledger     # root 钉在层滚动本体 (观察层内滚位, 不是页面)
     assert "insertAdjacentHTML" in ledger
     assert "bindEntryList(listEl);" in ledger    # 行机器 (entry-sheet) 铺层现绑
@@ -60,15 +63,19 @@ def test_bookkeeping_ledger_waterfall_feed():
     assert '${e.time || ""} ` : `${e.time || ""} `) + esc(creatorName(e));' in stats
     assert '<div class="l3">' not in ledger and ".l3" not in panes_css   # 三行退役
     # 日组头收·支恒两值都报 (挖财明细头, 零也报), 金额走 lgAmt (不带 ¥);
-    # 全部/年档跨月处垫月汇总卡
-    assert "收${lgAmt(dayIn)} 支${lgAmt(dayOut)}" in ledger
+    # 全部/年档跨月处垫月汇总卡; 日组模板单源在 render.js dayGroupHtml
+    # (首页矫正批: 主页流水回编带回来的 — 明细层逐日档同一副)
+    assert "收${lgAmt(dayIn)} 支${lgAmt(dayOut)}" in render
+    assert "return dayGroupHtml(u.date, u.items, e => rowSet([e], false));" in ledger
     assert 'class="lg-mon"' in ledger
-    # 行样式随迁 panes.css (收进 .push-pane 下; 2.0 批次 4 起 .l1/.l2/.amt
-    # 不再钉在 .entry 下 — 批量行 .db-row/回收站行 .rc-row 同一副), 主页
-    # page.css 不再有列表规则
-    assert ".push-pane .day-group {" in panes_css
-    assert ".push-pane .entries {" in panes_css and ".push-pane .l1 {" in panes_css
-    assert ".day-group {" not in page_css and ".entry .l1 {" not in page_css
+    # 行样式收编全局件 (首页矫正批): 主页流水与推入层同一副行 — 迁回
+    # page.css 剥掉 .push-pane 前缀 (.ci 图标基脸同款待遇); .l1/.l2/.amt
+    # 不钉在 .entry 下 — 批量行 .db-row/回收站行 .rc-row 也是同一副行身
+    # (补全规则留在 panes.css)
+    assert ".day-group {" in page_css and ".entry .l1 {" not in page_css
+    assert ".entries {" in page_css and ".sw-body {" in page_css
+    assert ".push-pane .day-group {" not in panes_css \
+        and ".push-pane .entry .sw-del {" not in panes_css   # 层里不再有副本
     assert ".ci { color: var(--cc); }" in page_css   # 图标基脸是全局件, 留主页文件
     assert ".push-pane .lg-more { height: 44px; }" in panes_css  # 底部哨兵有高度
     # 滚动条全程不画 (my-music 同款): 能滚只是不显示
@@ -129,21 +136,23 @@ def test_bookkeeping_row_swipe_delete():
     html = (base / "bookkeeping.html").read_text(encoding="utf-8")
     js = (base / "bookkeeping-entry-sheet.js").read_text(encoding="utf-8")
     ledger = (base / "bookkeeping-ledger.js").read_text(encoding="utf-8")
-    panes_css = (base / "css" / "bookkeeping-panes.css").read_text(encoding="utf-8")
+    page_css = (base / "css" / "bookkeeping-page.css").read_text(encoding="utf-8")
     # 行结构: 删除钮垫在行身身后右侧, 行身单独一层滑 (圆角裁住别露角);
     # 模板在 stats (flatRowHtml, 三处推入页共用), 批量行的换装钩在 ledger
-    # (rowSet 往 sw-body 前塞复选框), 样式在 panes
+    # (rowSet 往 sw-body 前塞复选框), 行样式收编全局件 (page.css — 首页
+    # 矫正批: 主页流水与层同一副)
     stats = (base / "bookkeeping-stats.js").read_text(encoding="utf-8")
     assert '<button type="button" class="sw-del">删除</button>' in stats \
         and '<div class="sw-body">' in stats \
         and '<div class="sw-body">' in ledger
-    assert ".push-pane .entry .sw-del {" in panes_css \
-        and "width: 72px;" in panes_css.split(".push-pane .entry .sw-del {")[1].split("}")[0]
+    assert ".entry .sw-del {" in page_css \
+        and "width: 72px;" in page_css.split(".entry .sw-del {")[1].split("}")[0]
     assert "const SW_W = 72;" in js          # 钮宽 js/css 同一枚数
-    assert "transition: transform .25s ease;" in panes_css   # 通用 .sw-body 基础
-    assert "overflow: hidden;" in panes_css.split(".push-pane .entries {")[1].split("}")[0]
-    assert ".push-pane .entry:not(.dragging) .sw-body:active::after" in panes_css
-    #    ↑ 压暗是盖在行身上的 ::after 层 (通用基脸) — 行身底色不能换半透明
+    assert "transition: transform .25s ease;" in page_css   # 通用 .sw-body 基础
+    assert "overflow: hidden;" in page_css.split(".entries {")[1].split("}")[0]
+    assert ".entry:not(.dragging) .sw-body:active::after" in page_css
+    #    ↑ 压暗是盖在行身上的 ::after 层 (通用基脸) — 行身底色不能换半透明;
+    #    行件样式收编全局 (page.css, 首页矫正批 — 主页流水与层同一副)
     # 机器 = bindEntryList (绑传进来的容器, 手势状态全局单份: 一次只开一行)
     assert "function bindEntryList(el) {" in js
     assert 'el.addEventListener("touchstart"' in js and 'el.addEventListener("click"' in js

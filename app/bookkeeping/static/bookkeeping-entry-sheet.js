@@ -5,9 +5,9 @@
 //   它拨 — 收列换副面孔) + 标签列表层
 // (单选一枚选中即收, 创建时间新→旧, 顶部可打新标签) + 备注浮层输入
 // (点备注行弹, 从行原位升起 rides 系统键盘; 系统键盘回车/点别处收) + 整层手势
-// (左右划换收支 — 只换类别那一摊; 任意部位下拽关层) + 删除/点行改账
-// (行机器 bindEntryList 绑在明细层的列表容器上 — 批次 3 瀑布流搬进推入层,
-// 确认框留在本页层顶压推入层)。
+// (左右划换收支 — 只换类别那一摊; 任意部位下拽关层) + 左滑删除/点行进账单
+// 详情 (行机器 bindEntryList 绑在各列表容器上 — 主页流水/明细/类别账单/
+// 当日账单/搜索同一副; 改账走详情页「编辑」, 确认框留在本页层顶压推入层)。
 // 类别聪明事 (逻辑在 bookkeeping-categorizer.js): 备注收起时按历史备注自动配类别,
 // 新记支出没选类别时按拨轮钟点预选一顿饭 — 手选/带出的绝不覆盖。
 // 金额键盘常驻吸底 (amount-pad), 键盘上的「完成」就是保存。
@@ -18,7 +18,7 @@
           parseTags, todayStr, nowTime, pad, catIcon, catTree, loadLS,
           refreshAmountPreview, matchNoteCategory, buildNoteIndex,
           rankCategories, mealCategoryByHour,
-          resetCyclePanel, closeCycPick */
+          resetCyclePanel, closeCycPick, pushView */
 /* exported closeSheet, fillChips, whenPicked, bindEntryList */
 
 // ---------- 记/改一笔 (底部弹层) ----------
@@ -774,9 +774,10 @@ function staleRow() {        // render() 整体重画会换掉行节点: 攥着�
   return openRow;
 }
 
-function bindEntryList(el) { // 账目行机器: 左滑删除 + 点行改账 (绑在明细层的
-                             // 列表容器上; 状态 (openRow/sw) 是全局单份 —
-                             // 一次只开一行, 跨容器也只开一行)
+function bindEntryList(el) { // 账目行机器: 左滑删除 + 点行进账单详情 (绑在
+                             // 各列表容器上 — 主页流水/明细/类别账单/当日
+                             // 账单/搜索同一副; 状态 (openRow/sw) 是全局单
+                             // 份 — 一次只开一行, 跨容器也只开一行)
   el.addEventListener("touchstart", e => {
     swClick = false;                                   // 新的一下从零起算
     const t = e.touches[0];
@@ -830,7 +831,10 @@ function bindEntryList(el) { // 账目行机器: 左滑删除 + 点行改账 (�
     if (t.closest(".sw-del")) { askDelRow(row); return; }   // 点的是删除钮: 走二次确认
     if (staleRow()) { closeOpenRow(); return; }        // 有行开着: 这一下先收它, 不点开
     const entry = entries.find(x => x.id === row.dataset.id);
-    if (entry) openSheet(entry);
+    if (entry) {                // 点行 = 账单详情推入层 (挖财同款; 改账走详情页「编辑」)
+      window.BD = { id: entry.id };
+      pushView("bill-detail");
+    }
   });
 }
 

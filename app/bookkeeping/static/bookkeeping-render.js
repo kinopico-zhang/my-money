@@ -1,14 +1,17 @@
 // bookkeeping-render — My Money 主页 (2.0 挖财版式): 蓝封面数字 + 快捷行 +
-// 日历卡 (恒当前月 — 挖财首页不翻月, 想看别的月走月头进账单日历推入层);
-// 点日 = 记一笔预填该日 (快捷记账主入口)。账目瀑布流批次 3 整体搬去了
-// 明细推入层 (bookkeeping-ledger.js) — 本文件只留数据半边: feedGroups/
-// feedMonths (buildFeed 顺着组一遍算月度小计) 供封面/日历/明细层共用;
-// render() 每趟发 "bk-render", 明细/账单日历层开着跟着重铺 (层里自保滚位)。
+// 日历卡 (恒当前月 — 挖财首页不翻月, 想看别的月走月头进账单日历推入层) +
+// 账单流水 (首页矫正批 2026-10-21 二轮取证回编: 日历下内嵌铺到底, 无月卡
+// 无管理钮 — 那套在明细层; 行机器与明细层同一副) + 钉顶顶栏 (resting 透明
+// 浮在封面蓝上, 页面一滚翻不透明浅底冷凝 — 蓝封面随页滚走, 钉住的只是顶栏)。
+// 点日 = 记一笔预填该日 (快捷记账主入口)。数据半边: feedGroups/feedMonths
+// (buildFeed 顺着组一遍算月度小计) 供封面/日历/明细/搜索层共用; dayGroupHtml
+// 是日组的单源模板 (明细层逐日档同一副)。render() 每趟发 "bk-render",
+// 明细/账单日历层开着跟着重铺 (层里自保滚位)。
 // 拆自 bookkeeping.js (结构化重构, 经典脚本按 bookkeeping.html 里的顺序加载, 跨模块引用走全局)。
 "use strict";
 /* global $, WEEK, entries, pad, todayStr, curMonth, visibleEntries,
-          pushView, openSheet, renderSyncStrip */
-/* exported render, feedGroups, feedMonths */
+          pushView, openSheet, renderSyncStrip, lgAmt, flatRowHtml */
+/* exported render, feedGroups, feedMonths, dayGroupHtml */
 
 // ---------- 账目数据 (封面/日历/明细层共用) ----------
 let feedGroups = [];            // 全部日组 [date, entries][] (日期新→老, buildFeed 排好)
@@ -69,11 +72,74 @@ function renderCover() {
   }
 }
 
+// ---------- 账单流水 (日历下内嵌 feed, 首页矫正批 2026-10-21 二轮取证) ----------
+// 挖财首页往下滚就是它: 日组头 (10/20 周二|收x 支y) + 账目行, 无月卡无管理
+// 钮 — 那套在明细层; 行机器与明细层同一副 (bindEntryList 左滑删/flatRowHtml
+// 行样)。dayGroupHtml 是日组的单源模板 (明细层逐日档同一副, 行渲染函数可选
+// 注入 — 明细层批管理模式行不同); 懒加载与明细层同思路但单向: 从最新组起头
+// 只往下展开 (HF_CHUNK 一批), 主页的滚动本体是窗口本身, 哨兵 root 不给 =
+// 钉视口。
+const HF_CHUNK = 10;              // 一批画的日组数
+let hfDrawn = 0;                  // 已画的日组数
+let hfBuilt = "";                 // 已铺进 DOM 的数据签名 (不变不重建, 滚位天然保住)
+
+function dayGroupHtml(date, items, rowHtml) {
+  const [y, m, d] = date.split("-");
+  const wd = WEEK[new Date(+y, +m - 1, +d).getDay()];
+  let dayIn = 0, dayOut = 0;
+  for (const e of items) {
+    if (e.kind === "income") dayIn += e.amount; else dayOut += e.amount;
+  }
+  const rows = items.map(rowHtml || (e => flatRowHtml(e))).join("");
+  return `<div class="day-group" data-date="${date}">` +
+    `<div class="day-head"><span>${+m}/${+d} 周${wd}</span>` +
+    `<span>收${lgAmt(dayIn)} 支${lgAmt(dayOut)}</span></div>` +
+    `<div class="entries">${rows}</div></div>`;
+}
+
+function hfDrawMore() {           // 往下再展开一段 (哨兵进视野/首屏没填满都会走到)
+  if (hfDrawn >= feedGroups.length) return;
+  const end = Math.min(hfDrawn + HF_CHUNK, feedGroups.length);
+  let html = "";
+  for (let i = hfDrawn; i < end; i++) html += dayGroupHtml(...feedGroups[i]);
+  hfDrawn = end;
+  $("#hf-list").insertAdjacentHTML("beforeend", html);
+  const more = hfDrawn < feedGroups.length;
+  $("#hf-more").hidden = !more;
+  if (!more) {                    // 到底了: 报个最早的月份 (明细层同款)
+    const first = feedGroups[feedGroups.length - 1][0];
+    const endEl = $("#hf-end");
+    endEl.hidden = false;
+    endEl.textContent = `到底了 · 最早记到 ${+first.slice(0, 4)}年${+first.slice(5, 7)}月`;
+  } else if ($("#hf-more").getBoundingClientRect().top < window.innerHeight + 900) {
+    hfDrawMore();                 // 带内接着喂: 递归喂满整条 900px 预拉带 —
+  }                               // 观察器只认进带的边沿, 带内挪动不重报
+                                 // (哨兵落在带内 120~900px = 观察器哑火死角)
+}
+
+function renderHomeFeed() {       // 数据变了才重建 (签名与 buildFeed 共用那枚)
+  if (feedSig === hfBuilt) return;
+  hfBuilt = feedSig;
+  const y = window.scrollY;       // 主页滚动本体是窗口: 重建后滚位还回原深度
+  hfDrawn = 0;
+  $("#hf-list").innerHTML = "";
+  $("#hf-end").hidden = true;
+  const empty = !feedGroups.length;
+  $("#hf-empty").hidden = !empty;
+  if (empty) { $("#hf-more").hidden = true; return; }
+  hfDrawMore();
+  // 编辑前滚得深: 先喂到够得着原深度再还滚位 (哨兵递归只保一屏)
+  while (hfDrawn < feedGroups.length &&
+         document.documentElement.scrollHeight < y + window.innerHeight) hfDrawMore();
+  window.scrollTo(0, y);
+}
+
 function render() {
   const sig = feedSignature();  // 数据没变: 只刷日历/封面/状态
   if (sig !== feedSig) { feedSig = sig; buildFeed(); }
   renderCalendar();
   renderCover();
+  renderHomeFeed();
   renderSyncStrip();
   // 开着的推入层 (明细/账单日历) 跟着重铺 — 层里自己保滚动位置;
   // CustomEvent 老环境也认
@@ -151,3 +217,7 @@ $("#quick-row").addEventListener("click", e => {
   pushView(cell.dataset.q === "ledger" ? "ledger"
     : cell.dataset.q === "calendar" ? "bill-cal" : "cyc");
 });
+
+// 账单流水 + 钉顶顶栏的接线不在这 (装车序: bindEntryList 住 entry-sheet,
+// 比 render 晚三辆 — 这里顶层一调就是 ReferenceError, 后面的接线全被带崩);
+// 哨兵/滚动 morph/搜索入口统一住 bookkeeping-boot.js (最后一辆, 谁都喊得着)

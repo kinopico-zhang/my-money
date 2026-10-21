@@ -17,29 +17,31 @@ def _static(name: str) -> str:
 
 
 def test_tab_bar_push_layers():
-    """底部常驻 tab 栏 (2.0 挖财三槽中央 morph): [报表|⊕/首页|我的] 三枚主
-    槽驱动推入层栈 (不跳页) — 中央槽首页态是橘 ⊕ (开记一笔), 其他 tab 态
-    morph 成「首页」跳回 (栏挂 .at-home 翻面孔, CSS 管); 明细 tab 退役
-    (明细内容批次 3 搬进推入页), 右下悬浮加号 fab 一并退役 (记一笔入口
+    """底部常驻 tab 栏 (2.0 挖财中央 morph; 首页矫正批回编五槽): [账户|计划|
+    ⊕/首页|报表|我的] 五枚主槽驱动推入层栈 (不跳页) — 中央槽首页态是橘 ⊕
+    (开记一笔), 其他 tab 态 morph 成「首页」跳回 (栏挂 .at-home 翻面孔,
+    CSS 管); 账户/计划两枚 tab 根层批次 1 曾砍 (三槽时代), 用户点名「底栏
+    你都要抄过来」回编 (2026-10-21); 右下悬浮加号 fab 一并退役 (记一笔入口
     全归中央 ⊕); 层挂点 #push-stack 在主页骨架里, 层样式/层机制/视图脚本
     随主页一起装 (点开零网络零编译 — 「先弹页面再慢慢加载数据」的终极
-    形态); 明细层自带底栏 (主栏 own-bar 让位 — 钉在 ledger 测试)。"""
+    形态); 自带底栏的层 (明细/搜索/账单详情) 主栏 own-bar 让位。"""
     html = _static("bookkeeping.html")
     css = _static("css/bookkeeping-page.css")
     assert 'id="tab-bar"' in html and 'aria-label="主导航"' in html
-    for tab in ("home", "stats", "mine"):
+    for tab in ("home", "accounts", "plan", "stats", "mine"):
         assert f'data-tab="{tab}"' in html, f"tab 栏缺 {tab} 标签"
     assert "quick-btn" not in html and "quick-btn" not in css   # 快捷圆钮退役
     assert 'id="fab-stack"' not in html and 'id="fab"' not in html \
         and '<div id="push-stack"></div>' in html   # fab 退役 (⊕ 进中央槽), 层挂点在骨架
     assert 'href="/bookkeeping/stats' not in html and \
         'href="/bookkeeping/settings' not in html   # 跳页入口退役
-    for src in ("css/bookkeeping-panes.css?v=39",
+    for src in ("css/bookkeeping-panes.css?v=40",
                 "bookkeeping-recurring.js?v=2",
                 "bookkeeping-settings.js?v=10", "bookkeeping-stats.js?v=35",
                 "bookkeeping-report-shot.js?v=5", "bookkeeping-categories.js?v=11",
-                "bookkeeping-tags.js?v=2", "bookkeeping-ledger.js?v=3",
-                "bookkeeping-push.js?v=15", "bookkeeping-boot.js?v=10"):
+                "bookkeeping-tags.js?v=2", "bookkeeping-ledger.js?v=5",
+                "bookkeeping-search.js?v=1", "bookkeeping-accounts.js?v=1",
+                "bookkeeping-push.js?v=17", "bookkeeping-boot.js?v=11"):
         assert f'src="/bookkeeping/static/{src}"' in html or \
             f'href="/bookkeeping/static/{src}"' in html, f"主页没装 {src}"
     boot = _static("bookkeeping-boot.js")
@@ -65,9 +67,10 @@ def test_tab_bar_push_layers():
     # 垫底, 旧值防回魂
     assert "padding-bottom: 10px;" not in panes \
         and "var(--tab-h) + 18px" not in panes
-    # 2.0 顶上没大标题的层 (报表族全员 + 明细/账单日历): 内容上沿 = 全局上边界
-    # 同线 (安全区+36 / 独立模式 80 磨砂带底沿, my-tesla 同款 --content-top) —
-    # chips 行/月头步进器就是页面第一件, env+14 会钻进模糊带
+    # 2.0 顶上没大标题的层 (报表族全员 + 明细/账单日历 + 账户/计划/账单详情):
+    # 内容上沿 = 全局上边界同线 (安全区+36 / 独立模式 80 磨砂带底沿,
+    # my-tesla 同款 --content-top) — chips 行/月头步进器就是页面第一件,
+    # env+14 会钻进模糊带; 搜索页例外 (顶部件自带 content-top 钉层顶)
     assert "--content-top: max(calc(env(safe-area-inset-top, 0px) + 36px)," in css
     assert ('.push-pane[data-view="stats"] .pane-scroll,\n'
             '.push-pane[data-view="mine"] .pane-scroll,\n'
@@ -76,8 +79,12 @@ def test_tab_bar_push_layers():
             '.push-pane[data-view="cat-trend"] .pane-scroll,\n'
             '.push-pane[data-view="flow-month"] .pane-scroll,\n'
             '.push-pane[data-view="cat-bill"] .pane-scroll,\n'
-            '.push-pane[data-view="day-bill"] .pane-scroll {\n'
+            '.push-pane[data-view="day-bill"] .pane-scroll,\n'
+            '.push-pane[data-view="accounts"] .pane-scroll,\n'
+            '.push-pane[data-view="plan"] .pane-scroll,\n'
+            '.push-pane[data-view="bill-detail"] .pane-scroll {\n'
             '  padding-top: var(--content-top);') in panes
+    assert '.push-pane[data-view="search"] .pane-scroll { padding-top: 0; }' in panes
 
 
 def test_push_layer_mechanics():

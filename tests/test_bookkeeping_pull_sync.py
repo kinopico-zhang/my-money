@@ -25,9 +25,9 @@ def test_sync_strip_transient_css():
     assert ".sync-strip.show { transform: translateY(0); }" in css
     assert ".sync-strip.hush { font-size: 10.5px; opacity: .62; }" in css
     cover = css.split(".cover {")[1].split("}")[0]
-    assert "padding: calc(var(--top-clear) + 8px) 16px 34px;" in css \
+    assert "padding: calc(var(--top-clear) + 68px) 16px 34px;" in css \
         and "linear-gradient(180deg, var(--cover-1), var(--cover-2));" in css \
-        and "border-radius: 0 0 18px 18px;" in cover   # 封面填带 + 下沿圆角
+        and "border-radius: 0 0 18px 18px;" in cover   # 封面填带 + 下沿圆角 (+68 = 钉顶顶栏让位)
 
 
 def test_sync_strip_quiet_unless_pulled():
@@ -48,8 +48,8 @@ def test_sync_strip_quiet_unless_pulled():
     assert "syncNow();" in _static("bookkeeping-boot.js")  # 进页静默 (1.11.1)
     assert 'addEventListener("online", () => syncNow());' in js  # 联网恢复静默
     html = _static("bookkeeping.html")
-    assert "bookkeeping-sync.js?v=8" in html and "bookkeeping-boot.js?v=10" in html \
-        and "css/bookkeeping-page.css?v=67" in html
+    assert "bookkeeping-sync.js?v=8" in html and "bookkeeping-boot.js?v=11" in html \
+        and "css/bookkeeping-page.css?v=68" in html
 
 
 def test_pull_to_sync_gesture():

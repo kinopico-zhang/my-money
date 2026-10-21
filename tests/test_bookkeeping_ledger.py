@@ -91,10 +91,14 @@ def test_ledger_stats_groups_and_windowing():
         and '<span class="sub">收 ${lgAmt(inc)} 支 ${lgAmt(exp)}</span>' in js \
         and '<b>${+mon.slice(5, 7)}月</b><span class="yr">${+mon.slice(0, 4)}</span>' in js
     assert ".push-pane .lg-mon .sums { margin-left: auto; display: flex; gap: 12px; }" in css
-    # 日组: 头收·支恒两值 (零也报), 跨月垫月卡 (月档整层一个月不垫)
+    # 日组: 头收·支恒两值 (零也报), 跨月垫月卡 (月档整层一个月不垫);
+    # 日组模板单源在 render.js dayGroupHtml (主页流水同一副), 本层注入
+    # 自己的行渲染函数 (批量/排序形态走 rowSet)
     assert "if (st.mode !== \"month\" && mon !== prevMon) {" in js \
-        and "${+m}/${+dd} 周${wd}" in js \
-        and "收${lgAmt(dayIn)} 支${lgAmt(dayOut)}" in js
+        and "return dayGroupHtml(u.date, u.items, e => rowSet([e], false));" in js
+    render = _static("bookkeeping-render.js")
+    assert "${+m}/${+d} 周${wd}" in render \
+        and "收${lgAmt(dayIn)} 支${lgAmt(dayOut)}" in render
     # 分组机器: 平铺行流无组头; 逐月键 = YYYY-MM; 大类取 / 前段; 小类全名;
     # 多标签笔在各标签各记一次, 无标签入「无标签」; 月组按时间新→旧, 其余按
     # |净额| 降序; 组内排序金额↓ ↔ 时间↓
@@ -111,7 +115,7 @@ def test_ledger_stats_groups_and_windowing():
     assert "if (drawn >= units.length) return;" in js \
         and "const end = Math.min(drawn + LG_CHUNK, units.length);" in js \
         and 'listEl.insertAdjacentHTML("beforeend", html.join(""));' in js \
-        and "target.getBoundingClientRect().bottom + 120" in js \
+        and "target.getBoundingClientRect().bottom + 900" in js \
         and '{ root: target, rootMargin: "900px" }' in js \
         and "drawn = 0;" in js and 'listEl.innerHTML = "";' in js \
         and 'q(".lg-empty").hidden = list.length > 0;' in js \
@@ -168,13 +172,15 @@ def test_ledger_batch_live_and_own_bar():
         and "padding: 5px 8px calc(env(safe-area-inset-bottom) + 5px);" in lg_bar
     assert ".push-pane .lg-bar button.add { color: var(--accent); }" in css
     assert ".push-pane .lg-bar .db-del" in css
-    # 从明细进的账单日历: 主栏正让位给明细底栏, 再垫 --tab-h 就空一截
-    assert '.push-pane[data-view="bill-cal"][data-from="ledger"] .pane-scroll {' in css
-    # 归口与让位 (push.js 侧): 明细/账单日历归首页 tab 的层级层 (右划/Esc 收),
-    # renderView 分发到 ledger.js 的两个渲染函数; own-bar 看栈里有没有自带底栏
-    # 的层 (明细/类别账单/当日账单/选择页), 主 tab 栏整栏让位
+    # 从自带底栏的层 (明细/搜索) 进的账单日历: 主栏正让位给那层的底栏,
+    # 再垫 --tab-h 就空一截 (选择器放宽 [data-from] — 搜索层也能进)
+    assert '.push-pane[data-view="bill-cal"][data-from] .pane-scroll {' in css
+    # 归口与让位 (push.js 侧): 明细/账单日历/搜索/账单详情归首页 tab 的层级层
+    # (右划/Esc 收), renderView 分发到 ledger.js 的两个渲染函数; own-bar 看栈里
+    # 有没有自带底栏的层 (明细/类别账单/当日账单/选择页/搜索/账单详情),
+    # 主 tab 栏整栏让位
     push = _static("bookkeeping-push.js")
-    assert 'const OWN_BAR = { ledger: 1, "cat-bill": 1, "day-bill": 1, pick: 1 };' in push \
+    assert 'const OWN_BAR = { ledger: 1, "cat-bill": 1, "day-bill": 1, pick: 1,' in push \
         and 'bar.classList.toggle("own-bar", pushStack.some(it => OWN_BAR[it.view]));' in push \
         and 'ledger: "home", "bill-cal": "home"' in push \
         and 'view === "ledger") renderLedgerView(target)' in push \

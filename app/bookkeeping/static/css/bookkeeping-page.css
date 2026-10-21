@@ -110,18 +110,46 @@ button, a, summary { touch-action: manipulation; }
    看得见; 问题解除自己收, 想看报时下拉就是 */
 .sync-strip.hush { font-size: 10.5px; opacity: .62; }
 
+/* ---------- 钉顶顶栏 (2.0 首页矫正批, 二轮取证 2026-10-21): 账本名 + 搜索
+   放大镜 — resting 透明浮在封面蓝上 (白字, 封面顶衬给它让位), 页面一滚
+   (.scrolled, render.js 滚动听) 翻不透明浅底冷凝 + 发丝线 (挖财深滚实锤:
+   蓝封面随页滚走不钉住, 钉住的只是顶栏)。宽屏与 main/tab-bar 同宽居中。
+   z 60: 压主页内容, 让位推入层 (65) ---------- */
+.home-top {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 60;
+  display: flex; align-items: center; justify-content: space-between;
+  max-width: 560px; margin: 0 auto;
+  padding: var(--top-clear) 16px 8px;
+  color: #fff; font-size: 17px; font-weight: 650;
+  transition: background-color .2s ease, color .2s ease;
+}
+.home-top.scrolled {
+  background: rgba(237,242,249,.96);   /* 挖财冷凝态浅底 (像素实测 225,235,247 一族) */
+  color: var(--ink-1);
+  border-bottom: 1px solid var(--hairline);
+}
+.home-top .ht-search {      /* 搜索放大镜: 推入搜索层 (全字段搜账单) */
+  flex: none; width: 32px; height: 32px; margin-right: -6px;
+  display: flex; align-items: center; justify-content: center;
+  color: inherit; border-radius: 50%;
+}
+.home-top .ht-search:active { background: var(--press); }
+.home-top .ht-search svg { width: 21px; height: 21px; display: block; }
+
 /* ---------- 主页骨架 (2.0 挖财版式): 蓝渐变封面 (铺到 y=0 填 iOS 27 顶带 —
    系统黑条压在深蓝上成「深蓝状态栏」观感, 带下内容钉在 --top-clear 之下)
-   + 快捷行 + 日历卡 (批次 3 起账目瀑布流住明细推入层, 主页就这三段) ---------- */
+   + 快捷行 + 日历卡 + 账单流水 (首页矫正批回编: 日历下内嵌铺到底 — 批次 3
+   曾把瀑布流整个搬去明细推入层, 主页只剩三段) ---------- */
 main {
   flex: 1; width: 100%; max-width: 560px; margin: 0 auto;
   padding: 0 16px calc(env(safe-area-inset-bottom) + var(--tab-h) + 40px);
 }
 /* 封面: 顶衬吃掉安全区/顶带, 渐变底从 y=0 一路铺到底沿 (负边距破 main 的
-   16px 侧衬, 全出血); 下沿圆角收个边, 快捷行骑在下沿上 */
+   16px 侧衬, 全出血); 下沿圆角收个边, 快捷行骑在下沿上。顶衬另加 68px
+   给钉顶顶栏让位 (账本名+搜索浮在封面蓝上 — 挖财 resting 态, 二轮取证) */
 .cover {
   margin: 0 -16px;
-  padding: calc(var(--top-clear) + 8px) 16px 34px;
+  padding: calc(var(--top-clear) + 68px) 16px 34px;
   background: linear-gradient(180deg, var(--cover-1), var(--cover-2));
   border-radius: 0 0 18px 18px;
 }
@@ -218,9 +246,78 @@ main {
    退役 — 瀑布流搬进明细推入层后主页没有列表可滚, 胶囊没有存在的前提;
    样式与机器 (render.js 的 calBarShell/calSync/cal-track) 一并拆净) */
 
-/* (账目瀑布流批次 3 整条搬进明细推入层: 日组/账目行样式随迁
-   bookkeeping-panes.css (.push-pane .day-group/.entries/.entry/...), 主页
-   不再有列表; .ci 图标基脸是全局件 (记一笔弹层也吃), 留在这) */
+/* ---------- 账目行 (全局件 — .ci 同款待遇): 主页流水 (首页矫正批回编) 与
+   推入层 (明细/类别账单/当日账单/搜索) 同一副行。批次 3 曾随瀑布流整个迁去
+   panes.css 钉 .push-pane, 流水回主页后收编 base 单源 — 规则原样迁回剥掉
+   .push-pane 前缀, 层里层外长一个样; 批量行 (.db-row) 与回收站行 (.rc-row)
+   也是同一副行身 (panes.css 里的补全规则接着用) ---------- */
+.sw-body {   /* 行身基脸: 位移过渡 + 按下压暗 (左滑删除的行身/类别管理行身共用) */
+  position: relative; background: var(--surface);
+  transition: transform .25s ease;
+}
+.sw-wrap.dragging .sw-body, .entry.dragging .sw-body { transition: none; }
+.sw-body::after {
+  content: ""; position: absolute; inset: 0;
+  background: var(--press); opacity: 0; transition: opacity .15s;
+  pointer-events: none;   /* 必须有: 透明层吃整行点击的事故 (1.7.1) 不再犯 */
+}
+.sw-wrap:not(.dragging) .sw-body:active::after,
+.entry:not(.dragging) .sw-body:active::after { opacity: 1; }
+.day-group { margin-bottom: 14px; }
+.day-head {
+  display: flex; justify-content: space-between;
+  font-size: 12px; color: var(--bg-ink); padding: 0 4px 6px;
+}
+.entries {        /* 账目卡: 挖财白卡平贴灰底 (与日历卡同规矩) */
+  background: var(--surface); border-radius: 18px;
+  overflow: hidden;        /* 圆角裁住滑出的行身/删除钮 (钮在行内右侧, 不许露角) */
+}
+.entry {          /* 左滑删除: 行只是裁剪框, 行身 (.sw-body) 与身后的删除钮分层 */
+  position: relative; border-bottom: 1px solid var(--hairline);
+}
+.entry:last-child { border-bottom: 0; }
+.entry .sw-del {  /* 左滑露出的红条: 压在行身右端身后, 行身滑开才见 */
+  position: absolute; top: 0; right: 0; bottom: 0; width: 72px;
+  background: var(--red); color: #fff; font-size: 14px; font-weight: 600;
+  display: flex; align-items: center; justify-content: center;
+}
+.entry .sw-body { /* 行身: 左滑的就是这层 (铺白底盖住身后的删除钮) */
+  display: flex; align-items: center; gap: 10px; padding: 12px 14px;
+}
+.cat-dot {        /* 类别井: 只管占位与排布 (34 方) — 圆底在 svg 里 */
+  flex: none; width: 34px; height: 34px;
+}
+.cat-dot .ci { width: 100%; height: 100%; display: block; }
+.mid { flex: 1; min-width: 0; }
+.l1 {
+  font-size: 15px; font-weight: 600; height: 19px; line-height: 19px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.l1 .sub {        /* 备注和标签跟在类别后面: 灰字小一号同一行排完 */
+  font-size: 11.5px; font-weight: 400; color: var(--ink-3);
+}
+.l2 {
+  font-size: 10.5px; color: var(--ink-3); height: 13px; line-height: 13px; margin-top: 2px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.amt {
+  flex: none; font-size: 16px; font-weight: 650; font-variant-numeric: tabular-nums;
+  color: var(--red);       /* 支出红; 收入 .in 盖绿 */
+}
+.amt.in { color: var(--green); }
+
+/* ---------- 主页账单流水 (2.0 首页矫正批, 二轮取证 2026-10-21): 日历卡下
+   内嵌铺到底 — 全出血 (负边距破 main 侧衬, 挖财流水满屏宽无月卡), 日组头
+   自己找齐 16px 版心; 行机器与推入层同一副 (bindEntryList/flatRowHtml),
+   行样式就是上面的全局件 ---------- */
+.home-feed { margin: 0 -16px; }
+.home-feed .day-head { padding: 0 16px 6px; }
+.home-feed .entries { border-radius: 0; }   /* 满屏宽白条不收圆角 (挖财口径) */
+.home-feed .day-group:last-child { margin-bottom: 0; }
+.hf-more { height: 44px; }          /* 懒加载哨兵: 滚进视野就再展开一段 (观察器盯它) */
+.hf-end { text-align: center; color: var(--bg-ink); font-size: 12px; padding: 18px 0 8px; }
+.hf-empty { text-align: center; color: var(--bg-ink); font-size: 13px; padding: 44px 0; }
+
 .ci { color: var(--cc); }   /* 类别图标: 浅圆底 (svg 自带, 不描边) 上坐本色线稿
                           (stroke=currentColor); 记一笔弹层里另有收口 — 未选中
                           灰线稿, 选中翻本色圆底压白线稿 (entry-sheet.css) */
@@ -250,12 +347,12 @@ main {
 #dc-ok { color: var(--red); font-weight: 600; }   /* 删除钮红字 (= 挖财支出红,
                                    白卡上的销毁位) */
 
-/* ---------- 底部常驻菜单 (2.0 挖财三槽中央 morph) ---------- */
-/* [报表] [⊕/首页 中央槽] [我的]: 中央槽首页态 = 橘 ⊕ (点开记一笔), 其他
-   tab 态 morph 成「首页」跳回 (挖财中央槽同款语义); tab 字默认 #999 激活
-   #333 (jz 口径 — 选中不点亮强调橘, 橘只归中央 ⊕)。tab 不另起导航, 直接
-   驱动推入层栈 (bookkeeping-push.js switchTab)。常驻在层之上 (z 69),
-   记一笔弹层 (70) 起才让位 */
+/* ---------- 底部常驻菜单 (2.0 挖财中央 morph; 首页矫正批回编五槽) ---------- */
+/* [账户] [计划] [⊕/首页 中央槽] [报表] [我的]: 中央槽首页态 = 橘 ⊕ (点开
+   记一笔), 其他 tab 态 morph 成「首页」跳回 (挖财中央槽同款语义); tab 字
+   默认 #999 激活 #333 (jz 口径 — 选中不点亮强调橘, 橘只归中央 ⊕)。tab
+   不另起导航, 直接驱动推入层栈 (bookkeeping-push.js switchTab)。常驻在层
+   之上 (z 69), 记一笔弹层 (70) 起才让位 */
 #tab-bar {
   position: fixed; left: 0; right: 0;
   bottom: 0; z-index: 69;
@@ -264,7 +361,7 @@ main {
   border-top: 1px solid var(--hairline);
   padding: 5px 8px calc(env(safe-area-inset-bottom) + 5px);   /* 安全区往里垫 (PWA 底横条) */
 }
-#tab-bar > button, .tb-mid { flex: 1; }    /* 三槽等宽: 报表 | 中央 | 我的 */
+#tab-bar > button, .tb-mid { flex: 1; }    /* 五槽等宽: 账户 | 计划 | 中央 | 报表 | 我的 */
 #tab-bar button {              /* 单枚 tab: 图标 + 一行小字, 平时弱字, 选中提主字色 */
   display: flex; flex-direction: column; align-items: center; gap: 2px;
   padding: 3px 0 1px;
@@ -290,7 +387,7 @@ main {
 .tb-add:active { transform: scale(.94); }
 #tab-bar.at-home .tb-home { display: none; }
 #tab-bar:not(.at-home) .tb-add { display: none; }
-/* 明细层自带底栏 [日历|记一笔] (lg-bar, bookkeeping-panes.css): 主栏整个
-   让位 (push.js updateTabs 挂 .own-bar) — 栏在 69 压在层 (65) 上, 不藏会
-   两副底栏叠着; 明细退了栏自己回来 */
+/* 自带底栏的层 (明细/搜索/账单详情的 lg-bar/bd-bar, bookkeeping-panes.css):
+   主栏整个让位 (push.js updateTabs 挂 .own-bar) — 栏在 69 压在层 (65) 上,
+   不藏会两副底栏叠着; 层退了栏自己回来 */
 #tab-bar.own-bar { display: none; }

@@ -53,11 +53,11 @@
   padding: calc(env(safe-area-inset-top, 0px) + 14px) 16px
            calc(env(safe-area-inset-bottom) + var(--tab-h) + 24px);
 }
-/* 顶上没大标题的层 (2.0 报表族全员 + 明细/账单日历): 内容上沿钉
-   --content-top (浏览器 = 安全区+36 / 独立模式 = 带底沿) — chips 行/
-   步进器/日期标题就是页面第一件, 别让它钻进模糊带 (2.0 报表推倒重写后
-   顶部长条随页滚, 不再钉顶); 有 .pane-title 的层 (选择页/回收站/类别
-   管理/更新日志) 照旧 env+14 + 标题自衬 22 — 落的是同一条线 */
+/* 顶上没大标题的层 (2.0 报表族全员 + 明细/账单日历 + 账户/计划/账单详情):
+   内容上沿钉 --content-top (浏览器 = 安全区+36 / 独立模式 = 带底沿) —
+   chips 行/步进器/日期标题就是页面第一件, 别让它钻进模糊带 (2.0 报表
+   推倒重写后顶部长条随页滚, 不再钉顶); 有 .pane-title 的层 (选择页/
+   回收站/类别管理/更新日志) 照旧 env+14 + 标题自衬 22 — 落的是同一条线 */
 .push-pane[data-view="stats"] .pane-scroll,
 .push-pane[data-view="mine"] .pane-scroll,
 .push-pane[data-view="ledger"] .pane-scroll,
@@ -65,9 +65,15 @@
 .push-pane[data-view="cat-trend"] .pane-scroll,
 .push-pane[data-view="flow-month"] .pane-scroll,
 .push-pane[data-view="cat-bill"] .pane-scroll,
-.push-pane[data-view="day-bill"] .pane-scroll {
+.push-pane[data-view="day-bill"] .pane-scroll,
+.push-pane[data-view="accounts"] .pane-scroll,
+.push-pane[data-view="plan"] .pane-scroll,
+.push-pane[data-view="bill-detail"] .pane-scroll {
   padding-top: var(--content-top);
 }
+/* 搜索页例外: 顶部件 (.se-head) 自己钉层顶 (sticky 贴 0, 背景盖满带区,
+   上衬自带 --content-top) — pane-scroll 的上衬归零, 别垫出双份 */
+.push-pane[data-view="search"] .pane-scroll { padding-top: 0; }
 /* 页顶大标题 (my-music .pane-title 同款, iOS 设置式): 随内容一起滚走;
    1.14.0 起左边让出 46px 给常驻返回钮 (每层左上角一枚) */
 .push-pane .pane-title {
@@ -547,17 +553,9 @@
 .push-pane .sw-act.edit { background: var(--accent); }  /* 非销毁性: 橘, 红留给删除 */
 .push-pane .sw-act.del { background: var(--red); }
 .push-pane .sw-act.confirm { box-shadow: inset 0 0 0 2px #fff; font-weight: 700; }
-.push-pane .sw-body {
-  position: relative; background: var(--surface);
-  transition: transform .25s ease;
-}
-.push-pane .sw-wrap.dragging .sw-body { transition: none; }
-.push-pane .sw-body::after {
-  content: ""; position: absolute; inset: 0;
-  background: var(--press); opacity: 0; transition: opacity .15s;
-  pointer-events: none;   /* 必须有: 透明层吃整行点击的事故 (1.7.1) 不再犯 */
-}
-.push-pane .sw-wrap:not(.dragging) .sw-body:active::after { opacity: 1; }
+/* (.sw-body 行身基脸 — 位移过渡/按下压暗 ::after/dragging 摘过渡 — 首页
+   矫正批随账目行收编全局件, 迁 bookkeeping-page.css; 类别管理行的补全
+   (.grp-top/.kid 的 padding 等) 仍在这) */
 /* 色点: 当前的图标色, 点开脚下调色盘 */
 .push-pane .dot {
   flex: none; width: 22px; height: 22px; border-radius: 50%;
@@ -809,54 +807,10 @@
 .push-pane .lg-mon .sums { margin-left: auto; display: flex; gap: 12px; }
 .push-pane .lg-mon .e { color: var(--red); }
 .push-pane .lg-mon .i { color: var(--green); }
-/* 日组 + 账目行 (批次 3 自 bookkeeping-page.css 迁来): 行件 (.cat-dot/.mid/
-   .l1/.l2/.amt) 不钉在 .entry 下 — 批量行 (.db-row) 与回收站行 (.rc-row)
-   也是同一副行身, 规则共用 */
-.push-pane .day-group { margin-bottom: 14px; }
-.push-pane .day-head {
-  display: flex; justify-content: space-between;
-  font-size: 12px; color: var(--bg-ink); padding: 0 4px 6px;
-}
-.push-pane .entries {              /* 账目卡: 挖财白卡平贴灰底 (与日历卡同规矩) */
-  background: var(--surface); border-radius: 18px;
-  overflow: hidden;                /* 圆角裁住滑出的行身/删除钮 (钮在行内右侧, 不许露角) */
-}
-.push-pane .entry {                /* 左滑删除: 行只是裁剪框, 行身 (.sw-body) 与身后的删除钮分层 */
-  position: relative; border-bottom: 1px solid var(--hairline);
-}
-.push-pane .entry:last-child { border-bottom: 0; }
-.push-pane .entry .sw-del {        /* 左滑露出的红条: 压在行身右端身后, 行身滑开才见 */
-  position: absolute; top: 0; right: 0; bottom: 0; width: 72px;
-  background: var(--red); color: #fff; font-size: 14px; font-weight: 600;
-  display: flex; align-items: center; justify-content: center;
-}
-.push-pane .entry .sw-body {       /* 行身: 左滑的就是这层 (铺白底盖住身后的删除钮);
-                                       位移过渡吃通用 .sw-body 基础规则 (类别管理同款) */
-  display: flex; align-items: center; gap: 10px; padding: 12px 14px;
-}
-.push-pane .entry.dragging .sw-body { transition: none; }   /* 拖动中实时跟手 */
-.push-pane .entry:not(.dragging) .sw-body:active::after { opacity: 1; }   /* 按下压暗 (压暗层吃通用 ::after) */
-.push-pane .cat-dot {            /* 类别井: 只管占位与排布 (34 方) — 圆底在 svg 里 */
-  flex: none; width: 34px; height: 34px;
-}
-.push-pane .cat-dot .ci { width: 100%; height: 100%; display: block; }
-.push-pane .mid { flex: 1; min-width: 0; }
-.push-pane .l1 {
-  font-size: 15px; font-weight: 600; height: 19px; line-height: 19px;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-.push-pane .l1 .sub {            /* 备注和标签跟在类别后面: 灰字小一号同一行排完 */
-  font-size: 11.5px; font-weight: 400; color: var(--ink-3);
-}
-.push-pane .l2 {
-  font-size: 10.5px; color: var(--ink-3); height: 13px; line-height: 13px; margin-top: 2px;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-.push-pane .amt {
-  flex: none; font-size: 16px; font-weight: 650; font-variant-numeric: tabular-nums;
-  color: var(--red);               /* 支出红; 收入 .in 盖绿 */
-}
-.push-pane .amt.in { color: var(--green); }
+/* 日组 + 账目行 (首页矫正批收编全局): 行件 (.day-group/.day-head/.entries/
+   .entry/.sw-del/.sw-body/.cat-dot/.mid/.l1/.l2/.amt) 迁 bookkeeping-page.css
+   作全局件 (主页流水回编带回来的 — .ci 同款待遇), 层里层外同一副; 批量行
+   (.db-row) 与回收站行 (.rc-row) 的补全规则仍在这 */
 .push-pane .lg-more { height: 44px; }   /* 懒加载哨兵: 滚进视野就再展开一段 (观察器盯它) */
 .push-pane .lg-end { text-align: center; color: var(--bg-ink); font-size: 12px; padding: 18px 0 8px; }
 .push-pane .lg-empty { text-align: center; color: var(--bg-ink); font-size: 13px; padding: 44px 0; }
@@ -932,9 +886,120 @@
 }
 .push-pane .bc-foot b.e { color: var(--red); }
 .push-pane .bc-foot b.i { color: var(--green); }
-.push-pane[data-view="bill-cal"][data-from="ledger"] .pane-scroll {
+/* 从自带底栏的层 (明细/搜索, data-from) 进的账单日历不吃主栏的垫底 —
+   主栏正让位给那层的底栏, 再垫 --tab-h 就空出一截 */
+.push-pane[data-view="bill-cal"][data-from] .pane-scroll {
   padding-bottom: calc(env(safe-area-inset-bottom) + 24px);
 }
+
+/* ---------- 搜索页 (2.0 首页矫正批, 二轮取证 2026-10-21): 首页顶栏放大镜
+   推进来的层 — 顶部件 (.se-head) 钉层顶 (sticky 贴 0, 背景盖满带区):
+   字段钮+输入框+取消 / 日期范围片; 正文 = 搜索历史 (空查询) 或 三统计块+
+   账单明细结果列 (统计块/节标/结果卡复用明细层的 .lg-stats/.lg-sec/.cb-list);
+   自带底栏 [回收站|日历|记一笔] ---------- */
+.push-pane .se-head {
+  position: sticky; top: 0; z-index: 5;
+  margin: 0 -16px; padding: var(--content-top) 16px 10px;
+  background: var(--bg);
+}
+.push-pane .se-row { display: flex; align-items: center; gap: 8px; }
+.push-pane .se-field {   /* 字段选择器: 文字 + 下箭头 (结果口径跟着换) */
+  flex: none; display: flex; align-items: center; gap: 3px;
+  font-size: 13.5px; font-weight: 500; color: var(--ink-1); padding: 6px 0;
+}
+.push-pane .se-field:active { opacity: .6; }
+.push-pane .se-field svg { width: 12px; height: 12px; color: var(--ink-2); }
+.push-pane .se-input {
+  flex: 1; min-width: 0; height: 34px; border-radius: 999px;
+  border: 0; outline: 0; background: var(--surface-2);
+  padding: 0 14px; font-size: 16px; color: var(--ink-1);   /* 16px 起 — iOS 聚焦不缩放 */
+}
+.push-pane .se-input::placeholder { color: var(--ink-3); }
+.push-pane .se-cancel {   /* 取消 = 有字清字, 没字收层 */
+  flex: none; font-size: 14.5px; color: var(--ink-2); padding: 6px 0 6px 4px;
+}
+.push-pane .se-dates {    /* 日期范围片: 点开日历起止各选一回 */
+  margin-top: 8px; padding: 5px 13px; border-radius: 999px;
+  background: var(--surface-2); font-size: 12.5px; color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.push-pane .se-dates:active { background: var(--surface-3); }
+/* 搜索历史: 空查询时的正文 — 词 + 字段名, 点了连字段一起回填再搜 */
+.push-pane .se-hist-h {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 2px 4px; font-size: 12px; color: var(--ink-3);
+}
+.push-pane .se-hist-x { font-size: 12px; color: var(--ink-3); }
+.push-pane .se-hist-row {
+  display: flex; align-items: center; justify-content: space-between;
+  width: 100%; padding: 12px 2px; text-align: left;
+  font-size: 14.5px; color: var(--ink-1);
+  border-bottom: 1px solid var(--hairline);
+}
+.push-pane .se-hist-row:active { background: var(--press); }
+.push-pane .se-hist-row i { font-style: normal; font-size: 12px; color: var(--ink-3); }
+.push-pane .se-hist-empty {
+  padding: 34px 0; text-align: center; font-size: 13px; color: var(--bg-ink);
+}
+
+/* ---------- 账单详情页 (流水/搜索行点按): 类型-类别 + 金额大字 + 字段卡
+   (.card/.row 通用件) + 记录人/时间脚注; 自带底栏 [编辑|复制|删除] ---------- */
+.push-pane .bd-head {
+  background: var(--surface); border-radius: 14px;
+  padding: 18px 16px 16px; margin-bottom: 14px; text-align: center;
+}
+.push-pane .bd-kind { font-size: 12.5px; color: var(--ink-2); }
+.push-pane .bd-amt {
+  margin-top: 4px; font-size: 30px; font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.push-pane .bd-amt.e { color: var(--red); }
+.push-pane .bd-amt.i { color: var(--green); }
+.push-pane .bd-foot {
+  padding: 2px 2px 0; text-align: center; font-size: 12px; color: var(--ink-3);
+}
+.push-pane .lg-bar.bd-bar button {   /* 文字底栏 (非图标列): 编辑/复制/删除一排 */
+  flex-direction: row; justify-content: center; gap: 4px;
+  padding: 12px 0; font-size: 15px; color: var(--ink-1);
+}
+.push-pane .lg-bar.bd-bar button.del { color: var(--red); font-weight: 600; }
+
+/* ---------- 账户页 / 计划页 (2.0 首页矫正批: 底栏五槽回编的两枚 tab 根层) ---------- */
+.push-pane .ac-hero {    /* 账户: 净资产大字 + 累计收支 (无账户体系, 先给总览) */
+  background: var(--surface); border-radius: 14px; padding: 20px 16px;
+  margin-bottom: 14px;
+}
+.push-pane .ac-hero i { display: block; font-style: normal; font-size: 12px; color: var(--ink-2); }
+.push-pane .ac-hero b {
+  display: block; margin-top: 6px; font-size: 30px; font-weight: 700;
+  color: var(--ink-1); font-variant-numeric: tabular-nums;
+}
+.push-pane .ac-hero b.e { color: var(--red); }
+.push-pane .ac-hero span { display: block; margin-top: 8px; font-size: 12px; color: var(--ink-3); }
+.push-pane .ac-note { padding: 4px 2px 0; font-size: 12px; color: var(--ink-3); }
+.push-pane .pl-head {   /* 计划: 页头 (应付计划 + 右上 + 记一笔立周期) */
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 2px 2px 10px;
+}
+.push-pane .pl-head b { font-size: 17px; font-weight: 650; color: var(--ink-1); }
+.push-pane .pl-add {
+  width: 34px; height: 34px; border-radius: 50%;
+  background: var(--accent); color: var(--accent-ink);
+  display: flex; align-items: center; justify-content: center;
+}
+.push-pane .pl-add:active { transform: scale(.94); }
+.push-pane .pl-add svg { width: 17px; height: 17px; display: block; }
+.push-pane .pl-cards {  /* 四窗卡 2×2: 今天/近7天/近30天/今年的应付合计 */
+  display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px;
+}
+.push-pane .pl-card { background: var(--surface); border-radius: 14px; padding: 13px 16px; }
+.push-pane .pl-card i { font-style: normal; font-size: 12px; color: var(--ink-2); }
+.push-pane .pl-card b {
+  display: block; margin-top: 5px; font-size: 18px; font-weight: 650;
+  color: var(--ink-1); font-variant-numeric: tabular-nums;
+}
+/* 通用行右缘箭头 (svg 线段箭头): 计划页「管理周期账」等处用 */
+.push-pane .row .chev svg { width: 14px; height: 14px; display: block; }
 
 
 /* ---------- 我的页 (2.0 批次 4c, 挖财我的): 暗色用户横幅 + 快捷行四格 +
