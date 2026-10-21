@@ -65,8 +65,7 @@
 .push-pane[data-view="cat-trend"] .pane-scroll,
 .push-pane[data-view="flow-month"] .pane-scroll,
 .push-pane[data-view="cat-bill"] .pane-scroll,
-.push-pane[data-view="day-bill"] .pane-scroll,
-.push-pane[data-view="plan"] .pane-scroll {
+.push-pane[data-view="day-bill"] .pane-scroll {
   padding-top: var(--content-top);
 }
 /* 搜索页例外: 顶部件 (.se-head) 自己钉层顶 (sticky 贴 0, 背景盖满带区,
@@ -942,30 +941,9 @@
 /* (账单详情页 2.0 退役: 行点按直开记一笔编辑层 — 编辑/复制/删除并进
    层头, bd-* 样式随层拆净; 用户令「明细点击就直接进入编辑界面」) */
 
-/* ---------- 计划页 (2.0 首页矫正批: 底栏 tab 根层; 账户页 2026-10-21 随
-   账户槽删除退役, ac-* 样式一并拆净) ---------- */
-.push-pane .pl-head {   /* 计划: 页头 (应付计划 + 右上 + 记一笔立周期) */
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 2px 2px 10px;
-}
-.push-pane .pl-head b { font-size: 17px; font-weight: 650; color: var(--ink-1); }
-.push-pane .pl-add {
-  width: 34px; height: 34px; border-radius: 50%;
-  background: var(--accent); color: var(--accent-ink);
-  display: flex; align-items: center; justify-content: center;
-}
-.push-pane .pl-add:active { transform: scale(.94); }
-.push-pane .pl-add svg { width: 17px; height: 17px; display: block; }
-.push-pane .pl-cards {  /* 四窗卡 2×2: 今天/近7天/近30天/今年的应付合计 */
-  display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px;
-}
-.push-pane .pl-card { background: var(--surface); border-radius: 14px; padding: 13px 16px; }
-.push-pane .pl-card i { font-style: normal; font-size: 12px; color: var(--ink-2); }
-.push-pane .pl-card b {
-  display: block; margin-top: 5px; font-size: 18px; font-weight: 650;
-  color: var(--ink-1); font-variant-numeric: tabular-nums;
-}
-/* 通用行右缘箭头 (svg 线段箭头): 计划页「管理周期账」等处用 */
+/* (计划页 2.0 导航重排批退役: 用户令「计划一页不需要」— pl-* 样式与
+   bookkeeping-plan.js 随 tab 根层一并拆除; 周期账管理层 (cy-*) 健在) */
+/* 通用行右缘箭头 (svg 线段箭头): 我的页「类别管理/标签管理」等处的 › */
 .push-pane .row .chev svg { width: 14px; height: 14px; display: block; }
 
 

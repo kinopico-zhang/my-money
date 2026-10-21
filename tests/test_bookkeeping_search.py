@@ -1,10 +1,9 @@
-"""搜索页 + 行点按直开编辑 + 计划 tab 根层 (2.0 首页矫正批, 二轮取证
-2026-10-21; 账户页同日随账户槽删除退役; 账单详情中间层同批退役 — 用户令
-「明细点击就直接进入编辑界面」, 详情层的编辑/复制/删除并进编辑层)。
+"""搜索页 + 行点按直开编辑 + push 接线 (2.0 导航重排批 2026-10-21 续:
+计划页整个退役 — 用户令「计划一页不需要」, bookkeeping-plan.js 拆除;
+明细层只作报表「明细」方块的下钻层活着, 高亮归报表 tab)。
 搜索 = 首页顶栏放大镜的推入层: 字段选择器 (八项砍到五 — 账户/成员/商家
 无维度) + 日期范围 + 搜索历史 (点结果行才记) + 三统计块 + 结果列 (行点按
-直开编辑); 计划 = 应付计划四窗卡 (周期账规则 next_date 落窗, 只看下一笔
-不补发生)。"""
+直开编辑 — 用户令, 详情层的编辑/复制/删除并进编辑层)。"""
 from pathlib import Path
 
 _BASE = Path(__file__).parent.parent / "app" / "bookkeeping" / "static"
@@ -98,70 +97,42 @@ def test_row_click_direct_edit():
     assert "note-line" not in html and ".note-line" not in sheet_css \
         and 'class="field note" id="note-btn"' in html \
         and ".field.note { flex: 1 1 auto; }" in sheet_css
-    # 版本钉: 整批升号
-    assert 'bookkeeping-entry-sheet.js?v=36' in html \
+    # 版本钉: 整批升号 (2.0 导航重排批)
+    assert 'bookkeeping-entry-sheet.js?v=37' in html \
         and 'bookkeeping-search.js?v=2' in html \
-        and 'bookkeeping-push.js?v=19' in html \
+        and 'bookkeeping-push.js?v=20' in html \
         and 'bookkeeping-ledger.js?v=6' in html \
-        and 'bookkeeping-boot.js?v=13' in html
+        and 'bookkeeping-boot.js?v=14' in html
 
 
-def test_plan_view():
-    """计划 tab 根层: 应付计划四窗卡 今天/近7天/近30天/今年 (周期账规则
-    next_date 落窗的支出合计, 过期归今天, 只看下一笔不补发生) + 待付清单
-    (全部规则按下一笔排, 周期账管理层同款行) + 右上 + 与管理周期账入口;
-    规则走服务端 (renderCycView 同款骨架/401 跳登录/重试)。账户页
-    (净资产总览) 2026-10-21 随账户槽删除退役 — ac-* 全拆, 文件更名
-    bookkeeping-plan.js 只剩计划。"""
-    js = _static("bookkeeping-plan.js")
-    css = _static("css/bookkeeping-panes.css")
-    # 账户页拆净: 旧文件名/净资产口径/ac-* 样式都不许回魂
-    assert "renderAccountsView" not in js and "liveAccounts" not in js \
-        and "ac-hero" not in js \
-        and ".ac-hero" not in css and ".ac-note" not in css
-    # 计划: 四窗 + 窗口径 (过期归今天 / 今年 = 年内没付的)
-    assert 'const PL_WINDOWS = [["today", "今天"], ["week", "近7天"],' in js
-    assert "if (next < today) return win === \"today\";" in js \
-        and "next.slice(0, 4) === today.slice(0, 4)" in js
-    assert 'rules.filter(r => r.kind !== "income" && inWin(r.next_date, win))' in js
-    # 清单行复用周期账管理层样式; 右上 + 开记一笔; 管理入口推 cyc
-    assert "cy-rules-row" in js and "下一笔 ${r.next_date.replaceAll(\"-\", \"/\")}" in js \
-        and 'if (e.target.closest("button.pl-add")) { openSheet(null); return; }' in js \
-        and 'if (e.target.closest("button.pl-manage")) pushView("cyc");' in js
-    # 规则走服务端: 401 跳登录, 失败重试
-    assert 'fetch("/bookkeeping/api/recurring", { cache: "no-store" })' in js \
-        and 'location.replace("/bookkeeping/login")' in js \
-        and 'class="retry-btn">重试</button>' in js
-    # 样式: 四窗 2×2 卡 + 计划页头
-    assert "grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px;" in css \
-        and ".push-pane .pl-head {" in css
-
-
-def test_push_wiring_search_plan():
-    """push.js 接线: 计划是自己的 tab 根层 (无右划无 Esc, 即切); 搜索归
-    首页 tab 的层级层 (账单详情中间层 2.0 退役 — 行点按直开编辑层不推层,
-    语境层 CTX_VIEWS 随之拆净); 自带底栏的层挂 own-bar 让主栏让位。"""
+def test_push_wiring_search_and_tabs():
+    """push.js 接线 (2.0 导航重排批): 搜索归首页 tab 的层级层; 明细层
+    (ledger) 只作报表「明细」方块的下钻层活着 (LG_HANDOFF 携口径进来),
+    高亮归报表 tab — 首页的账单列表并进首页本体, 不再推层; 计划页整个
+    退役 (bookkeeping-plan.js 拆除, TAB_OF/renderView/装载序全无 plan);
+    自带底栏的层挂 own-bar 让主栏让位。"""
     push = _static("bookkeeping-push.js")
-    # TAB_OF: 四槽根 + 首页族的层级层 (accounts/bill-detail 已删, 别回魂)
-    assert 'mine: "mine", plan: "plan",' in push \
-        and 'accounts: "accounts"' not in push
-    assert 'ledger: "home", "bill-cal": "home",' in push \
-        and 'search: "home" };' in push
+    # TAB_OF: 三槽根 + 归口 (plan/accounts 已删, 别回魂)
+    assert 'stats: "stats", mine: "mine",' in push \
+        and 'plan: "plan"' not in push and 'accounts: "accounts"' not in push
+    assert 'pick: "stats", recycle: "stats", ledger: "stats",' in push
+    assert '"bill-cal": "home", search: "home" };' in push
     # own-bar: 搜索入列
     assert 'const OWN_BAR = { ledger: 1, "cat-bill": 1, "day-bill": 1, pick: 1,' in push \
         and 'search: 1 };' in push
-    # renderView 分发 (plan 在列, accounts/bill-detail 分支退役)
-    assert 'view === "plan") renderPlanView(target);' in push \
-        and 'view === "accounts")' not in push
+    # renderView 分发 (plan 分支退役, accounts/bill-detail 分支别回魂)
+    assert 'view === "plan")' not in push and 'view === "accounts")' not in push
     assert 'view === "search") renderSearchView(target);' in push \
-        and "renderBillDetailView" not in push
-    # 装载序: search/plan 在 ledger 之后 push 之前 (渲染函数先定义后消费)
+        and "renderBillDetailView" not in push \
+        and "renderPlanView" not in push
+    # 装载序: search 在 ledger 之后 push 之前 (渲染函数先定义后消费)
     html = _static("bookkeeping.html")
     assert html.index("bookkeeping-ledger.js") < html.index("bookkeeping-search.js") \
-        < html.index("bookkeeping-plan.js") < html.index("bookkeeping-push.js")
-    assert 'bookkeeping-search.js?v=2' in html and 'bookkeeping-plan.js?v=1' in html \
+        < html.index("bookkeeping-push.js")
+    assert 'bookkeeping-search.js?v=2' in html \
+        and "bookkeeping-plan.js" not in html \
         and "bookkeeping-accounts.js" not in html
-    # 顶栏搜索入口 (boot.js — 跨模块顶层接线住装车序最后一位) + 底栏四槽
+    # 顶栏搜索入口 (boot.js — 跨模块顶层接线住装车序最后一位) + 三槽
     # tab 挂点 (html 侧钉在 home_shell)
     boot = _static("bookkeeping-boot.js")
     assert '$("#ht-search").addEventListener("click", () => pushView("search"));' in boot

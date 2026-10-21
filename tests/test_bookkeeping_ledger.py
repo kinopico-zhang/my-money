@@ -175,14 +175,16 @@ def test_ledger_batch_live_and_own_bar():
     # 从自带底栏的层 (明细/搜索) 进的账单日历: 主栏正让位给那层的底栏,
     # 再垫 --tab-h 就空一截 (选择器放宽 [data-from] — 搜索层也能进)
     assert '.push-pane[data-view="bill-cal"][data-from] .pane-scroll {' in css
-    # 归口与让位 (push.js 侧): 明细/账单日历/搜索归首页 tab 的层级层
-    # (右划/Esc 收), renderView 分发到 ledger.js 的两个渲染函数; own-bar 看栈里
-    # 有没有自带底栏的层 (明细/类别账单/当日账单/选择页/搜索),
-    # 主 tab 栏整栏让位
+    # 归口与让位 (push.js 侧, 导航重排批): 明细层归报表 tab (报表「明细」
+    # 方块的下钻层 — 首页的账单列表并进首页本体不再推层); 账单日历/搜索归
+    # 首页 tab 的层级层 (右划/Esc 收), renderView 分发到 ledger.js 的两个
+    # 渲染函数; own-bar 看栈里有没有自带底栏的层 (明细/类别账单/当日账单/
+    # 选择页/搜索), 主 tab 栏整栏让位
     push = _static("bookkeeping-push.js")
     assert 'const OWN_BAR = { ledger: 1, "cat-bill": 1, "day-bill": 1, pick: 1,' in push \
         and 'bar.classList.toggle("own-bar", pushStack.some(it => OWN_BAR[it.view]));' in push \
-        and 'ledger: "home", "bill-cal": "home"' in push \
+        and 'recycle: "stats", ledger: "stats",' in push \
+        and '"bill-cal": "home", search: "home" };' in push \
         and 'view === "ledger") renderLedgerView(target)' in push \
         and 'view === "bill-cal") renderBillCalView(target)' in push
     assert "#tab-bar.own-bar { display: none; }" in _static("css/bookkeeping-page.css")

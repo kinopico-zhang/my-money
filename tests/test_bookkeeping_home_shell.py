@@ -1,10 +1,10 @@
-"""2.0 挖财复刻批次 1 (底座换血) + 首页矫正批 (2026-10-21 二轮取证) 的钉子:
-首页蓝渐变封面 (填 iOS 27 顶带) + 钉顶顶栏 (账本名+搜索, 滚动冷凝) + 快捷行
-+ 日历卡 + 账单流水 (日历下内嵌铺到底) + 月统计钉条 (三轮取证: 深滚时钉在
-冷凝顶栏下, 跨月换月) + 底栏四槽中央 morph 的橘 ⊕ (账户槽 2026-10-21 删)。
-封面数字/预算条由 renderCover 现算 (feedMonths 当月口径), 预算读 localStorage
-bk-budget-v1 (设置输入批次 4 落); 快捷行明细/日历/周期账全走推入层 (明细 =
-账目瀑布流层, 日历 = 账单日历层 — 挖财首页不翻月, 月头点开的就是它)。"""
+"""2.0 导航重排批 (2026-10-21) 的钉子: 首页即明细 — 钉顶顶栏 (账本名+搜索,
+常驻白底) + 日历卡 = 月选择器 (‹ › 切月 + 整卡左右滑, 用户令「直接可以左右
+切换」) + 当月统计三块 (结余/支出(N)/收入(M)) + 当月账单 (日组头+行, 只铺
+所选月); 蓝封面/快捷行/月统计钉条/懒加载哨兵全数退役。底栏三槽
+[明细|报表|我的] (计划页退役, 用户令「计划一页不需要」) + 全局悬浮 ⊕ fab
+(用户令「+号改成全局悬浮」)。数字由 render.js renderHomeStats/renderHomeList
+现算 (feedGroups/feedMonths 口径, 与账单日历/明细下钻层同一份)。"""
 from pathlib import Path
 
 _BASE = Path(__file__).parent.parent / "app" / "bookkeeping" / "static"
@@ -14,142 +14,135 @@ def _static(name):
     return (_BASE / name).read_text(encoding="utf-8")
 
 
-def test_home_cover_skeleton():
-    """封面骨架 (挖财首页同款): 本月支出大数字 + 收入/结余行 + 月预算条
-    (设了才亮, 超支翻红); 铺到 y=0 填系统磨砂带 — 顶衬钉在 --top-clear 下,
-    蓝渐变在黑带下成「深蓝状态栏」观感 (ios27-pwa-top-blur 对策)。顶衬另
-    加 68px 给钉顶顶栏让位 (resting 态白字浮在封面蓝上)。"""
+def test_home_detail_skeleton():
+    """首页骨架 (导航重排批): 日历卡 (月选择器: ‹ › 钮 + 月头按钮 + 网格) →
+    统计三块 → 当月账单 (hf-list/hf-empty 两件, 只铺所选月 — 懒加载哨兵
+    hf-more/hf-end 退役); 蓝封面/快捷行/月统计钉条全数退役别回魂; main 顶衬
+    给钉顶顶栏让位 (封面没了, 顶衬归 main 自己)。"""
     html = _static("bookkeeping.html")
     css = _static("css/bookkeeping-page.css")
-    assert '<section class="cover" id="cover">' in html
-    for pid in ("cov-expense", "cov-income", "cov-balance", "cov-budget",
-                "cb-fill", "cb-used", "cb-total"):
-        assert f'id="{pid}"' in html, f"封面缺 {pid}"
-    assert 'class="quick-row" id="quick-row"' in html
-    for q in ("ledger", "calendar", "cyc"):
-        assert f'data-q="{q}"' in html, f"快捷行缺 {q} 格"
-    cover = css.split(".cover {")[1].split("}")[0]
-    assert "margin: 0 -16px;" in cover   # 负边距破 main 侧衬, 渐变全出血
-    assert "linear-gradient(180deg, var(--cover-1), var(--cover-2));" in cover
-    assert "padding: calc(var(--top-clear) + 68px) 16px 34px;" in cover
+    # 日历卡: ‹ 月头 › 三件套 (‹ › 是新回编的切月路 — 批次 3 曾退役)
+    assert '<div class="cal-card" id="cal-card">' in html
+    for pid in ("cal-prev", "cal-title", "cal-next", "cal-grid"):
+        assert f'id="{pid}"' in html, f"日历卡缺 {pid}"
+    # 统计三块 + 当月账单
+    assert '<div class="hm-stats" id="hm-stats"></div>' in html
+    assert '<div class="home-feed" id="home-feed">' in html \
+        and '<div class="hf-list" id="hf-list"></div>' in html \
+        and '<div class="hf-empty" id="hf-empty" hidden>这个月还没有账目</div>' in html
+    # 退役件防回魂: 封面/快捷行/钉条/懒加载哨兵
+    for gone in ('id="cover"', 'id="quick-row"', 'id="hf-monbar"', 'id="hf-more"',
+                 'id="hf-end"', "cov-expense", "cb-fill", 'data-q=', "hm-mon"):
+        assert gone not in html, f"{gone} 该退役了别回魂"
+    assert ".cover {" not in css and ".quick-row {" not in css \
+        and ".hf-monbar {" not in css and ".hf-more {" not in css \
+        and "--cover-1" not in css and ".tb-add {" not in css
+    # main 顶衬给顶栏让位 (顶栏高吃安全区/顶带, 按栏内容折 46)
     main = css.split("main {")[1].split("}")[0]
-    assert "padding: 0 16px" in main    # main 不再垫顶: 顶衬归封面 (带由蓝底填)
-    # 预算条: 白 26% 底槽 + 白芯, 超支翻红警示 (挖财封面同款语义)
-    assert "background: rgba(255,255,255,.26);" in css \
-        and ".cov-budget.over .cb-track i { background: var(--red); }" in css
-    # 快捷行三格骑在封面下沿 (负 margin 压上), 白卡软影是封面蓝投下来的
-    assert "margin: -22px 0 12px;" in css.split(".quick-row {")[1].split("}")[0]
-    assert "box-shadow: 0 4px 14px rgba(105,140,200,.18);" in css
+    assert "padding: calc(var(--top-clear) + 46px) 16px" in main
+    # 当月账单全出血 (负边距破 main 侧衬), 满屏宽白条不收圆角
+    assert "margin: 0 -16px;" in css.split(".home-feed {")[1].split("}")[0]
+    assert ".home-feed .entries { border-radius: 0; }" in css
+    assert ".home-feed .day-head { padding: 0 16px 6px; }" in css
 
 
-def test_home_top_bar_and_feed_skeleton():
-    """首页矫正批 (二轮取证 2026-10-21): 钉顶顶栏 = 账本名 + 搜索放大镜 —
-    resting 透明浮在封面蓝 (白字), 滚动后 (.scrolled) 翻不透明浅底冷凝 +
-    发丝线 (挖财实锤: 蓝封面随页滚走, 钉住的只是顶栏); 账单流水 = 日历卡下
-    内嵌 feed (日组头+账目行, 全出血无月卡 — 那套在明细层); 月统计钉条 =
-    深滚时钉在顶栏下 (挖财 sticky 月头: 日历顶刚过钉线就亮, 跨月边界换月);
-    底栏四槽 [计划|⊕/首页|报表|我的] (账户/计划批次 1 曾砍回编, 账户槽
-    2026-10-21 应用户令再删 — 无账户维度)。"""
+def test_home_top_bar_solid_and_tabs():
+    """钉顶顶栏: 常驻白底 + 发丝线 (蓝封面退役后不再有透明 resting 态 —
+    滚动冷凝 morph .scrolled 一并退役); 搜索 = 推入搜索层 (接线住 boot —
+    装车序最后一位, 跨模块顶层调用放这)。底栏三槽 [明细|报表|我的]:
+    明细 = 首页 (data-tab="home"), 计划槽退役; tab 字色 jz 口径 (默认 #999
+    激活 #333, 橘只归悬浮 ⊕)。"""
     html = _static("bookkeeping.html")
     css = _static("css/bookkeeping-page.css")
-    # 顶栏骨架 + 冷凝态
+    # 顶栏骨架 + 常驻白底
     assert '<header class="home-top" id="home-top">' in html \
         and '<span class="ht-title">我的账本</span>' in html \
         and 'class="ht-search" id="ht-search"' in html
     top = css.split(".home-top {")[1].split("}")[0]
     assert "position: fixed; top: 0;" in top and "z-index: 60;" in top \
-        and "max-width: 560px; margin: 0 auto;" in top and "color: #fff;" in top
-    scrolled = css.split(".home-top.scrolled {")[1].split("}")[0]
-    assert "background: rgba(237,242,249,.96);" in scrolled \
-        and "color: var(--ink-1);" in scrolled
-    # 顶栏行为: 滚动听翻 .scrolled (阈值 24px), 搜索 = 推入搜索层 (接线住
-    # boot — 装车序最后一位, 跨模块顶层调用放这)
+        and "max-width: 560px; margin: 0 auto;" in top \
+        and "background: var(--surface);" in top \
+        and "border-bottom: 1px solid var(--hairline);" in top
+    assert ".home-top.scrolled" not in css   # 冷凝 morph 退役
     boot = _static("bookkeeping-boot.js")
-    assert 'homeTop.classList.toggle("scrolled", scrollY > 24);' in boot
+    assert 'homeTop.classList.toggle' not in boot and "updateMonbar" not in boot
     assert '$("#ht-search").addEventListener("click", () => pushView("search"));' in boot
-    # 账单流水骨架: hf-list/hf-more/hf-end/hf-empty 四件 + 全出血
-    assert '<div class="home-feed" id="home-feed">' in html \
-        and '<div class="hf-list" id="hf-list"></div>' in html \
-        and '<div class="hf-more" id="hf-more"></div>' in html \
-        and '<div class="hf-empty" id="hf-empty" hidden>还没有账目</div>' in html
-    feed = css.split(".home-feed {")[1].split("}")[0]
-    assert "margin: 0 -16px;" in feed      # 全出血 (负边距破 main 侧衬)
-    assert ".home-feed .entries { border-radius: 0; }" in css   # 满屏宽不收圆角
-    assert ".home-feed .day-head { padding: 0 16px 6px; }" in css  # 组头找齐版心
-    # 月统计钉条 (三轮取证 2026-10-21): 挖财 sticky 月头 — 深滚时钉在冷凝
-    # 顶栏下 (收/支/结余), 日历顶刚过钉线就亮, 跨月边界换月; 默认整条哑掉
-    assert '<div class="hf-monbar" id="hf-monbar">' in html
-    assert 'class="hm-row"' in html and 'class="hm-stats"' in html
-    monbar = css.split(".hf-monbar {")[1].split("}")[0]
-    assert "position: fixed; left: 0; right: 0; z-index: 59;" in monbar \
-        and "max-width: 560px; margin: 0 auto;" in monbar \
-        and "opacity: 0; transform: translateY(-8px); pointer-events: none;" in monbar
-    assert ".hf-monbar.show { opacity: 1; transform: none; }" in css
-    assert ".hf-monmark { height: 0; }" in css   # 月界标记零高不占版面
-    # 钉条机器住 render (数字/换月/推挤), 滚动听住 boot (装车序末位 —
-    # updateMonbar 是跨模块接线, 顶层调用只许放那, 探针 2026-10-21 抓的规矩)
-    render = _static("bookkeeping-render.js")
-    assert "function updateMonbar() {" in render \
-        and "renderSyncStrip();\n  updateMonbar();" in render
-    assert 'html += `<div class="hf-monmark" data-mon="${mon}"></div>`;' in render
-    assert "feedMonths.get(mon) || { expense: 0, income: 0 }" in render
-    # 换月推挤方向跟滚动走 (往深滚 = 新月从下顶上来, 回滚从上落回)
-    assert 'translateY(${older ? "100%" : "-100%"})' in render
-    assert "updateMonbar();      // 月统计钉条 (render.js)" in boot
-    assert "$(\"#hf-monbar\").style.top = homeTop.getBoundingClientRect().bottom" in boot
-    # 底栏四槽: 计划/报表/我的 + 中央 ⊕/首页 morph (账户槽删)
-    for tab in ("plan", "stats", "mine"):
+    # 底栏三槽: 明细/报表/我的 (明细 = 首页); 中央 morph 槽退役
+    for tab in ("home", "stats", "mine"):
         assert f'data-tab="{tab}"' in html, f"底栏缺 {tab} 槽"
-    assert 'data-tab="accounts"' not in html \
-        and "renderAccountsView" not in _static("bookkeeping-push.js")   # 账户槽退役别回魂
-    assert 'class="tb-add" id="tab-add"' in html \
-        and 'class="tb-home" data-tab="home"' in html
-    assert "四槽等宽: 计划 | 中央 | 报表 | 我的" in css
+    assert 'data-tab="plan"' not in html and 'data-tab="accounts"' not in html \
+        and 'class="tb-mid"' not in html and 'id="tab-add"' not in html
+    assert "#tab-bar > button { flex: 1; }    /* 三槽等宽: 明细 | 报表 | 我的 */" in css
+    assert ".tb-home" not in css and ".at-home" not in css
+    assert "#tab-bar button.on svg { color: var(--ink-1); }" in css
 
 
-def test_home_feed_windowing_and_day_group():
-    """流水懒加载 (与明细层同思路但单向): HF_CHUNK 一批, 哨兵钉视口 (主页的
-    滚动本体是窗口本身); 数据签名不变不重建 (滚位天然保住), 变了重建后先喂
-    到原深度再还滚位; dayGroupHtml 是日组的单源模板 (明细层逐日档同一副,
-    行渲染函数可注入); 行机器 = bindEntryList (左滑删/点行直开编辑)。"""
+def test_home_month_switching():
+    """选月机器 (render.js): 日历就是月选择器 — homeMon 状态 + monthAdd
+    (住 ledger.js, 全局) 切月, 未来不放 (› 在当前月藏掉, 记账只往过去补);
+    统计三块/账单列表跟着所选月重铺, 数字口径 = feedMonths (与账单日历/
+    明细下钻层同一份); 换月滑入动画顺着划的方向 (swap-l/swap-r); 整卡
+    左右滑切月 (横竖分家, 横向坐实后 touchmove 全 preventDefault)。"""
     render = _static("bookkeeping-render.js")
-    assert "const HF_CHUNK = 10;" in render
-    assert "function dayGroupHtml(date, items, rowHtml) {" in render \
-        and "function renderHomeFeed() {" in render and "renderHomeFeed();" in render
-    # 签名闸 + 滚位还原
-    assert "if (feedSig === hfBuilt) return;" in render
-    assert "const y = window.scrollY;" in render \
-        and "window.scrollTo(0, y);" in render
-    # 递归喂满整条预拉带 (探针 2026-10-21 抓的哑火死角: 哨兵落在带内
-    # 120~900px — 观察器只认进带边沿不重报, 递归门得跟 rootMargin 同一条带)
-    assert "window.innerHeight + 900)" in render
-    assert "document.documentElement.scrollHeight < y + window.innerHeight" in render
-    # 哨兵 (root 不给 = 视口) + 到底报最早月份在 render; 行机器绑 #hf-list
-    # 与哨兵observe在 boot (bindEntryList 住 entry-sheet, 比 render 晚三辆 —
-    # 顶层调它就是 ReferenceError, 探针 2026-10-21 抓的)
-    assert "到底了 · 最早记到" in render
-    boot = _static("bookkeeping-boot.js")
-    assert 'new IntersectionObserver(es => {' in boot \
-        and '{ rootMargin: "900px" }).observe($("#hf-more"));' in boot
-    assert 'bindEntryList($("#hf-list"));' in boot
-    assert "bindEntryList(" not in render
+    css = _static("css/bookkeeping-page.css")
+    assert 'let homeMon = "";' in render \
+        and "function homeMonth() { return homeMon || curMonth(); }" in render
+    assert "function shiftHomeMon(delta, swap) {" in render \
+        and "monthAdd(homeMonth(), delta)" in render
+    assert 'if (next > curMonth()) return;' in render   # 未来不放
+    assert '$("#cal-next").hidden = homeMonth() >= curMonth();' in render
+    assert '$("#cal-prev").addEventListener("click", () => shiftHomeMon(-1, "r"));' in render \
+        and '$("#cal-next").addEventListener("click", () => shiftHomeMon(1, "l"));' in render
+    # 渲染三件跟着选月走: 日历 (calGridHtml 认 homeMonth) + 统计块 + 列表
+    assert "const mon = homeMonth();" in render
+    assert "function renderHomeStats() {" in render \
+        and "function renderHomeList() {" in render \
+        and "renderCalendar();\n  renderHomeStats();\n  renderHomeList();" in render
+    assert "feedMonths.get(mon) || { expense: 0, income: 0 }" in render
+    # 笔数各数各的 (收一支不合笔, 挖财实测 — 与明细层同一副面孔)
+    assert 'for (const e of items) e.kind === "income" ? nIn++ : nOut++;' in render \
+        and "<i>支出(${nOut})</i>" in render and "<i>收入(${nIn})</i>" in render
+    # 只铺所选月, 无懒加载窗口 (月内组数 ≤31 直铺)
+    assert 'feedGroups.filter(g => g[0].startsWith(mon))' in render \
+        and "HF_CHUNK" not in render and "hfDrawMore" not in render \
+        and "renderHomeFeed" not in render and "hf-monmark" not in render
+    # 换月滑入动画: 新月顺着划的方向进来 (与类别格换收支同一套语言)
+    assert ".cal-grid.swap-l { animation: cal-swap-l .26s ease; }" in css \
+        and ".cal-grid.swap-r { animation: cal-swap-r .26s ease; }" in css \
+        and "@keyframes cal-swap-l { from { transform: translateX(46px); opacity: 0; } }" in css
+    # 左右滑切月: 卡上起手横竖分家, 横向坐实后 preventDefault 拦轴锁竞速
+    assert 'const card = $("#cal-card");' in render \
+        and "locked = Math.abs(dx) > Math.abs(dy);" in render \
+        and "if (locked) e.preventDefault();" in render
+    assert 'if (dx < -36) shiftHomeMon(1, "l");' in render \
+        and 'else if (dx > 36) shiftHomeMon(-1, "r");' in render
+    # 旧机器名别回魂 (批次 1 的 calMon/shiftCal 是另一套, 已拆)
+    assert "calMon" not in render and "shiftCal" not in render
 
 
-def test_render_cover_and_quick_row_wiring():
-    """封面数字现算 (renderCover, render 每趟带着画): feedMonths 当月口径,
-    结余 = 收-支 (负数带负号); 预算条读 bk-budget-v1, 超支挂 .over + 槽宽
-    封顶 100%; 快捷行三格全走推入层 (batch 3: ledger/bill-cal/cyc —
-    scrollIntoView 过渡期锚点跳退役, 直落不演 smooth 的老规矩跟着不需要)。"""
-    render = _static("bookkeeping-render.js")
-    assert "function renderCover()" in render and "renderCover();" in render
-    assert "feedMonths.get(curMonth())" in render
-    assert 'localStorage.getItem("bk-budget-v1"' in render
-    assert 'box.classList.toggle("over", st.expense > budget);' in render
-    assert 'Math.min(st.expense / budget, 1) * 100 + "%";' in render  # 槽宽封顶
-    assert 'pushView(cell.dataset.q === "ledger" ? "ledger"' in render
-    assert ': cell.dataset.q === "calendar" ? "bill-cal" : "cyc");' in render
-    assert "scrollIntoView" not in render   # 页内锚点跳退役 (全走推入层)
-    # ⊕ 接线在 entry-sheet (原 #fab 的活): 中央钮开记一笔
+def test_home_fab_and_row_wiring():
+    """全局悬浮 ⊕ (fab): 右下橘球, 压在推入层之上 (z 68 > 65) 每页都在,
+    让位主栏 (69) 不遮 tab, 记一笔弹层 (70) 起被蒙层压暗; 点 = 开记一笔
+    (接线在 entry-sheet — openSheet 住那)。行机器 = bindEntryList 绑
+    #hf-list (左滑删/点行直开编辑, 住 boot — 装车序最后一位); 月头点开
+    账单日历推入层; 点日 = 记一笔预填该日。"""
+    html = _static("bookkeeping.html")
+    css = _static("css/bookkeeping-page.css")
     sheet = _static("bookkeeping-entry-sheet.js")
-    assert '$("#tab-add")' in sheet and "openSheet(null)" in sheet
-    assert '$("#fab")' not in sheet   # fab 退役, 老挂点不回潮
+    render = _static("bookkeeping-render.js")
+    boot = _static("bookkeeping-boot.js")
+    assert '<button type="button" id="fab" aria-label="记一笔">＋</button>' in html
+    fab = css.split("#fab {")[1].split("}")[0]
+    assert "position: fixed; z-index: 68;" in fab \
+        and "background: var(--accent); color: var(--accent-ink);" in fab \
+        and "width: 52px; height: 52px; border-radius: 50%;" in fab
+    assert "calc(env(safe-area-inset-bottom) + var(--tab-h) + 20px)" in fab
+    assert '$("#fab").addEventListener("click", () => openSheet(null));' in sheet \
+        and "$(\"#tab-add\")" not in sheet   # 中央槽挂点退役别回魂
+    # 月头/点日/行机器
+    assert '$("#cal-title").addEventListener("click", () => pushView("bill-cal"));' in render
+    assert 'if (btn) openSheet(null, btn.dataset.date);' in render
+    assert 'bindEntryList($("#hf-list"));' in boot \
+        and "bindEntryList(" not in render \
+        and "IntersectionObserver" not in boot    # 懒加载哨兵退役
+    assert "scrollIntoView" not in render   # 页内锚点跳退役 (全走推入层)

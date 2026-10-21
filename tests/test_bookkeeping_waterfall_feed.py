@@ -84,19 +84,21 @@ def test_bookkeeping_ledger_waterfall_feed():
 
 
 def test_bookkeeping_calendar_home():
-    """主页日历 (批次 3: 恒当前月 — ‹ › 翻月/左右划/顶部胶囊全退役, 想看别的
-    月走月头进账单日历推入层); 点日 = 记一笔预填该日 (快捷记账主入口),
-    日子个个能点 (没账的日子也能记); 今天橘胶囊压白字。"""
+    """主页日历 (2.0 导航重排批: 月选择器 — ‹ › 切月 + 整卡左右滑回编, 用户令
+    「直接可以左右切换」; 统计三块/账单列表跟着所选月走, 机器钉在
+    home_shell)。点日 = 记一笔预填该日 (快捷记账主入口), 日子个个能点 (没账
+    的日子也能记); 今天橘胶囊压白字。"""
     base = Path(__file__).parent.parent / "app" / "bookkeeping" / "static"
     html = (base / "bookkeeping.html").read_text(encoding="utf-8")
     page_css = (base / "css" / "bookkeeping-page.css").read_text(encoding="utf-8")
     render = (base / "bookkeeping-render.js").read_text(encoding="utf-8")
     assert 'id="cal-card"' in html and 'id="cal-grid"' in html
-    assert 'id="cal-prev"' not in html and 'id="cal-next"' not in html   # ‹ › 退役
+    # ‹ › 切月回编 (批次 3 曾退役 — 导航重排批首页即明细, 日历就是月选择器)
+    assert 'id="cal-prev"' in html and 'id="cal-next"' in html
     # 月头整行是按钮 (点开账单日历推入层), 小箭头提示可点
     assert '<button type="button" class="cal-title" id="cal-title"' in html
     assert 'pushView("bill-cal")' in render and 'class="cal-caret"' in render
-    # 恒当前月: 渲染只认 curMonth(), 翻月状态 (calMon/shiftCal) 退役
+    # 选月状态: homeMon (空 = 当前月) — 批次 1 的 calMon/shiftCal 是另一套
     assert "function renderCalendar(" in render and "function calAmt(" in render
     assert "curMonth()" in render and "calMon" not in render
     assert "shiftCal" not in render and "calGlide" not in render
@@ -119,8 +121,9 @@ def test_bookkeeping_calendar_home():
     assert "padding: var(--top-clear) 14px 7px;" in page_css   # 同步条垫高走上边界
     assert "--cal-top:" not in page_css and "--cal-floor:" not in page_css
     assert "#cal-bar {" not in page_css and "#cal-bar." not in page_css   # 胶囊规则退役 (注记除外)
-    # 快捷行: 明细/日历/周期账全走推入层 (scrollIntoView 过渡期锚点跳退役)
-    assert 'pushView(cell.dataset.q === "ledger" ? "ledger"' in render
+    # 快捷行退役 (导航重排批: 首页即明细, 周期账入口在「我的」);
+    # 页内锚点跳也照旧不回魂
+    assert "quick-row" not in html and 'data-q=' not in html
     assert "scrollIntoView" not in render
 
 

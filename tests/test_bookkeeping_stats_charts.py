@@ -49,6 +49,11 @@ def test_chart_painters():
         and "const vh = parts.map(r => Math.max(18, (r.amt / total) * colH));" in js \
         and "Math.max(9, vh[i] * k)" in js and 'opacity=".28"' in js \
         and 'fill="#CACACC"' in js
+    # 飘带两端各贴自己那侧色块的贴线边 (导航重排批修): in = 类别带右缘 (4+BW)
+    # → 总额带左缘 (W-4-BW); out 镜像 — 之前 out 没镜像, 飘带两头各插进色带
+    # 22px, 曲线与两边色块错位 (用户报「曲线和两边的色块, 都错位了」)
+    assert 'const x1 = dir === "in" ? 4 + BW : W - 4 - BW,' \
+           ' x2 = dir === "in" ? W - 4 - BW : 4 + BW;' in js
     # 双侧带标签 (fb-n 名 + fb-v 值), 空态文案
     assert 'class="fb-n">${esc(b.name)}</text>' in js \
         and 'class="fb-v">${lgAmt(b.amt)}</text>' in js \

@@ -22,8 +22,8 @@ def test_bookkeeping_light_theme_palette():
         assert "--accent: #FF7A40;" in text, name       # jz_theme_red (挖财橘)
         assert "--green: #32B572;" in text, name        # 挖财收入绿
         assert "--red: #DE4A3F;" in text, name          # 挖财支出红
-        assert "--cover-1: #7699D7;" in text, name      # 封面蓝渐变 (像素实测)
-        assert "--cover-2: #698CC8;" in text, name
+        # 封面蓝 --cover-1/2 随蓝封面退役 (2.0 导航重排批) — 拆净别回魂
+        assert "--cover-1" not in text and "--cover-2" not in text, name
     for path in sorted(_CSS.glob("*.css")):
         text = path.read_text(encoding="utf-8")
         for lit in ("#1c1c1e", "#2c2c2e", "#3a3a3c", "#3987e5", "235,235,245",

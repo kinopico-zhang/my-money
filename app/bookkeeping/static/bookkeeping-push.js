@@ -28,6 +28,11 @@
 // 账户/计划两枚 tab 根层回编 (用户点名「底栏你都要抄过来」; 批次 1 曾砍);
 // 同日再砍账户槽 (用户令「账户一栏删掉」— 无账户维度, 资产总览页退役,
 // 底栏归四槽 [计划|⊕/首页|报表|我的])。
+// 2.0 (导航重排批, 同日续): 底栏三槽 [明细|报表|我的] — 计划页整个退役
+// (用户令「计划一页不需要」, bookkeeping-plan.js 随之拆除), 中央 morph 槽
+// 退役 (+ 号改全局悬浮 fab, 接线在 entry-sheet); 明细 = 首页 (首页即明细),
+// 明细推入层 (ledger) 只作报表「明细」方块的下钻层活着 (LG_HANDOFF 携口径),
+// 高亮归报表 tab; 账单日历/搜索仍归首页 tab。
 // 搜索 (顶栏放大镜) 是首页 tab 的层级层。账单详情中间层同批退役 (用户令
 // 「明细点击就直接进入编辑界面」): 行点按直开记一笔编辑层, 不再推层 —
 // 编辑/复制/删除全并进编辑层 (entry-sheet)。
@@ -37,23 +42,22 @@
           renderLedgerView, renderBillCalView,
           renderCatTrendView, renderCatBillView, renderDayBillView,
           renderFlowMonthView, renderPickView, renderRecycleView,
-          renderSearchView, renderPlanView */
+          renderSearchView */
 /* exported closePushStack, pushView */
 
 const pushStack = [];   // [{view, pane}] — 设置→类别管理会叠两层
 
-// 视图 → 所属主 tab (2.0): 类别管理/更新日志/标签/周期账是我的页里再推的
-// 层, 高亮归我的; 报表族 (下钻/趋势/账单/流向/选择/回收站) 是报表页里再
-// 推的层, 高亮归报表; 明细/账单日历/搜索是首页里再推的层, 高亮归首页
-// (栈非空时中央槽已不是 ⊕); 计划是自己的 tab 根层 (账户槽 2026-10-21 删)
-const TAB_OF = { stats: "stats", mine: "mine", plan: "plan",
+// 视图 → 所属主 tab (2.0 导航重排批): 类别管理/更新日志/标签/周期账是我的页
+// 里再推的层, 高亮归我的; 报表族 (下钻/趋势/账单/流向/选择/回收站) 是报表
+// 页里再推的层, 高亮归报表; 明细层 (ledger) 是报表「明细」方块的下钻层,
+// 高亮归报表 (首页的账单列表并进首页本体, 不再推层); 账单日历/搜索归首页
+const TAB_OF = { stats: "stats", mine: "mine",
                  categories: "mine", changelog: "mine",
                  tags: "mine", cyc: "mine",
                  "cat-trend": "stats", "cat-bill": "stats",
                  "day-bill": "stats", "flow-month": "stats",
-                 pick: "stats", recycle: "stats",
-                 ledger: "home", "bill-cal": "home",
-                 search: "home" };
+                 pick: "stats", recycle: "stats", ledger: "stats",
+                 "bill-cal": "home", search: "home" };
 
 // 自带底栏的层: 主栏整栏让位 (lg-bar / pk-foot 各自的栏顶着
 // pane 底沿, 主栏 z69 压层 65 不藏会两副底栏叠着)
@@ -64,8 +68,7 @@ const OWN_BAR = { ledger: 1, "cat-bill": 1, "day-bill": 1, pick: 1,
 function renderView(view, target) {
   if (view === "mine") renderSettingsView(target);   // 2.0: mine = 现设置页内容 (批次 4 重排)
   else if (view === "stats") renderStatsView(target);
-  else if (view === "plan") renderPlanView(target);             // 四槽: 应付计划
-  else if (view === "ledger") renderLedgerView(target);
+  else if (view === "ledger") renderLedgerView(target);   // 报表「明细」方块的下钻层
   else if (view === "bill-cal") renderBillCalView(target);
   else if (view === "search") renderSearchView(target);
   else if (view === "categories") renderCategoriesView(target);
@@ -137,15 +140,13 @@ function topTab() {
   return TAB_OF[top.view] || "mine";
 }
 
-/** 刷新底部 tab 栏 (2.0 中央 morph, 底栏四槽): 报表/我的/计划亮栈顶
-    所属的 tab; 栏挂 .at-home = 栈收空回首页, 中央槽亮橘 ⊕ (CSS 翻面孔),
-    否则中央槽是「首页」跳回钮。自带底栏的层 (明细/搜索…) — 栏在
-    69 压在层 (65) 上, 不藏会两副底栏叠着, 栈里压着它们就挂 .own-bar 整栏
-    让位 (从明细/搜索再进的账单日历也归它们管 — 那层的垫底跟着不吃主栏的)。 */
+/** 刷新底部 tab 栏 (2.0 导航重排批, 三槽 [明细|报表|我的]): 明细/报表/我的
+    亮栈顶所属的 tab (栈空 = 首页即明细)。自带底栏的层 (明细下钻/搜索…) —
+    栏在 69 压在层 (65) 上, 不藏会两副底栏叠着, 栈里压着它们就挂 .own-bar
+    整栏让位 (从它们再进的账单日历也归它们管 — 那层的垫底跟着不吃主栏的)。 */
 function updateTabs() {
   const cur = topTab();
   const bar = document.getElementById("tab-bar");
-  bar.classList.toggle("at-home", cur === "home");
   bar.classList.toggle("own-bar", pushStack.some(it => OWN_BAR[it.view]));
   bar.querySelectorAll("button[data-tab]").forEach(
     b => b.classList.toggle("on", b.dataset.tab === cur));

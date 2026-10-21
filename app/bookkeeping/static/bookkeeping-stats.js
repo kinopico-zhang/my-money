@@ -660,7 +660,10 @@ function flowBoxSvg(rows, total, dir, headLabel) {
   let svg = `<rect x="${xr}" y="${tY}" width="${BW}" height="${tH}" rx="3" fill="#CACACC"/>`;
   let labels = "";
   let cu = 0;
-  const x1 = dir === "in" ? 4 + BW : 4, x2 = dir === "in" ? W - 4 - BW : W - 4;
+  // 飘带两端的 x: 各贴自己那侧色块的贴线边 (in: 类别带右缘 → 总额带左缘;
+  // out 镜像: 类别带左缘 → 总额带右缘 — 2.0 导航重排批修, 之前 out 没镜像,
+  // 飘带两头各插进色带 22px, 曲线与两边色块错位)
+  const x1 = dir === "in" ? 4 + BW : W - 4 - BW, x2 = dir === "in" ? W - 4 - BW : 4 + BW;
   const c1 = x1 + (x2 - x1) * 0.45, c2 = x2 - (x2 - x1) * 0.45;
   bands.forEach((b, i) => {
     const c = RP_COLORS[i % RP_COLORS.length];

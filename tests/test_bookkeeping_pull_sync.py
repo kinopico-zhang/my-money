@@ -15,19 +15,19 @@ def _static(name):
 def test_sync_strip_transient_css():
     """条子改 fixed 盖内容 (不占文档流): 平时 translateY(-101%) 收在顶沿外
     (101% 连底边线一起带走), .show 滑下; z 68 压推入层 (65) 让位记一笔弹层
-    (70); 2.0 顶衬改由封面吃 (main 不再垫顶 — 封面自己 padding-top 钉在
-    --top-clear 之下, 蓝底顺势铺到 y=0 填 iOS 顶带); 条子 2.0 换自足深色
-    toast 脸 (页面亮色后压暗蒙层仍是最稳的对比路); hush 弱化档: 小一号
-    再打六折 (1.11.1 问题态专用)。"""
+    (70); 2.0 导航重排批起顶衬归钉顶顶栏 (常驻白底) + main 自垫顶 — 蓝封面
+    退役, 浅底 + 系统黑带成「深色状态栏条」观感 (报表/我的页同一副); 条子
+    2.0 换自足深色 toast 脸 (页面亮色后压暗蒙层仍是最稳的对比路); hush
+    弱化档: 小一号再打六折 (1.11.1 问题态专用)。"""
     css = _static("css/bookkeeping-page.css")
     assert "position: fixed; top: 0; left: 0; right: 0; z-index: 68;" in css
     assert "transform: translateY(-101%);" in css
     assert ".sync-strip.show { transform: translateY(0); }" in css
     assert ".sync-strip.hush { font-size: 10.5px; opacity: .62; }" in css
-    cover = css.split(".cover {")[1].split("}")[0]
-    assert "padding: calc(var(--top-clear) + 68px) 16px 34px;" in css \
-        and "linear-gradient(180deg, var(--cover-1), var(--cover-2));" in css \
-        and "border-radius: 0 0 18px 18px;" in cover   # 封面填带 + 下沿圆角 (+68 = 钉顶顶栏让位)
+    # 顶衬路 (导航重排批): 顶栏常驻白底钉顶, main 自垫顶让位 (封面退役)
+    main = css.split("main {")[1].split("}")[0]
+    assert "padding: calc(var(--top-clear) + 46px) 16px" in main
+    assert ".cover {" not in css and "--cover-1" not in css   # 蓝封面拆净别回魂
 
 
 def test_sync_strip_quiet_unless_pulled():
@@ -48,8 +48,8 @@ def test_sync_strip_quiet_unless_pulled():
     assert "syncNow();" in _static("bookkeeping-boot.js")  # 进页静默 (1.11.1)
     assert 'addEventListener("online", () => syncNow());' in js  # 联网恢复静默
     html = _static("bookkeeping.html")
-    assert "bookkeeping-sync.js?v=8" in html and "bookkeeping-boot.js?v=13" in html \
-        and "css/bookkeeping-page.css?v=70" in html
+    assert "bookkeeping-sync.js?v=8" in html and "bookkeeping-boot.js?v=14" in html \
+        and "css/bookkeeping-page.css?v=71" in html
 
 
 def test_pull_to_sync_gesture():

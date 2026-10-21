@@ -17,44 +17,44 @@ def _static(name: str) -> str:
 
 
 def test_tab_bar_push_layers():
-    """底部常驻 tab 栏 (2.0 挖财中央 morph; 2026-10-21 账户槽删 → 四槽):
-    [计划|⊕/首页|报表|我的] 四枚主槽驱动推入层栈 (不跳页) — 中央槽首页态
-    是橘 ⊕ (开记一笔), 其他 tab 态 morph 成「首页」跳回 (栏挂 .at-home 翻
-    面孔, CSS 管); 右下悬浮加号 fab 一并退役 (记一笔入口全归中央 ⊕); 层挂点
+    """底部常驻 tab 栏 (2.0 导航重排批: 三槽 [明细|报表|我的]): 三枚主槽驱动
+    推入层栈 (不跳页) — 明细 = 首页 (首页即明细), 计划页整个退役 (用户令
+    「计划一页不需要」, bookkeeping-plan.js 拆除); 中央 morph 槽退役, 记一笔
+    入口 = 全局悬浮 fab (右下橘球, 用户令「+号改成全局悬浮」); 层挂点
     #push-stack 在主页骨架里, 层样式/层机制/视图脚本随主页一起装 (点开零
     网络零编译 — 「先弹页面再慢慢加载数据」的终极形态); 自带底栏的层
-    (明细/搜索) 主栏 own-bar 让位。"""
+    (明细下钻/搜索) 主栏 own-bar 让位。"""
     html = _static("bookkeeping.html")
     css = _static("css/bookkeeping-page.css")
     assert 'id="tab-bar"' in html and 'aria-label="主导航"' in html
-    for tab in ("home", "plan", "stats", "mine"):
+    for tab in ("home", "stats", "mine"):
         assert f'data-tab="{tab}"' in html, f"tab 栏缺 {tab} 标签"
+    assert 'data-tab="plan"' not in html   # 计划槽退役 (计划页 2.0 导航重排批删)
     assert "quick-btn" not in html and "quick-btn" not in css   # 快捷圆钮退役
-    assert 'id="fab-stack"' not in html and 'id="fab"' not in html \
-        and '<div id="push-stack"></div>' in html   # fab 退役 (⊕ 进中央槽), 层挂点在骨架
+    assert 'id="fab-stack"' not in html and 'id="push-stack"' in html \
+        and '<button type="button" id="fab"' in html   # fab 回编 (全局悬浮 ⊕), 层挂点在骨架
     assert 'href="/bookkeeping/stats' not in html and \
         'href="/bookkeeping/settings' not in html   # 跳页入口退役
-    for src in ("css/bookkeeping-panes.css?v=42",
+    for src in ("css/bookkeeping-panes.css?v=43",
                 "bookkeeping-recurring.js?v=2",
-                "bookkeeping-settings.js?v=10", "bookkeeping-stats.js?v=35",
+                "bookkeeping-settings.js?v=10", "bookkeeping-stats.js?v=36",
                 "bookkeeping-report-shot.js?v=5", "bookkeeping-categories.js?v=11",
                 "bookkeeping-tags.js?v=2", "bookkeeping-ledger.js?v=6",
-                "bookkeeping-search.js?v=2", "bookkeeping-plan.js?v=1",
-                "bookkeeping-push.js?v=19", "bookkeeping-boot.js?v=13"):
+                "bookkeeping-search.js?v=2", "bookkeeping-entry-sheet.js?v=37",
+                "bookkeeping-render.js?v=52", "bookkeeping-push.js?v=20",
+                "bookkeeping-boot.js?v=14"):
         assert f'src="/bookkeeping/static/{src}"' in html or \
             f'href="/bookkeeping/static/{src}"' in html, f"主页没装 {src}"
+    assert "bookkeeping-plan.js" not in html   # 计划页脚本随 tab 根层拆除
     boot = _static("bookkeeping-boot.js")
     assert "for (const warm" not in boot      # 1.7.4 子页预热随独立页退役
-    # 中央槽两副面孔: .at-home 亮橘 ⊕ (骑栏沿冒头), 否则亮「首页」回主页
-    assert 'id="tab-add"' in html and 'class="tb-mid"' in html
-    assert "#tab-bar.at-home .tb-home { display: none; }" in css \
-        and "#tab-bar:not(.at-home) .tb-add { display: none; }" in css
-    add = css.split(".tb-add {")[1].split("}")[0]
-    assert "background: var(--accent);" in add and "margin-top: -18px;" in add
+    # 中央槽两副面孔 (tb-mid/tb-add/tb-home morph) 退役; fab 样式钉在 home_shell
+    assert 'id="tab-add"' not in html and 'class="tb-mid"' not in html \
+        and ".tb-add {" not in css and ".tb-home" not in css
     tabs = css.split("#tab-bar {")[1].split("}")[0]
     assert "position: fixed" in tabs and "z-index: 69;" in tabs \
         and "max-width: 560px" in tabs       # 跟 main 同宽, 宽屏居中不摊大饼
-    # 2.0 tab 字色 jz 口径: 默认 #999 激活 #333 — 橘只归中央 ⊕
+    # 2.0 tab 字色 jz 口径: 默认 #999 激活 #333 — 橘只归悬浮 fab
     assert "#tab-bar button.on svg { color: var(--ink-1); }" in css
     panes = _static("css/bookkeeping-panes.css")
     z = panes.split("#push-stack {")[1].split("}")[0]
@@ -66,10 +66,11 @@ def test_tab_bar_push_layers():
     # 垫底, 旧值防回魂
     assert "padding-bottom: 10px;" not in panes \
         and "var(--tab-h) + 18px" not in panes
-    # 2.0 顶上没大标题的层 (报表族全员 + 明细/账单日历 + 计划):
+    # 2.0 顶上没大标题的层 (报表族全员 + 明细/账单日历):
     # 内容上沿 = 全局上边界同线 (安全区+36 / 独立模式 80 磨砂带底沿,
     # my-tesla 同款 --content-top) — chips 行/月头步进器就是页面第一件,
     # env+14 会钻进模糊带; 搜索页例外 (顶部件自带 content-top 钉层顶)
+    # (计划行随计划页退役拆除 — 导航重排批)
     assert "--content-top: max(calc(env(safe-area-inset-top, 0px) + 36px)," in css
     assert ('.push-pane[data-view="stats"] .pane-scroll,\n'
             '.push-pane[data-view="mine"] .pane-scroll,\n'
@@ -78,8 +79,7 @@ def test_tab_bar_push_layers():
             '.push-pane[data-view="cat-trend"] .pane-scroll,\n'
             '.push-pane[data-view="flow-month"] .pane-scroll,\n'
             '.push-pane[data-view="cat-bill"] .pane-scroll,\n'
-            '.push-pane[data-view="day-bill"] .pane-scroll,\n'
-            '.push-pane[data-view="plan"] .pane-scroll {\n'
+            '.push-pane[data-view="day-bill"] .pane-scroll {\n'
             '  padding-top: var(--content-top);') in panes
     assert '.push-pane[data-view="search"] .pane-scroll { padding-top: 0; }' in panes
 

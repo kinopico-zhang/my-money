@@ -16,10 +16,10 @@
 <link rel="apple-touch-icon" href="/bookkeeping/static/apple-touch-icon.png?v=3">
   <link rel="manifest" href="/bookkeeping/static/manifest.json">
   <title>My Money</title>
-<link rel="stylesheet" href="/bookkeeping/static/css/bookkeeping-page.css?v=70">
+<link rel="stylesheet" href="/bookkeeping/static/css/bookkeeping-page.css?v=71">
 <link rel="stylesheet" href="/bookkeeping/static/css/bookkeeping-entry-sheet.css?v=47">
 <link rel="stylesheet" href="/bookkeeping/static/css/bookkeeping-amount-pad.css?v=13">
-<link rel="stylesheet" href="/bookkeeping/static/css/bookkeeping-panes.css?v=42">
+<link rel="stylesheet" href="/bookkeeping/static/css/bookkeeping-panes.css?v=43">
 </head>
 <body data-kind="expense">
 <script src="/static/no-zoom.js?v=2"></script>
@@ -28,9 +28,9 @@
   <span class="dot"></span><span id="sync-text">本地账本</span>
 </div>
 
-<!-- 顶栏 (2.0 二轮取证 2026-10-21): 账本名 + 搜索, 钉顶 — resting 透明浮在
-     封面蓝上 (白字), 页面一滚翻不透明浅底冷凝 (挖财深滚实锤: 蓝封面随页
-     滚走不钉住, 钉住的是顶栏); 搜索 = 全字段搜账单的推入层 -->
+<!-- 顶栏 (2.0 导航重排批 2026-10-21): 账本名 + 搜索, 钉顶常驻白底 — 蓝封面
+     退役后首页即明细, 顶栏不再有浮在封面上的透明 resting 态 (滚动冷凝 morph
+     一并退役), 恒不透明浅底 + 发丝线; 搜索 = 全字段搜账单的推入层 -->
 <header class="home-top" id="home-top">
   <span class="ht-title">我的账本</span>
   <button type="button" class="ht-search" id="ht-search" aria-label="搜索账单">
@@ -38,62 +38,28 @@
   </button>
 </header>
 
-<!-- 月统计钉条 (三轮取证 2026-10-21): 深滚时钉在冷凝顶栏下 — 挖财
-     sticky_and_expandable_list 的钉层 (10月 2026 + 收/支/结余); 日历顶刚
-     滚过顶栏底沿条就亮 (日历还看得见时就钉住了), 跨月边界换月。默认整条
-     哑掉, .show 才现身; 数字/换月由 render.js updateMonbar 随滚动铺 -->
-<div class="hf-monbar" id="hf-monbar">
-  <div class="hm-row">
-    <svg class="hm-ic" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5.5" width="16" height="14.5" rx="2.5"/><path d="M8 3.5v3.5M16 3.5v3.5M4 10.5h16"/></g></svg>
-    <span class="hm-mon"></span><span class="hm-year"></span>
-    <span class="hm-stats"><span>收 <b class="hm-in"></b> · 支 <b class="hm-out"></b></span><span>结余 <b class="hm-bal"></b></span></span>
-  </div>
-</div>
-
 <main>
-  <!-- 封面 (2.0 挖财版式): 蓝渐变铺到 y=0 (iOS 27 顶带 = 深蓝状态栏观感),
-       本月支出大数字 + 收入/结余 + 月预算条 (设了才亮); 数字由 render.js
-       renderCover 随账本刷新 (feedMonths 本月口径) -->
-  <section class="cover" id="cover">
-    <div class="cov-label">本月支出</div>
-    <div class="cov-big" id="cov-expense">0.00</div>
-    <div class="cov-sub">
-      <span>本月收入<b id="cov-income">0.00</b></span>
-      <span>结余<b id="cov-balance">0.00</b></span>
-    </div>
-    <div class="cov-budget" id="cov-budget" hidden>
-      <div class="cb-track"><i id="cb-fill"></i></div>
-      <div class="cb-txt"><span id="cb-used"></span><span id="cb-total"></span></div>
-    </div>
-  </section>
-  <!-- 快捷行 (2.0): 明细/日历/周期账全走推入层 (明细 = 账目瀑布流, 日历 = 账单
-       日历独立页 — 挖财首页不翻月, 月头点开的就是它) -->
-  <div class="quick-row" id="quick-row">
-    <button type="button" class="q-cell" data-q="ledger">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 6.5h11M8.5 12h11M8.5 17.5h11"/><circle cx="4.6" cy="6.5" r="1.4" fill="currentColor" stroke="none"/><circle cx="4.6" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="4.6" cy="17.5" r="1.4" fill="currentColor" stroke="none"/></g></svg><span>明细</span>
-    </button>
-    <button type="button" class="q-cell" data-q="calendar">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5.5" width="16" height="14.5" rx="2.5"/><path d="M8 3.5v3.5M16 3.5v3.5M4 10.5h16"/><path d="M8.5 14.5h2M13.5 14.5h2M8.5 17.5h2"/></g></svg><span>日历</span>
-    </button>
-    <button type="button" class="q-cell" data-q="cyc">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.5a7.5 7.5 0 0 1 13.2-3.4"/><path d="M17.5 4.5v3h-3"/><path d="M19.5 13.5a7.5 7.5 0 0 1-13.2 3.4"/><path d="M6.5 19.5v-3h3"/></g></svg><span>周期账</span>
-    </button>
-  </div>
-  <!-- 日历卡 (2.0 批次 3): 恒当前月 (‹ › 翻月退役 — 想看别的月点月头进账单
-       日历推入页); 点日 = 记一笔预填该日 (快捷记账主入口)。 -->
+  <!-- 日历卡 (2.0 导航重排批 2026-10-21): 首页即明细 — 日历就是月选择器,
+       ‹ › 切月 + 整卡左右滑 (用户令「直接可以左右切换」), 想要大日历走月头
+       进账单日历推入层; 点日 = 记一笔预填该日 (快捷记账主入口) -->
   <div class="cal-card" id="cal-card">
     <div class="cal-head">
+      <button type="button" class="cal-nav" id="cal-prev" aria-label="上个月"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5.5L9 12L15 18.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <button type="button" class="cal-title" id="cal-title" aria-label="打开账单日历"></button>
+      <button type="button" class="cal-nav" id="cal-next" aria-label="下个月"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5.5L15 12L9 18.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     </div>
     <div class="cal-grid" id="cal-grid"></div>
   </div>
-  <!-- 账单流水 (2.0 二轮取证 2026-10-21): 日历下内嵌铺到底 — 日组头 + 账目行,
-       无月卡无管理钮 (那套在明细层); 行点按 = 直开编辑, 左滑删照旧 -->
+  <!-- 当月统计三块 (2.0 导航重排批): 结余 / 支出(笔数) / 收入(笔数) — 跟着
+       所选月走 (日历 ‹ ›/左右滑选月), 数字由 render.js renderHomeStats 铺
+       (feedMonths 口径, 与账单日历/明细层同一份) -->
+  <div class="hm-stats" id="hm-stats"></div>
+  <!-- 当月账单 (2.0 导航重排批): 日组头 + 账目行, 只铺所选月 (明细推入层
+       退役, 列表机器并进首页 — dayGroupHtml/bindEntryList 与明细层同一副);
+       行点按 = 直开编辑, 左滑删照旧; 全出血无月卡 (那套在报表下钻的明细层) -->
   <div class="home-feed" id="home-feed">
     <div class="hf-list" id="hf-list"></div>
-    <div class="hf-more" id="hf-more"></div>
-    <div class="hf-end" id="hf-end" hidden></div>
-    <div class="hf-empty" id="hf-empty" hidden>还没有账目</div>
+    <div class="hf-empty" id="hf-empty" hidden>这个月还没有账目</div>
   </div>
 </main>
 
@@ -207,20 +173,14 @@
   <input type="text" id="f-note" maxlength="200" placeholder="输入备注..." autocomplete="off" enterkeyhint="done">
 </div>
 
-<!-- 2.0 挖财底栏四槽中央 morph (2026-10-21: 账户槽应用户令删 — 无账户维度,
-     资产总览页随槽退役): [计划|⊕/首页|报表|我的] — 中央槽首页态 = 橘 ⊕
-     (开记一笔), 其他页 morph 成「首页」跳回; 推入层挂点照旧 -->
+<!-- 2.0 导航重排批 (2026-10-21): 底栏三槽 [明细|报表|我的] — 计划页退役
+     (用户令「计划一页不需要」), 中央 morph 槽退役 (+ 号改全局悬浮 fab);
+     明细 = 首页 (data-tab="home", 首页即明细), 推入层挂点照旧 -->
 <div id="push-stack"></div>
-<nav id="tab-bar" class="at-home" aria-label="主导航">
-  <button type="button" data-tab="plan">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5.5" width="16" height="14.5" rx="2.5"/><path d="M8 3.5v3.5M16 3.5v3.5M4 10.5h16"/><path d="M9 15.5l2.2 2.2 3.8-4.2"/></g></svg><span>计划</span>
+<nav id="tab-bar" aria-label="主导航">
+  <button type="button" data-tab="home">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 6.5h11M8.5 12h11M8.5 17.5h11"/><circle cx="4.6" cy="6.5" r="1.4" fill="currentColor" stroke="none"/><circle cx="4.6" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="4.6" cy="17.5" r="1.4" fill="currentColor" stroke="none"/></g></svg><span>明细</span>
   </button>
-  <div class="tb-mid">
-    <button type="button" class="tb-add" id="tab-add" aria-label="记一笔">＋</button>
-    <button type="button" class="tb-home" data-tab="home">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 11.5L12 4.5l7.5 7"/><path d="M6.5 10v9.5h11V10"/></g></svg><span>首页</span>
-    </button>
-  </div>
   <button type="button" data-tab="stats">
     <svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M4.5 19.5h15"/><path d="M7 19.5v-5.5M12 19.5V7.5M17 19.5v-8.5"/></g></svg><span>报表</span>
   </button>
@@ -228,6 +188,10 @@
     <svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.8"/><path d="M5 19.5c1.2-3.2 3.8-4.8 7-4.8s5.8 1.6 7 4.8"/></g></svg><span>我的</span>
   </button>
 </nav>
+<!-- 全局悬浮 ⊕ (2.0 导航重排批, 用户令「+号改成全局悬浮」): 右下橘球, 压在
+     推入层之上 (z 68 > 65) 每页都在, 记一笔弹层 (70) 起被蒙层压暗让位; 点 =
+     开记一笔 (接线在 entry-sheet) -->
+<button type="button" id="fab" aria-label="记一笔">＋</button>
 
 <script src="/bookkeeping/static/bookkeeping-viewport.js?v=1"></script>
 <script src="/bookkeeping/static/bookkeeping-merge.js?v=4"></script>
@@ -235,20 +199,19 @@
 <script src="/bookkeeping/static/bookkeeping-categorizer.js?v=1"></script>
 <script src="/bookkeeping/static/bookkeeping-state.js?v=5"></script>
 <script src="/bookkeeping/static/category-icons.js?v=21"></script>
-<script src="/bookkeeping/static/bookkeeping-render.js?v=51"></script>
+<script src="/bookkeeping/static/bookkeeping-render.js?v=52"></script>
 <script src="/bookkeeping/static/bookkeeping-sync.js?v=8"></script>
 <script src="/bookkeeping/static/bookkeeping-recurring.js?v=2"></script>
-<script src="/bookkeeping/static/bookkeeping-entry-sheet.js?v=36"></script>
+<script src="/bookkeeping/static/bookkeeping-entry-sheet.js?v=37"></script>
 <script src="/bookkeeping/static/bookkeeping-amount-pad.js?v=11"></script>
 <script src="/bookkeeping/static/bookkeeping-settings.js?v=10"></script>
-<script src="/bookkeeping/static/bookkeeping-stats.js?v=35"></script>
+<script src="/bookkeeping/static/bookkeeping-stats.js?v=36"></script>
 <script src="/bookkeeping/static/bookkeeping-report-shot.js?v=5"></script>
 <script src="/bookkeeping/static/bookkeeping-categories.js?v=11"></script>
 <script src="/bookkeeping/static/bookkeeping-tags.js?v=2"></script>
 <script src="/bookkeeping/static/bookkeeping-ledger.js?v=6"></script>
 <script src="/bookkeeping/static/bookkeeping-search.js?v=2"></script>
-<script src="/bookkeeping/static/bookkeeping-plan.js?v=1"></script>
-<script src="/bookkeeping/static/bookkeeping-push.js?v=19"></script>
-<script src="/bookkeeping/static/bookkeeping-boot.js?v=13"></script>
+<script src="/bookkeeping/static/bookkeeping-push.js?v=20"></script>
+<script src="/bookkeeping/static/bookkeeping-boot.js?v=14"></script>
 </body>
 </html>

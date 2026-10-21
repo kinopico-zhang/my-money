@@ -619,9 +619,10 @@ function closeSheet() {
   }, true);
 })();
 
-// 2.0: 右下角悬浮 ⊕ 退役, 记一笔入口 = 底栏中央槽橘 ⊕ (挖财三槽 morph 的
-// 首页面孔; 其他 tab 下中央槽变「首页」, 那两页想记账先回首页)
-$("#tab-add").addEventListener("click", () => openSheet(null));
+// 2.0 导航重排批: 记一笔入口 = 全局悬浮 ⊕ (右下橘球, 用户令「+号改成全局
+// 悬浮」) — 压在推入层之上每页都在 (报表/我的/下钻层里也能记), 记一笔
+// 弹层 (70) 起被蒙层压暗让位
+$("#fab").addEventListener("click", () => openSheet(null));
 $("#sheet-mask").addEventListener("click", closeSheet);
 $("#sheet-close").addEventListener("click", closeSheet);
 // Esc 收层 (键鼠路, 2.0 挖财 BACK=收层的桌面对应): 选层/备注浮层开着先收
