@@ -16,7 +16,7 @@
 <link rel="apple-touch-icon" href="/bookkeeping/static/apple-touch-icon.png?v=3">
   <link rel="manifest" href="/bookkeeping/static/manifest.json">
   <title>My Money</title>
-<link rel="stylesheet" href="/bookkeeping/static/css/bookkeeping-page.css?v=71">
+<link rel="stylesheet" href="/bookkeeping/static/css/bookkeeping-page.css?v=72">
 <link rel="stylesheet" href="/bookkeeping/static/css/bookkeeping-entry-sheet.css?v=47">
 <link rel="stylesheet" href="/bookkeeping/static/css/bookkeeping-amount-pad.css?v=13">
 <link rel="stylesheet" href="/bookkeeping/static/css/bookkeeping-panes.css?v=43">
@@ -39,16 +39,15 @@
 </header>
 
 <main>
-  <!-- 日历卡 (2.0 导航重排批 2026-10-21): 首页即明细 — 日历就是月选择器,
-       ‹ › 切月 + 整卡左右滑 (用户令「直接可以左右切换」), 想要大日历走月头
-       进账单日历推入层; 点日 = 记一笔预填该日 (快捷记账主入口) -->
+  <!-- 日历卡 (2.0 导航重排批; 跟手批 2026-10-22 收口): 首页即明细 — 日历就是
+       月选择器, 整卡左右滑跟手切月 (手滑多少页面挪多少, ‹ › 钮随跟手滑动
+       退役 — 用户令「月份右侧的按钮删除」+「滑动要跟手」); 想要大日历走月头
+       进账单日历推入层; 点日 = 下面列表跳到那天 -->
   <div class="cal-card" id="cal-card">
-    <div class="cal-head">
-      <button type="button" class="cal-nav" id="cal-prev" aria-label="上个月"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5.5L9 12L15 18.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-      <button type="button" class="cal-title" id="cal-title" aria-label="打开账单日历"></button>
-      <button type="button" class="cal-nav" id="cal-next" aria-label="下个月"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5.5L15 12L9 18.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button type="button" class="cal-title" id="cal-title" aria-label="打开账单日历"></button>
+    <div class="cal-view">
+      <div class="cal-grid" id="cal-grid"></div>
     </div>
-    <div class="cal-grid" id="cal-grid"></div>
   </div>
   <!-- 当月统计三块 (2.0 导航重排批): 结余 / 支出(笔数) / 收入(笔数) — 跟着
        所选月走 (日历 ‹ ›/左右滑选月), 数字由 render.js renderHomeStats 铺
@@ -199,7 +198,7 @@
 <script src="/bookkeeping/static/bookkeeping-categorizer.js?v=1"></script>
 <script src="/bookkeeping/static/bookkeeping-state.js?v=5"></script>
 <script src="/bookkeeping/static/category-icons.js?v=21"></script>
-<script src="/bookkeeping/static/bookkeeping-render.js?v=52"></script>
+<script src="/bookkeeping/static/bookkeeping-render.js?v=53"></script>
 <script src="/bookkeeping/static/bookkeeping-sync.js?v=8"></script>
 <script src="/bookkeeping/static/bookkeeping-recurring.js?v=2"></script>
 <script src="/bookkeeping/static/bookkeeping-entry-sheet.js?v=37"></script>

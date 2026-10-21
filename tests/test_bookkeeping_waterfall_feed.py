@@ -84,17 +84,18 @@ def test_bookkeeping_ledger_waterfall_feed():
 
 
 def test_bookkeeping_calendar_home():
-    """主页日历 (2.0 导航重排批: 月选择器 — ‹ › 切月 + 整卡左右滑回编, 用户令
-    「直接可以左右切换」; 统计三块/账单列表跟着所选月走, 机器钉在
-    home_shell)。点日 = 记一笔预填该日 (快捷记账主入口), 日子个个能点 (没账
-    的日子也能记); 今天橘胶囊压白字。"""
+    """主页日历 (导航重排批 + 跟手批 2026-10-22: 月选择器 — 整卡左右滑跟手切月,
+    ‹ › 钮退役, 机器钉在 home_shell)。点日 = 下面列表跳到那天 (用户令「点击
+    日历就下面列表要跟着跳转」), 日子个个能点 (没账的日子也能点 — 落最近的
+    更早一组); 今天橘胶囊压白字。"""
     base = Path(__file__).parent.parent / "app" / "bookkeeping" / "static"
     html = (base / "bookkeeping.html").read_text(encoding="utf-8")
     page_css = (base / "css" / "bookkeeping-page.css").read_text(encoding="utf-8")
     render = (base / "bookkeeping-render.js").read_text(encoding="utf-8")
     assert 'id="cal-card"' in html and 'id="cal-grid"' in html
-    # ‹ › 切月回编 (批次 3 曾退役 — 导航重排批首页即明细, 日历就是月选择器)
-    assert 'id="cal-prev"' in html and 'id="cal-next"' in html
+    # ‹ › 切月钮随跟手滑动退役 (跟手批 — 用户令「月份右侧的按钮删除」,
+    # 滑动跟手后按钮没有存在的前提; 桌面端翻月走账单日历推入层自己的 ‹ ›)
+    assert 'id="cal-prev"' not in html and 'id="cal-next"' not in html
     # 月头整行是按钮 (点开账单日历推入层), 小箭头提示可点
     assert '<button type="button" class="cal-title" id="cal-title"' in html
     assert 'pushView("bill-cal")' in render and 'class="cal-caret"' in render
@@ -102,11 +103,10 @@ def test_bookkeeping_calendar_home():
     assert "function renderCalendar(" in render and "function calAmt(" in render
     assert "curMonth()" in render and "calMon" not in render
     assert "shiftCal" not in render and "calGlide" not in render
-    # 日子个个能点 (2.0 挖财交互: 点 = 记一笔预填该日), 不留死格子
+    # 日子个个能点 (点 = 列表跳到那天), 不留死格子
     assert '<button type="button" class="${cls}" data-date="${date}">${inner}</button>' in render \
         and '${inner}</div>' not in render
-    assert 'if (btn) openSheet(null, btn.dataset.date);' in render
-    #    ↑ openSheet 借自 entry-sheet (全局)
+    assert 'if (btn) jumpHomeDate(btn.dataset.date);' in render
     assert "万" in render and "todayStr()" in render      # 紧凑金额 + 今天标
     # 六行恒高: 天数不够的月份尾部补下月的日子 (灰字不可点), 补足 42 格
     assert "for (let d = 1; d <= 42 - first - days; d++)" in render
@@ -122,9 +122,10 @@ def test_bookkeeping_calendar_home():
     assert "--cal-top:" not in page_css and "--cal-floor:" not in page_css
     assert "#cal-bar {" not in page_css and "#cal-bar." not in page_css   # 胶囊规则退役 (注记除外)
     # 快捷行退役 (导航重排批: 首页即明细, 周期账入口在「我的」);
-    # 页内锚点跳也照旧不回魂
+    # 点日跳组 = 页内滚动 (jumpHomeDate, 跟手批 — scrollIntoView 回编,
+    # 落点 scroll-margin-top 让开钉顶顶栏)
     assert "quick-row" not in html and 'data-q=' not in html
-    assert "scrollIntoView" not in render
+    assert "scrollIntoView" in render
 
 
 def test_bookkeeping_row_swipe_delete():

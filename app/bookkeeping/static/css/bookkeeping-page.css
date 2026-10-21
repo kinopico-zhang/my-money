@@ -144,25 +144,18 @@ main {
            calc(env(safe-area-inset-bottom) + var(--tab-h) + 40px);
 }              /* 顶衬给钉顶顶栏让位 (栏高吃安全区/顶带, 按栏内容折 46 —
                   探针几何校验; 底衬照旧垫出 tab 栏 + 悬浮 ⊕ 的高度) */
-/* ---------- 日历卡 (2.0 导航重排批: 首页的月选择器 — ‹ › 切月 + 整卡左右
-   滑, 点日 = 记一笔预填该日; 月头仍是按钮 — 点开账单日历推入层 (大日历/
-   总结余在那)) ---------- */
+/* ---------- 日历卡 (2.0 导航重排批; 跟手批 2026-10-22 收口): 首页的月选择器 —
+   整卡左右滑跟手切月 (手滑多少页面挪多少, ‹ › 钮随跟手滑动退役 — 用户令
+   「月份右侧的按钮删除」); 月头仍是按钮 — 点开账单日历推入层 (大日历/
+   总结余在那, 桌面端翻月也走它); 点日 = 下面列表跳到那天 ---------- */
 .cal-card {
   background: var(--surface); border-radius: 18px; padding: 8px 10px 10px;
   margin-bottom: 12px;
 }              /* 挖财白卡平贴灰底不加边 (jz_list_bg_color): 层次交给底色差 */
-.cal-head { display: flex; align-items: center; gap: 2px; }
-.cal-nav {     /* ‹ › 切月钮: 线段箭头几何居中 (字形的 ‹ 光学偏心对不齐),
-                  30px 圆位好按; › 在当前月藏掉 (记账只往过去补, render.js) */
-  flex: none; width: 30px; height: 30px; border-radius: 50%;
-  display: flex; align-items: center; justify-content: center;
-  color: var(--ink-2);
-}
-.cal-nav:active { background: var(--press); }
-.cal-nav svg { width: 14px; height: 14px; display: block; }
-.cal-nav[hidden] { display: none; }
+/* (月头行与 ‹ › 切月钮随跟手滑动退役 — 跟手批: 切月只剩整卡滑动一条路,
+   翻月按钮没有存在的前提) */
 .cal-title {   /* 月头: 整行一枚大按钮 (挖财月头就是账单日历的入口), 按下压暗 */
-  flex: 1; display: block; text-align: center; font-size: 15px; font-weight: 700;
+  display: block; width: 100%; text-align: center; font-size: 15px; font-weight: 700;
   padding: 2px 0; border-radius: 9px;
 }
 .cal-title:active { background: var(--press); }
@@ -171,7 +164,12 @@ main {
   width: 13px; height: 13px; color: var(--ink-2);
   vertical-align: -1.5px; margin-left: 2px;
 }
-.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; margin-top: 6px; }
+/* 跟手轨道的裁剪窗: 双页轨道 (.cal-track) 在里面横移, 窗外不许露头;
+   月头与格子的页距归窗管 (格子自身不带距, 轨道页与活页同一副) */
+.cal-view { overflow: hidden; margin-top: 6px; }
+.cal-track { display: flex; width: 200%; }          /* 跟手切月: [当前月][目标月] 双页并排 */
+.cal-track .cal-grid { width: 50%; flex: none; }    /* 轨道页各占一半 */
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
 .cal-wd { text-align: center; font-size: 10px; color: var(--ink-3); padding: 2px 0 3px; }
 .cal-day {
   display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -193,14 +191,9 @@ main {
 /* 月尾补位的下月日子: 灰字不可点只管补足六行恒高; 日期数字与真日子同一道槽
    (顶对齐, 三个槽位让给真日子的水平线) */
 .cal-day.after { color: var(--ink-3); justify-content: flex-start; }
-/* 换月滑入动画 (2.0 导航重排批回编): 新月顺着划的方向进来 (左滑 = 下个月
-   从右进), 与记一笔类别格换收支同一套语言; 顶部磨砂胶囊机器 (calBarShell/
-   calSync/cal-track 时间线那摊) 不回魂 — ‹ ›/左右滑才是切月路, 账单日历/
-   报表日历各自的 cal-in 动画在 panes.css */
-.cal-grid.swap-l { animation: cal-swap-l .26s ease; }
-.cal-grid.swap-r { animation: cal-swap-r .26s ease; }
-@keyframes cal-swap-l { from { transform: translateX(46px); opacity: 0; } }
-@keyframes cal-swap-r { from { transform: translateX(-46px); opacity: 0; } }
+/* (换月滑入动画的 swap 类与关键帧随跟手轨道退役 — 跟手批: 切月 = 双页轨道
+   1:1 跟手滑到头, 松手判定后轨道过渡到终点, 不再是「判定即播一段进场动画」;
+   账单日历/报表日历各自的进场动画在 panes.css 不受影响) */
 
 /* ---------- 当月统计三块 (2.0 导航重排批): 结余 / 支出(N笔) / 收入(N笔) —
    白卡三等分发丝线隔开, 与报表下钻的明细层 (.lg-stats) 同一副面孔 (那边
@@ -286,6 +279,9 @@ main {
 .home-feed { margin: 0 -16px; }
 .home-feed .day-head { padding: 0 16px 6px; }
 .home-feed .entries { border-radius: 0; }   /* 满屏宽白条不收圆角 (挖财口径) */
+.home-feed .day-group { scroll-margin-top: calc(var(--top-clear) + 54px); }
+              /* 点日跳组 (跟手批): scrollIntoView 的落点让开钉顶顶栏
+                 (栏底沿 = top-clear+46) 再垫 8px 透气, 组头别贴着发丝线 */
 .home-feed .day-group:last-child { margin-bottom: 0; }
 .hf-empty { text-align: center; color: var(--bg-ink); font-size: 13px; padding: 44px 0; }
 

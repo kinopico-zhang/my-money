@@ -1,17 +1,19 @@
-// bookkeeping-render — My Money 主页 (2.0 导航重排批 2026-10-21: 首页即明细)。
-// 版面 = 钉顶顶栏 (账本名+搜索, 常驻白底) → 日历卡 (‹ › 切月 + 整卡左右滑 —
-// 日历就是月选择器, 用户令「直接可以左右切换」; 想要大日历走月头进账单日历
+// bookkeeping-render — My Money 主页 (2.0 导航重排批 2026-10-21: 首页即明细;
+// 跟手批 2026-10-22 收口)。版面 = 钉顶顶栏 (账本名+搜索, 常驻白底) → 日历卡
+// (月选择器: 整卡左右滑跟手切月 — 手滑多少页面挪多少, ‹ › 钮随跟手滑动退役,
+// 用户令「月份右侧的按钮删除」+「滑动要跟手」; 想要大日历走月头进账单日历
 // 推入层) → 当月统计三块 (结余/支出(N)/收入(M), 跟着所选月走) → 当月账单
-// (日组头 + 账目行, 只铺所选月 — 明细推入层退役, 列表机器并进首页; 月内组数
-// ≤31 直铺, 不设懒加载窗口)。蓝封面/快捷行/月统计钉条全数退役 (导航重排批
-// 用户令)。点日 = 记一笔预填该日 (快捷记账主入口)。
+// (日组头 + 账目行, 只铺所选月; 月内组数 ≤31 直铺, 不设懒加载窗口)。
+// 点日 = 下面列表跳到那天 (用户令「点击日历就下面列表要跟着跳转」; 记一笔
+// 预填该日的入口收到账单日历推入层)。蓝封面/快捷行/月统计钉条全数退役
+// (导航重排批用户令)。
 // 数据半边: feedGroups/feedMonths (buildFeed 顺着组一遍算月度小计) 供日历/
 // 统计块/账单日历/明细下钻层共用; dayGroupHtml 是日组的单源模板 (明细层逐日
 // 档同一副)。render() 每趟发 "bk-render", 开着的推入层跟着重铺 (层里自保滚位)。
 // 拆自 bookkeeping.js (结构化重构, 经典脚本按 bookkeeping.html 里的顺序加载, 跨模块引用走全局)。
 "use strict";
 /* global $, WEEK, entries, pad, todayStr, curMonth, visibleEntries,
-          pushView, openSheet, renderSyncStrip, lgAmt, flatRowHtml, monthAdd */
+          pushView, renderSyncStrip, lgAmt, flatRowHtml, monthAdd */
 /* exported render, feedGroups, feedMonths, dayGroupHtml */
 
 // ---------- 账目数据 (日历/统计块/明细下钻层共用) ----------
@@ -56,17 +58,13 @@ let homeMon = "";                    // 选中的月 ("2026-10"); 空 = 当前�
 
 function homeMonth() { return homeMon || curMonth(); }
 
-function shiftHomeMon(delta, swap) { // 切月: delta ±1; swap = 新月打哪边滑入
-  const next = monthAdd(homeMonth(), delta);   // monthAdd 住 ledger.js (全局)
-  if (next > curMonth()) return;     // 未来不放: 记账只往过去补 (步进器同规)
-  homeMon = next;
+// 跟手批: 切月只剩滑动一条路 (‹ › 钮退役) — 落月的三件重铺 (日历/统计/列表);
+// 未来不放的闸在立轨道那 (monthAdd 出来过当前月就不立轨道走橡皮筋)
+function applyHomeMon(mon) {
+  homeMon = mon;
   renderCalendar();
   renderHomeStats();
   renderHomeList();
-  const grid = $("#cal-grid");       // 换月滑入: 新月顺着划的方向进来 (与记一笔
-  grid.classList.remove("swap-l", "swap-r");   // 类别格换收支同一套语言)
-  void grid.offsetWidth;             // 重起动画: 先落地摘类再挂 (安静页 rAF 饿死, 不用它)
-  grid.classList.add("swap-" + swap);
 }
 
 // ---------- 当月统计三块 (结余 / 支出(N) / 收入(N) — 与明细层同一副面孔) ----------
@@ -122,7 +120,7 @@ function render() {
   document.dispatchEvent(new CustomEvent("bk-render"));
 }
 
-// ---------- 日历卡 (月选择器: ‹ › 切月 + 左右滑, 点日 = 记一笔预填该日) ----------
+// ---------- 日历卡 (月选择器: 整卡左右滑跟手切月, 点日 = 列表跳到那天) ----------
 function calAmt(n) {            // 紧凑金额 (格子那块宽度有限, 长数字简写不硬挤):
                                 // 上万缩 1.2万, 上千缩 1.2千, 否则至多一位小数
   if (n >= 10000) return `${(n / 10000).toFixed(1).replace(/\.0$/, "")}万`;
@@ -130,8 +128,8 @@ function calAmt(n) {            // 紧凑金额 (格子那块宽度有限, 长�
   return String(Math.round(n * 10) / 10);
 }
 
-function calTitleHtml() {       // 月头: y年m月 + 小箭头 — 整行是按钮, 点开账单
-                                // 日历推入层 (大日历/总结余在那; 小翻月 ‹ › 在卡上)
+function calTitleHtml() {       // 月头: y年m月 + 小箭头 — 整行是按钮 (点开账单
+                                // 日历推入层, 大日历/总结余在那; 切月在卡上滑)
   const [y, m] = homeMonth().split("-");
   return `${y}年${+m}月` +
     '<svg class="cal-caret" viewBox="0 0 24 24" aria-hidden="true">' +
@@ -139,8 +137,8 @@ function calTitleHtml() {       // 月头: y年m月 + 小箭头 — 整行是按
     'stroke-linecap="round" stroke-linejoin="round"/></svg>';
 }
 
-function calGridHtml() {        // 月份格 (42 格恒高 — 月初补空 / 月尾接下月灰字)
-  const mon = homeMonth();
+function calGridHtml(mon) {     // 月份格 (42 格恒高 — 月初补空 / 月尾接下月灰字);
+                                // 月由调用方给 (跟手轨道要铺目标月的页)
   const [y, m] = mon.split("-").map(Number);
   const first = new Date(y, m - 1, 1).getDay();          // 1 号是周几
   const days = new Date(y, m, 0).getDate();
@@ -164,7 +162,7 @@ function calGridHtml() {        // 月份格 (42 格恒高 — 月初补空 / �
     const inner = `<span class="d">${d}</span>` +
       `<span class="e">${s && s.exp > 0 ? calAmt(s.exp) : ""}</span>` +
       `<span class="i">${s && s.inc > 0 ? "+" + calAmt(s.inc) : ""}</span>`;
-    // 日子个个能点 (没账的日子也能记 — 预填该日)
+    // 日子个个能点 (点日 = 下面列表跳到那天, 没账的日子也能点)
     html += `<button type="button" class="${cls}" data-date="${date}">${inner}</button>`;
   }
   // 尾部补下月的日子 (灰字, 不可点): 补足六行 42 格 —— 格子数恒定, 日历高度
@@ -175,52 +173,153 @@ function calGridHtml() {        // 月份格 (42 格恒高 — 月初补空 / �
 
 function renderCalendar() {
   $("#cal-title").innerHTML = calTitleHtml();
-  $("#cal-grid").innerHTML = calGridHtml();
-  $("#cal-next").hidden = homeMonth() >= curMonth();   // 当前月不放去未来 (只往过去)
+  $("#cal-grid").innerHTML = calGridHtml(homeMonth());
 }
 
 $("#cal-title").addEventListener("click", () => pushView("bill-cal"));
-$("#cal-prev").addEventListener("click", () => shiftHomeMon(-1, "r"));
-$("#cal-next").addEventListener("click", () => shiftHomeMon(1, "l"));
+
+// 点日 = 下面列表跳到那天 (跟手批, 用户令「点击日历就下面列表要跟着跳转」):
+// 组按日期新→老排, 找第一组不晚于所点的 (那天有账就是它, 没账落最近的更早
+// 一组); 点在整月所有账前面就落最早一组; 全月没账不跳
+function jumpHomeDate(date) {
+  const groups = [...document.querySelectorAll("#hf-list .day-group")];
+  if (!groups.length) return;
+  const el = groups.find(g => g.dataset.date <= date) || groups[groups.length - 1];
+  el.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
 $("#cal-grid").addEventListener("click", e => {
   const btn = e.target.closest("button[data-date]");
-  if (btn) openSheet(null, btn.dataset.date);   // 点日 = 记一笔预填该日 (快捷记账主入口)
+  if (btn) jumpHomeDate(btn.dataset.date);
 });
 
-// 整卡左右滑切月 (用户令「可以用左滑右滑切换」): 横竖先分家 (竖向交还页面
-// 滚动), 横向坐实后的 touchmove 全 preventDefault (拦浏览器轴锁竞速 — 眼看
-// 是横滑, 半路被竖滚接管就 pointercancel); 松手位移过 36px 切月, 不足弹回
-// (无跟手动效, 判定即切 — 日历卡不是滚动体, 简单路)。日格点按不受影响:
-// 坐实横滑的触摸, 浏览器自己也不当点击派发
+// 整卡左右滑跟手切月 (跟手批, 用户令「滑动日历要跟手, 手滑动多少就移动
+// 多少」): 横竖先分家 (竖向交还页面滚动), 横向坐实后立双页轨道 — 当前月与
+// 目标月并排, 轨道跟着手指走 (1:1), 松手过 1/4 或带甩劲就落月 (轨道滑到头,
+// 三件重铺), 否则弹回原位; 未来那头没有页, 当前月那页橡皮筋 (0.3 倍跟手)
+// 表示到头。半路反向: 翻转点两副轨道原点同脸, 拆了重立无缝; 上一场的收尾
+// 动画还没演完又起手, 掐掉从当下真值重立 (连划几下的接力)。跟手触摸的
+// touchmove 全 preventDefault (拦浏览器轴锁竞速), 尾随 click 吞掉 (只认松手
+// 后半秒内的, 别误触日子也别误吞下一次点按)
 (() => {
   let id = null, x0 = 0, y0 = 0, locked = false;
+  let track = null, trackDir = 0, base = 0, viewW = 0;   // 轨道: dir 1 = [当前][下月], -1 = [上月][当前]
+  let bounced = false, swallow = false, endT = 0;
+  let lastX = 0, lastT = 0;
   const card = $("#cal-card");
+  const grid = () => $("#cal-grid");
+
+  function dropTrack() {        // 拆轨道回真值: 活格子复位 (橡皮筋的 transform 一并清)
+    if (track) { track.remove(); track = null; trackDir = 0; }
+    const g = grid();
+    g.hidden = false;
+    g.style.transition = "";
+    g.style.transform = "";
+  }
+
+  function buildTrack(dir, target) {
+    const live = grid();
+    viewW = live.clientWidth || 1;
+    const cur = live.cloneNode(true);          // 当前月快照 (id 摘掉, 轨道页不当锚)
+    cur.removeAttribute("id");
+    const other = document.createElement("div");
+    other.className = "cal-grid";
+    other.innerHTML = calGridHtml(target);     // 目标月的页
+    track = document.createElement("div");
+    track.className = "cal-track";
+    if (dir === 1) track.append(cur, other);   // 左拖 = 下个月从右进
+    else track.append(other, cur);             // 右拖 = 上个月从左进
+    base = dir === 1 ? 0 : -viewW;
+    live.parentElement.append(track);
+    live.hidden = true;
+    trackDir = dir;
+  }
+
   card.addEventListener("touchstart", e => {
+    swallow = false;                            // 上一场吞 click 的旗只活到下一场起手
     if (e.touches.length !== 1) { id = null; return; }
     id = e.touches[0].identifier;
-    x0 = e.touches[0].clientX; y0 = e.touches[0].clientY;
+    x0 = lastX = e.touches[0].clientX;
+    y0 = e.touches[0].clientY;
+    lastT = e.timeStamp;
     locked = false;
+    bounced = false;
   }, { passive: true });
+
   card.addEventListener("touchmove", e => {
     if (id === null) return;
     const t = [...e.changedTouches].find(i => i.identifier === id);
     if (!t) return;
-    if (locked) { e.preventDefault(); return; }
     const dx = t.clientX - x0, dy = t.clientY - y0;
-    if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
-    locked = Math.abs(dx) > Math.abs(dy);
-    if (locked) e.preventDefault();
+    if (!locked) {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      if (Math.abs(dy) >= Math.abs(dx)) { id = null; return; }   // 竖向: 交还滚动
+      locked = true;
+      if (track) dropTrack();      // 上一场收尾动画还在: 掐掉, 从当下真值重立
+    }
+    e.preventDefault();
+    lastX = t.clientX;
+    lastT = e.timeStamp;
+    const dir = dx < 0 ? 1 : -1;                 // 左拖 = 下个月, 右拖 = 上个月
+    if (track && trackDir !== dir) dropTrack();  // 半路反向: 拆了重立 (原点同脸无跳变)
+    if (!track) {
+      const target = monthAdd(homeMonth(), dir);
+      if (target > curMonth()) {                 // 未来不放: 当前月橡皮筋 (跟手打三折)
+        bounced = true;
+        const b = Math.sign(dx) * Math.min(Math.abs(dx) * .3, 48);
+        grid().style.transition = "none";
+        grid().style.transform = `translateX(${b}px)`;
+        return;
+      }
+      if (bounced) { bounced = false; dropTrack(); }   // 从橡皮筋翻进有效方向: 清了立轨道
+      buildTrack(dir, target);
+    }
+    const dx2 = trackDir === 1 ? Math.min(0, dx) : Math.max(0, dx);   // 起点这头钉死
+    track.style.transition = "none";
+    track.style.transform = `translateX(${base + dx2}px)`;            // 1:1 跟手
   }, { passive: false });
+
   card.addEventListener("touchend", e => {
     const t = [...e.changedTouches].find(i => i.identifier === id);
     if (!t) return;
-    if (locked) {
-      const dx = t.clientX - x0;
-      if (dx < -36) shiftHomeMon(1, "l");      // 左滑 = 下个月 (新页从右进)
-      else if (dx > 36) shiftHomeMon(-1, "r"); // 右滑 = 上个月
-    }
     id = null;
+    if (!locked) return;
+    swallow = true;                              // 拖跟手的尾随 click 吞掉
+    endT = e.timeStamp;                          // (只认松手后半秒内的 — 再晚的
+    if (bounced) {                               //  点按不是尾随, 别误吞)
+      const g = grid();
+      g.style.transition = "transform .22s cubic-bezier(.32,.72,.35,1)";
+      g.style.transform = "";
+      return;
+    }
+    if (!track) return;
+    const dx = t.clientX - x0;
+    const dx2 = trackDir === 1 ? Math.min(0, dx) : Math.max(0, dx);
+    const flick = e.timeStamp - lastT < 130 && Math.abs(lastX - x0) > 30;
+    const go = Math.abs(dx2) > viewW / 4 || flick;
+    if (go) applyHomeMon(monthAdd(homeMonth(), trackDir));   // 状态先落 (活格子已换新月, 还藏着)
+    const end = go ? (trackDir === 1 ? -viewW : 0) : base;
+    track.style.transition = "transform .28s cubic-bezier(.32,.72,.35,1)";
+    track.style.transform = `translateX(${end}px)`;
+    const tr = track;                            // 收尾动画演完拆 (期间新一场可能已换轨)
+    setTimeout(() => {
+      tr.remove();
+      if (track === tr) { track = null; grid().hidden = false; }
+    }, 300);
   });
+
+  card.addEventListener("touchcancel", () => {
+    id = null;
+    if (!locked) return;
+    locked = false;
+    dropTrack();                                 // 取消不多演, 直接回真值
+  });
+
+  card.addEventListener("click", e => {          // 跟手滑动松手后的尾随 click 不当点日
+    if (!swallow) return;                        // (真机上点按自带 touchstart 会清旗,
+    swallow = false;                             //  这半秒窗兜的是鼠标/合成的晚到 click)
+    if (e.timeStamp - endT < 500) { e.stopPropagation(); e.preventDefault(); }
+  }, true);
 })();
 
 // 当月账单行机器的接线不在这 (装车序: bindEntryList 住 entry-sheet, 比
