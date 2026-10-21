@@ -136,6 +136,40 @@ button, a, summary { touch-action: manipulation; }
 .home-top .ht-search:active { background: var(--press); }
 .home-top .ht-search svg { width: 21px; height: 21px; display: block; }
 
+/* ---------- 月统计钉条 (三轮取证 2026-10-21): 深滚时钉在冷凝顶栏下 — 挖财
+   sticky 月头 (sticky_and_expandable_list 钉层): 日历图标 + 10月 + 2026 +
+   收/支/结余; 日历顶刚滚过顶栏底沿条就亮 (日历还看得见时就钉住了 — 挖财
+   实锤), 跨月边界换月。默认整条哑掉 (透明不让点), .show 才现身; 亮收/换月
+   归 render.js updateMonbar (滚动听在 boot)。top 值由 boot 布局后量顶栏
+   底沿写进 (顶栏高吃安全区/顶带, CSS 拿不到)。z 59: 顶栏 (60) 下推入层
+   (65) 上 ---------- */
+.hf-monbar {
+  position: fixed; left: 0; right: 0; z-index: 59;
+  max-width: 560px; margin: 0 auto;      /* 跟顶栏/main 同宽, 宽屏居中 */
+  background: var(--surface);
+  border-bottom: 1px solid var(--hairline);
+  opacity: 0; transform: translateY(-8px); pointer-events: none;
+  transition: opacity .18s ease, transform .18s ease;
+}
+.hf-monbar.show { opacity: 1; transform: none; }
+.hf-monbar .hm-row {          /* 内容行 (换月推挤动效打在它上, 别撞整条的现身过渡) */
+  display: flex; align-items: center; gap: 6px;
+  min-height: 44px; padding: 0 16px;
+}
+.hf-monbar .hm-ic { flex: none; width: 16px; height: 16px; color: var(--ink-3); }
+.hf-monbar .hm-mon { font-size: 15px; font-weight: 650; color: var(--ink-1); }
+.hf-monbar .hm-year { font-size: 12px; color: var(--ink-3); }
+.hf-monbar .hm-stats {       /* 右缘两行微型统计 (挖财钉层右列同构): 收/支一行, 结余一行 */
+  margin-left: auto; text-align: right;
+  display: flex; flex-direction: column; gap: 1px;
+  font-size: 11px; line-height: 1.3; color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.hf-monbar .hm-stats b { font-weight: 600; color: var(--ink-1); }
+/* 流水里的月界标记 (render.js hfDrawMore 铺): 零高不占版面 — 钉条跨月
+   换月认它 (该月第一组滚过钉线, 条上就换那个月) */
+.hf-monmark { height: 0; }
+
 /* ---------- 主页骨架 (2.0 挖财版式): 蓝渐变封面 (铺到 y=0 填 iOS 27 顶带 —
    系统黑条压在深蓝上成「深蓝状态栏」观感, 带下内容钉在 --top-clear 之下)
    + 快捷行 + 日历卡 + 账单流水 (首页矫正批回编: 日历下内嵌铺到底 — 批次 3
@@ -347,8 +381,8 @@ main {
 #dc-ok { color: var(--red); font-weight: 600; }   /* 删除钮红字 (= 挖财支出红,
                                    白卡上的销毁位) */
 
-/* ---------- 底部常驻菜单 (2.0 挖财中央 morph; 首页矫正批回编五槽) ---------- */
-/* [账户] [计划] [⊕/首页 中央槽] [报表] [我的]: 中央槽首页态 = 橘 ⊕ (点开
+/* ---------- 底部常驻菜单 (2.0 挖财中央 morph; 账户槽 2026-10-21 删 → 四槽) ---------- */
+/* [计划] [⊕/首页 中央槽] [报表] [我的]: 中央槽首页态 = 橘 ⊕ (点开
    记一笔), 其他 tab 态 morph 成「首页」跳回 (挖财中央槽同款语义); tab 字
    默认 #999 激活 #333 (jz 口径 — 选中不点亮强调橘, 橘只归中央 ⊕)。tab
    不另起导航, 直接驱动推入层栈 (bookkeeping-push.js switchTab)。常驻在层
@@ -361,7 +395,7 @@ main {
   border-top: 1px solid var(--hairline);
   padding: 5px 8px calc(env(safe-area-inset-bottom) + 5px);   /* 安全区往里垫 (PWA 底横条) */
 }
-#tab-bar > button, .tb-mid { flex: 1; }    /* 五槽等宽: 账户 | 计划 | 中央 | 报表 | 我的 */
+#tab-bar > button, .tb-mid { flex: 1; }    /* 四槽等宽: 计划 | 中央 | 报表 | 我的 */
 #tab-bar button {              /* 单枚 tab: 图标 + 一行小字, 平时弱字, 选中提主字色 */
   display: flex; flex-direction: column; align-items: center; gap: 2px;
   padding: 3px 0 1px;

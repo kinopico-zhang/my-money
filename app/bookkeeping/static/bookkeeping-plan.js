@@ -1,51 +1,14 @@
-// bookkeeping-accounts — 账户页 + 计划页 (2.0 首页矫正批 2026-10-21, 底栏
-// 五槽回编的两枚 tab 根层)。账户 = 资产总览: 净资产大字 (全部账 收-支) +
-// 累计收支一行 + 现金一行 (挖财的账户页要账户体系 — 转账/多账户, 我们没有
-// 这个维度, 先给总览并把话说清)。计划 = 挖财「计划」tab 的应付计划: 四窗卡
-// 今天/近7天/近30天/今年 (周期账规则的 next_date 落在窗内的支出合计 — 只看
-// 下一笔, 不往前补发生) + 待付清单 (全部规则按下一笔排, 周期账管理层同款行)
-// + 右上 + (记一笔里点「周期」立一条) 与「管理周期账」入口 (增删在周期账
-// 清单层)。
+// bookkeeping-plan — 计划页 (2.0 首页矫正批 2026-10-21 底栏四槽的一枚 tab
+// 根层; 同日账户槽应用户令删, 资产总览页随槽退役, 本文件只剩计划)。计划 =
+// 挖财「计划」tab 的应付计划: 四窗卡 今天/近7天/近30天/今年 (周期账规则的
+// next_date 落在窗内的支出合计 — 只看下一笔, 不往前补发生) + 待付清单
+// (全部规则按下一笔排, 周期账管理层同款行) + 右上 + (记一笔里点「周期」立
+// 一条) 与「管理周期账」入口 (增删在周期账清单层)。
 // 经典脚本按 bookkeeping.html 里的顺序加载, 跨模块引用走全局。
 "use strict";
-/* global esc, pad, entries, todayStr, openSheet, pushView, lgAmt,
-          cycleText, LG_CHEV_R */
-/* exported renderAccountsView, renderPlanView */
-
-// 开着的账户页跟着账本走 (bk-render 族): 数字现算现新, 层关了自摘
-let liveAccounts = null;
-document.addEventListener("bk-render", () => {
-  if (!liveAccounts) return;
-  if (!liveAccounts.pane.isConnected) { liveAccounts.cleanup(); return; }
-  liveAccounts.refresh();
-});
-
-// ---------- 账户 (tab 根层): 净资产总览 ----------
-function renderAccountsView(target) {
-  function paint() {
-    let inc = 0, exp = 0;         // 全部账 (回收站外) 收支合计
-    for (const e of entries) {
-      if (e.deleted) continue;
-      if (e.kind === "income") inc += e.amount; else exp += e.amount;
-    }
-    const net = inc - exp;
-    target.innerHTML =
-      '<div class="ac-hero"><i>净资产</i>' +
-      `<b class="${net < 0 ? "e" : ""}">${net < 0 ? "-" : ""}${lgAmt(Math.abs(net))}</b>` +
-      `<span>累计收入 ${lgAmt(inc)} · 累计支出 ${lgAmt(exp)}</span></div>` +
-      '<div class="card">' +
-        '<div class="row"><span class="lbl">现金</span>' +
-        `<span class="val">${net < 0 ? "-" : ""}${lgAmt(Math.abs(net))}</span></div>` +
-      '</div>' +
-      '<div class="ac-note">还没有账户体系 — 记的账都算现金</div>';
-  }
-  paint();
-  liveAccounts = {
-    pane: target.parentElement,
-    refresh: paint,
-    cleanup: () => { liveAccounts = null; }
-  };
-}
+/* global esc, pad, todayStr, openSheet, pushView, cycleText,
+          LG_CHEV_R */
+/* exported renderPlanView */
 
 // ---------- 计划 (tab 根层): 应付计划四窗 + 待付清单 ----------
 const PL_WINDOWS = [["today", "今天"], ["week", "近7天"],

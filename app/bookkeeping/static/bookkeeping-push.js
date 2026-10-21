@@ -25,7 +25,9 @@
 // Esc 查弹框只看栈顶层 — 筛选面板上再压选择页时, Esc 先收选择页, 不该
 // 把底下还开着的面板顺手收了。
 // 2.0 (首页矫正批, 2026-10-21): 底栏五槽 [账户|计划|⊕/首页|报表|我的] —
-// 账户/计划两枚 tab 根层回编 (用户点名「底栏你都要抄过来」; 批次 1 曾砍)。
+// 账户/计划两枚 tab 根层回编 (用户点名「底栏你都要抄过来」; 批次 1 曾砍);
+// 同日再砍账户槽 (用户令「账户一栏删掉」— 无账户维度, 资产总览页退役,
+// 底栏归四槽 [计划|⊕/首页|报表|我的])。
 // 搜索 (顶栏放大镜) 与账单详情 (流水行点按) 是首页 tab 的层级层; 账单详情
 // 是语境层 (CTX_VIEWS): 高亮跟底下的来路走 — 首页流水/搜索/明细进的高亮
 // 首页, 类别账单进的归报表 (挖财详情页没底栏, 我们照自带底栏那一套)。
@@ -36,7 +38,7 @@
           renderCatTrendView, renderCatBillView, renderDayBillView,
           renderFlowMonthView, renderPickView, renderRecycleView,
           renderSearchView, renderBillDetailView,
-          renderAccountsView, renderPlanView */
+          renderPlanView */
 /* exported closePushStack, pushView */
 
 const pushStack = [];   // [{view, pane}] — 设置→类别管理会叠两层
@@ -44,8 +46,8 @@ const pushStack = [];   // [{view, pane}] — 设置→类别管理会叠两层
 // 视图 → 所属主 tab (2.0): 类别管理/更新日志/标签/周期账是我的页里再推的
 // 层, 高亮归我的; 报表族 (下钻/趋势/账单/流向/选择/回收站) 是报表页里再
 // 推的层, 高亮归报表; 明细/账单日历/搜索/账单详情是首页里再推的层, 高亮
-// 归首页 (栈非空时中央槽已不是 ⊕); 账户/计划是自己的 tab 根层 (五槽回编)
-const TAB_OF = { stats: "stats", mine: "mine", accounts: "accounts", plan: "plan",
+// 归首页 (栈非空时中央槽已不是 ⊕); 计划是自己的 tab 根层 (账户槽 2026-10-21 删)
+const TAB_OF = { stats: "stats", mine: "mine", plan: "plan",
                  categories: "mine", changelog: "mine",
                  tags: "mine", cyc: "mine",
                  "cat-trend": "stats", "cat-bill": "stats",
@@ -68,8 +70,7 @@ const OWN_BAR = { ledger: 1, "cat-bill": 1, "day-bill": 1, pick: 1,
 function renderView(view, target) {
   if (view === "mine") renderSettingsView(target);   // 2.0: mine = 现设置页内容 (批次 4 重排)
   else if (view === "stats") renderStatsView(target);
-  else if (view === "accounts") renderAccountsView(target);   // 五槽回编: 资产总览
-  else if (view === "plan") renderPlanView(target);           // 五槽回编: 应付计划
+  else if (view === "plan") renderPlanView(target);             // 四槽: 应付计划
   else if (view === "ledger") renderLedgerView(target);
   else if (view === "bill-cal") renderBillCalView(target);
   else if (view === "search") renderSearchView(target);
@@ -146,7 +147,7 @@ function topTab() {
   return TAB_OF[top.view] || "mine";
 }
 
-/** 刷新底部 tab 栏 (2.0 中央 morph, 底栏五槽): 报表/我的/账户/计划亮栈顶
+/** 刷新底部 tab 栏 (2.0 中央 morph, 底栏四槽): 报表/我的/计划亮栈顶
     所属的 tab; 栏挂 .at-home = 栈收空回首页, 中央槽亮橘 ⊕ (CSS 翻面孔),
     否则中央槽是「首页」跳回钮。自带底栏的层 (明细/搜索/账单详情…) — 栏在
     69 压在层 (65) 上, 不藏会两副底栏叠着, 栈里压着它们就挂 .own-bar 整栏

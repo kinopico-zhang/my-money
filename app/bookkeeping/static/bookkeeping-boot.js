@@ -4,7 +4,7 @@
 // 接 null 直接 TypeError, 连后面的 render/首同步全被带崩 (重开应用首页就空了)。
 "use strict";
 /* global $, render, loadCategories, syncNow, catTree, setCatColors,
-          bindEntryList, hfDrawMore, pushView */
+          bindEntryList, hfDrawMore, updateMonbar, pushView */
 
 /* ---------- 主页流水 + 钉顶顶栏接线 (装在最后: bindEntryList 住
    entry-sheet / pushView 住 push, 都比 render 晚几辆 — 跨模块的顶层
@@ -21,7 +21,15 @@ new IntersectionObserver(es => {
 const homeTop = $("#home-top");
 addEventListener("scroll", () => {
   homeTop.classList.toggle("scrolled", scrollY > 24);
+  updateMonbar();      // 月统计钉条 (render.js): 跨月换月/亮收随滚动走
 }, { passive: true });
+// 钉条贴顶栏底沿: 顶栏高吃安全区/顶带, CSS 拿不到 — 布局后量一次写进,
+// 视口翻转 (安全区变) 跟着重量
+const placeMonbar = () => {
+  $("#hf-monbar").style.top = homeTop.getBoundingClientRect().bottom + "px";
+};
+placeMonbar();
+addEventListener("resize", placeMonbar);
 $("#ht-search").addEventListener("click", () => pushView("search"));
 
 /* ---------- 启动 ---------- */

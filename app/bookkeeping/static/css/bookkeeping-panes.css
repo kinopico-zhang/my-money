@@ -66,7 +66,6 @@
 .push-pane[data-view="flow-month"] .pane-scroll,
 .push-pane[data-view="cat-bill"] .pane-scroll,
 .push-pane[data-view="day-bill"] .pane-scroll,
-.push-pane[data-view="accounts"] .pane-scroll,
 .push-pane[data-view="plan"] .pane-scroll,
 .push-pane[data-view="bill-detail"] .pane-scroll {
   padding-top: var(--content-top);
@@ -964,19 +963,8 @@
 }
 .push-pane .lg-bar.bd-bar button.del { color: var(--red); font-weight: 600; }
 
-/* ---------- 账户页 / 计划页 (2.0 首页矫正批: 底栏五槽回编的两枚 tab 根层) ---------- */
-.push-pane .ac-hero {    /* 账户: 净资产大字 + 累计收支 (无账户体系, 先给总览) */
-  background: var(--surface); border-radius: 14px; padding: 20px 16px;
-  margin-bottom: 14px;
-}
-.push-pane .ac-hero i { display: block; font-style: normal; font-size: 12px; color: var(--ink-2); }
-.push-pane .ac-hero b {
-  display: block; margin-top: 6px; font-size: 30px; font-weight: 700;
-  color: var(--ink-1); font-variant-numeric: tabular-nums;
-}
-.push-pane .ac-hero b.e { color: var(--red); }
-.push-pane .ac-hero span { display: block; margin-top: 8px; font-size: 12px; color: var(--ink-3); }
-.push-pane .ac-note { padding: 4px 2px 0; font-size: 12px; color: var(--ink-3); }
+/* ---------- 计划页 (2.0 首页矫正批: 底栏 tab 根层; 账户页 2026-10-21 随
+   账户槽删除退役, ac-* 样式一并拆净) ---------- */
 .push-pane .pl-head {   /* 计划: 页头 (应付计划 + 右上 + 记一笔立周期) */
   display: flex; align-items: center; justify-content: space-between;
   padding: 2px 2px 10px;

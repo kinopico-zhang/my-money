@@ -1,7 +1,8 @@
 """2.0 挖财复刻批次 1 (底座换血) + 首页矫正批 (2026-10-21 二轮取证) 的钉子:
 首页蓝渐变封面 (填 iOS 27 顶带) + 钉顶顶栏 (账本名+搜索, 滚动冷凝) + 快捷行
-+ 日历卡 + 账单流水 (日历下内嵌铺到底) + 底栏五槽中央 morph 的橘 ⊕。封面
-数字/预算条由 renderCover 现算 (feedMonths 当月口径), 预算读 localStorage
++ 日历卡 + 账单流水 (日历下内嵌铺到底) + 月统计钉条 (三轮取证: 深滚时钉在
+冷凝顶栏下, 跨月换月) + 底栏四槽中央 morph 的橘 ⊕ (账户槽 2026-10-21 删)。
+封面数字/预算条由 renderCover 现算 (feedMonths 当月口径), 预算读 localStorage
 bk-budget-v1 (设置输入批次 4 落); 快捷行明细/日历/周期账全走推入层 (明细 =
 账目瀑布流层, 日历 = 账单日历层 — 挖财首页不翻月, 月头点开的就是它)。"""
 from pathlib import Path
@@ -45,8 +46,10 @@ def test_home_top_bar_and_feed_skeleton():
     """首页矫正批 (二轮取证 2026-10-21): 钉顶顶栏 = 账本名 + 搜索放大镜 —
     resting 透明浮在封面蓝 (白字), 滚动后 (.scrolled) 翻不透明浅底冷凝 +
     发丝线 (挖财实锤: 蓝封面随页滚走, 钉住的只是顶栏); 账单流水 = 日历卡下
-    内嵌 feed (日组头+账目行, 全出血无月卡 — 那套在明细层); 底栏五槽
-    [账户|计划|⊕/首页|报表|我的] (账户/计划批次 1 曾砍, 用户点名回编)。"""
+    内嵌 feed (日组头+账目行, 全出血无月卡 — 那套在明细层); 月统计钉条 =
+    深滚时钉在顶栏下 (挖财 sticky 月头: 日历顶刚过钉线就亮, 跨月边界换月);
+    底栏四槽 [计划|⊕/首页|报表|我的] (账户/计划批次 1 曾砍回编, 账户槽
+    2026-10-21 应用户令再删 — 无账户维度)。"""
     html = _static("bookkeeping.html")
     css = _static("css/bookkeeping-page.css")
     # 顶栏骨架 + 冷凝态
@@ -73,12 +76,35 @@ def test_home_top_bar_and_feed_skeleton():
     assert "margin: 0 -16px;" in feed      # 全出血 (负边距破 main 侧衬)
     assert ".home-feed .entries { border-radius: 0; }" in css   # 满屏宽不收圆角
     assert ".home-feed .day-head { padding: 0 16px 6px; }" in css  # 组头找齐版心
-    # 底栏五槽: 账户/计划/报表/我的 + 中央 ⊕/首页 morph
-    for tab in ("accounts", "plan", "stats", "mine"):
+    # 月统计钉条 (三轮取证 2026-10-21): 挖财 sticky 月头 — 深滚时钉在冷凝
+    # 顶栏下 (收/支/结余), 日历顶刚过钉线就亮, 跨月边界换月; 默认整条哑掉
+    assert '<div class="hf-monbar" id="hf-monbar">' in html
+    assert 'class="hm-row"' in html and 'class="hm-stats"' in html
+    monbar = css.split(".hf-monbar {")[1].split("}")[0]
+    assert "position: fixed; left: 0; right: 0; z-index: 59;" in monbar \
+        and "max-width: 560px; margin: 0 auto;" in monbar \
+        and "opacity: 0; transform: translateY(-8px); pointer-events: none;" in monbar
+    assert ".hf-monbar.show { opacity: 1; transform: none; }" in css
+    assert ".hf-monmark { height: 0; }" in css   # 月界标记零高不占版面
+    # 钉条机器住 render (数字/换月/推挤), 滚动听住 boot (装车序末位 —
+    # updateMonbar 是跨模块接线, 顶层调用只许放那, 探针 2026-10-21 抓的规矩)
+    render = _static("bookkeeping-render.js")
+    assert "function updateMonbar() {" in render \
+        and "renderSyncStrip();\n  updateMonbar();" in render
+    assert 'html += `<div class="hf-monmark" data-mon="${mon}"></div>`;' in render
+    assert "feedMonths.get(mon) || { expense: 0, income: 0 }" in render
+    # 换月推挤方向跟滚动走 (往深滚 = 新月从下顶上来, 回滚从上落回)
+    assert 'translateY(${older ? "100%" : "-100%"})' in render
+    assert "updateMonbar();      // 月统计钉条 (render.js)" in boot
+    assert "$(\"#hf-monbar\").style.top = homeTop.getBoundingClientRect().bottom" in boot
+    # 底栏四槽: 计划/报表/我的 + 中央 ⊕/首页 morph (账户槽删)
+    for tab in ("plan", "stats", "mine"):
         assert f'data-tab="{tab}"' in html, f"底栏缺 {tab} 槽"
+    assert 'data-tab="accounts"' not in html \
+        and "renderAccountsView" not in _static("bookkeeping-push.js")   # 账户槽退役别回魂
     assert 'class="tb-add" id="tab-add"' in html \
         and 'class="tb-home" data-tab="home"' in html
-    assert "五槽等宽: 账户 | 计划 | 中央 | 报表 | 我的" in css
+    assert "四槽等宽: 计划 | 中央 | 报表 | 我的" in css
 
 
 def test_home_feed_windowing_and_day_group():

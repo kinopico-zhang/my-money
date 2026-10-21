@@ -2,7 +2,9 @@
 // 日历卡 (恒当前月 — 挖财首页不翻月, 想看别的月走月头进账单日历推入层) +
 // 账单流水 (首页矫正批 2026-10-21 二轮取证回编: 日历下内嵌铺到底, 无月卡
 // 无管理钮 — 那套在明细层; 行机器与明细层同一副) + 钉顶顶栏 (resting 透明
-// 浮在封面蓝上, 页面一滚翻不透明浅底冷凝 — 蓝封面随页滚走, 钉住的只是顶栏)。
+// 浮在封面蓝上, 页面一滚翻不透明浅底冷凝 — 蓝封面随页滚走, 钉住的只是顶栏)
+// + 月统计钉条 (三轮取证 2026-10-21: 深滚时钉在冷凝顶栏下 — 挖财 sticky
+// 月头, 跨月边界换月, updateMonbar; 滚动听在 boot)。
 // 点日 = 记一笔预填该日 (快捷记账主入口)。数据半边: feedGroups/feedMonths
 // (buildFeed 顺着组一遍算月度小计) 供封面/日历/明细/搜索层共用; dayGroupHtml
 // 是日组的单源模板 (明细层逐日档同一副)。render() 每趟发 "bk-render",
@@ -11,7 +13,7 @@
 "use strict";
 /* global $, WEEK, entries, pad, todayStr, curMonth, visibleEntries,
           pushView, openSheet, renderSyncStrip, lgAmt, flatRowHtml */
-/* exported render, feedGroups, feedMonths, dayGroupHtml */
+/* exported render, feedGroups, feedMonths, dayGroupHtml, updateMonbar */
 
 // ---------- 账目数据 (封面/日历/明细层共用) ----------
 let feedGroups = [];            // 全部日组 [date, entries][] (日期新→老, buildFeed 排好)
@@ -101,7 +103,14 @@ function hfDrawMore() {           // 往下再展开一段 (哨兵进视野/首�
   if (hfDrawn >= feedGroups.length) return;
   const end = Math.min(hfDrawn + HF_CHUNK, feedGroups.length);
   let html = "";
-  for (let i = hfDrawn; i < end; i++) html += dayGroupHtml(...feedGroups[i]);
+  for (let i = hfDrawn; i < end; i++) {
+    // 月界标记: 该组是某月在流水里的第一组 (跨块边界也认 — 跟前一组比)。
+    // 零高不占版面, 钉条 updateMonbar 认它换月
+    const mon = feedGroups[i][0].slice(0, 7);
+    if (i === 0 || feedGroups[i - 1][0].slice(0, 7) !== mon)
+      html += `<div class="hf-monmark" data-mon="${mon}"></div>`;
+    html += dayGroupHtml(...feedGroups[i]);
+  }
   hfDrawn = end;
   $("#hf-list").insertAdjacentHTML("beforeend", html);
   const more = hfDrawn < feedGroups.length;
@@ -134,6 +143,48 @@ function renderHomeFeed() {       // 数据变了才重建 (签名与 buildFeed 
   window.scrollTo(0, y);
 }
 
+// ---------- 月统计钉条 (三轮取证 2026-10-21) ----------
+// 挖财首页深滚实锤 (语义树 + 像素双证): 月头钉在冷凝顶栏下 — 「10月 2026
+// 收/支/结余」。钉线 = 顶栏底沿; 当月段的起点是日历卡 (日历顶刚过线条就
+// 亮, 日历还看得见), 往前每个月的起点是流水里该月第一组 (.hf-monmark);
+// 已过线的最后一段起点是谁, 条上就挂谁 — 跨月边界换月 (新月在下往上顶,
+// 回滚从上落回, 方向跟滚动走), 滚回封面区收条。滚动听在 boot (跨模块接线
+// 归装车序末位), render() 每趟也带一趟 (数据变了数字跟着换)。
+let monbarShown = "";              // 条上正挂着的月 ("2026-10"), 空 = 收着
+
+function updateMonbar() {
+  const bar = $("#hf-monbar");
+  if (!bar) return;
+  const pin = $("#home-top").getBoundingClientRect().bottom;
+  let mon = "";
+  if ($("#cal-card").getBoundingClientRect().top < pin) mon = curMonth();
+  for (const mk of document.querySelectorAll("#hf-list .hf-monmark"))
+    if (mk.getBoundingClientRect().top < pin) mon = mk.dataset.mon;
+  if (!mon) {                      // 钉线下还是封面/快捷行: 收条
+    bar.classList.remove("show");
+    monbarShown = "";
+    return;
+  }
+  if (mon === monbarShown) return; // 还是那个月: 不重排 (滚动每拍都来)
+  const fresh = !bar.classList.contains("show");
+  const older = monbarShown !== "" && mon < monbarShown;   // 换向: 往深滚 = 旧月
+  monbarShown = mon;
+  const st = feedMonths.get(mon) || { expense: 0, income: 0 };
+  const bal = st.income - st.expense;
+  const [y, m] = mon.split("-");
+  bar.querySelector(".hm-mon").textContent = `${+m}月`;
+  bar.querySelector(".hm-year").textContent = y;
+  bar.querySelector(".hm-in").textContent = st.income.toFixed(2);
+  bar.querySelector(".hm-out").textContent = st.expense.toFixed(2);
+  bar.querySelector(".hm-bal").textContent =
+    (bal < 0 ? "-" : "") + Math.abs(bal).toFixed(2);
+  bar.classList.add("show");
+  if (fresh) return;               // 首亮: 整条现身过渡 (CSS 管), 不推挤
+  bar.querySelector(".hm-row").animate(   // 换月推挤 (挖财钉层同款方向感)
+    [{ transform: `translateY(${older ? "100%" : "-100%"})` }, { transform: "none" }],
+    { duration: 220, easing: "cubic-bezier(.32,.72,.35,1)" });
+}
+
 function render() {
   const sig = feedSignature();  // 数据没变: 只刷日历/封面/状态
   if (sig !== feedSig) { feedSig = sig; buildFeed(); }
@@ -141,6 +192,7 @@ function render() {
   renderCover();
   renderHomeFeed();
   renderSyncStrip();
+  updateMonbar();   // 钉条跟着数据走 (月份小计现算); 滚动途中的换月归 boot 的滚动听
   // 开着的推入层 (明细/账单日历) 跟着重铺 — 层里自己保滚动位置;
   // CustomEvent 老环境也认
   document.dispatchEvent(new CustomEvent("bk-render"));
