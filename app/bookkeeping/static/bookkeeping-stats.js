@@ -1,1217 +1,1554 @@
-// bookkeeping-stats — 统计视图 (1.8.0 起住推入层): 读本地账本 (localStorage,
-// 与记账页同一份 — 离线优先, 断网也能看)。1.14.0 大改: 顶部时间范围、筛选
-// (维度内多选 OR、维度间 AND)、大类/小类两档视图、每档收支两个版面 — 版面
-// 上圆环图下条形榜 (图标/金额/笔数/占比); 1.15.0 起筛选只剩类别/标签两维
-// (成员退役, 两页制 — 类别一页/标签一页), 10-10 存图: 报表落成一张 canvas
-// 海报存进手机相册 (画师在 bookkeeping-report-shot.js, 这边只备料接线)。
-// 范围与档位记在 localStorage
-// (下次打开还在); 筛选是即兴查询不落盘 — 重开自动清零, 免得「怎么账少了
-// 一截」看半天。渲染函数模式照 my-music 的 music-stats-view, 渲染目标由
-// 调用方给。
+// bookkeeping-stats — 报表页 (2.0 批次 4a, 挖财 v13.1.6 同构推倒重写)。
+// 旧机器 (五档范围弹层/筛选树/圆环引标/自创下钻, 1217 行) 整个退役 — 口径
+// 计算的骨架 (范围 → [from,to] + 步进器只往过去) 沿用, 版面与交互全按
+// 2026-10-21 逐项操作实录复刻 (/tmp/wacai-re/report-interactions.md):
+//   顶部长条随页滚: chips [全部|年|月|更多] + 选择器行 (全部 = 起止两枚日
+//   期钮; 更多 = 季/周/日粒度菜单, 选中后第 4 槽改叫粒度名) + 右缘浮动
+//   高级筛选钮; ‹ › 步进只往过去, 最新段 › 禁。
+//   维度 tab 4 枚 (趋势/大类/小类/标签): 每 tab 段纵叠, 构成按维度而异 —
+//   趋势 = 支出/收入/结余趋势 (折线/柱状 + 日排行); 大类/小类 = 支出/收入/
+//   流向 (饼图 + 排行 + 双流向箱); 标签 = 支出/收入/结余 (流向在挖财是会
+//   员墙, 给结余)。
+//   排行默认 3 行 + 点击展开/收起; 排行行点按 → 动作面板 [趋势统计|账单明
+//   细] → 类别趋势页 (品名胶囊 = 类别选择器, 选后原地换装) / 类别账单页
+//   (底栏 [回收站|趋势|记一笔] 两页互链); 趋势日行点按 → 当日账单页。
+//   趋势图点按 = 游标定位 (竖线 + 圆点 + 顶部两行浮标); 拖拽不跟手。
+//   分享 → 底部面板 [隐藏金额|取消|保存图片|分享] (海报机器在
+//   bookkeeping-report-shot.js, 亮色版)。
+// 范围/筛选/粒度菜单/日历选日/动作面板/分享面板做成共用件, 明细层
+// (bookkeeping-ledger.js 批次 4b) 同一副。经典脚本按 bookkeeping.html 里
+// 的顺序加载, 跨模块引用走全局。
 "use strict";
-/* global catIcon, setCatColors, catIconSvg, pushView, openSheet, buildReportCanvas */
-/* exported renderStatsView, renderCatSubsView, renderCatEntriesView */
+/* global $, esc, WEEK, pad, todayStr, curMonth, catIcon, creatorName, entries,
+          dirty, persist, loadLS, saveLS, pushStack, pushView, closePushStack,
+          openSheet, bindEntryList, monthAdd, lgAmt, buildReportCanvas, render,
+          scheduleSync */
+/* exported renderStatsView, renderCatTrendView, renderCatBillView,
+            renderDayBillView, renderFlowMonthView, renderPickView,
+            renderRecycleView, RP_GRAN, repRangeOf, repSegLabel, repSegText,
+            repDefRange, bkFilterLoad, bkFilterSave, repHasFilter,
+            repFilterMatch, openGranMenu, openRangeCal, openFilterSheet,
+            openActSheet, openShareSheet, sheetClose */
 
-// 圆环图分类色: dataviz 参考色板暗色列前 7 槽 (validate_palette.js 对卡面
-// #1c1c1e 验过: 邻对 CVD ΔE 8.4 / 常视 19.3 / 对比度全 ≥3:1)。按金额排名
-// 上色而非跟实体走 — 换个时间段排名变了颜色跟着换, 但身份永远由名字扛
-// (圆环有折线引标, 条形榜有行首图标+名字, 颜色不是唯一通道)。1.15.0 起
-// 条形榜与折线引标同吃这套色 — 环里那段、榜里那根、引标那线, 三处一个
-// 颜色。第 8 段「其他」用中性灰, 不占色槽。
-const STATS_RING_COLORS = ["#3987e5", "#d95926", "#199e70", "#c98500",
-                           "#d55181", "#008300", "#9085e9"];
-const STATS_OTHER_COLOR = "#555559";
-// 圆环双层 (1.15.0 用户点名「要有层次感」): 外带原色扛身份 (榜与引标同
-// 色), 内带同色系加深一档 — RGB 等比缩放, 动的是明度, 色相饱和度不动
-const dk = (hex, f) => "#" + [16, 8, 0].map(sh => Math.round(
-  (parseInt(hex.slice(1), 16) >> sh & 255) * f).toString(16).padStart(2, "0")).join("");
-// 1.15.0 范围控件定案 (2026-10-09 两轮收口, 10-10 五收): 五枚 全部/年/季/
-// 月/周 住「时间范围」弹层顶上 — 档定步数; 下头 ‹› 步进器与范围显示合一
-// (10-10 用户点名): 当中直接报这段从哪天到哪天 (两头都全到年月日), ‹› 按
-// 选中的档把整段一步步平移 (› 封顶现在), 日历联动 — 落到段起点那个月、这段
-// 日子亮成选区, 换月带滑入动画; 自定义不占档, 日历里点两天即自定义 (自定义
-// 态 ‹› 兼职翻月历 — 跨月区间的尾点就靠这够到); 日历自己也能左右划着翻月
-// (纯翻月不动草稿, 封顶现在), 下头一行报当前翻到哪年哪月; 档钮/日历/步数
-// 全是草稿, 确定 才生效 (取消/遮罩/✕ 扔草稿); 各档亮足自然段不截今天 (10-10
-// 起, 标题恒报起止 — 截到今天就残)。旧存档里的日/滚动窗档已无处可点, 载入
-// 时落回月档; 存档里的自定义档照用 (日历预选回那段)
-const STATS_MODES = ["all", "year", "quarter", "month", "week", "custom"];
-// 可步进的档: ‹› 整段平移的步数单位; 全部/自定义没步数 — 两枚箭头收起
-const STATS_SHIFTABLE = ["year", "quarter", "month", "week"];
-// 下钻两层 (1.15.0): 大类行 → 小类明细层, 小类行 → 具体明细层。渲染真身
-// 在 renderStatsView 里填 (要闭包用 st/sel/工具函数), push.js 按全局名请
-let renderCatSubsView = () => {};
-let renderCatEntriesView = () => {};
+// ---------- 共用小件 (报表/明细层/类别趋势页同一副) ----------
 
-function renderStatsView(target) {
-  const esc = s => String(s ?? "").replace(/[&<>"']/g,
-    c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-  const pad = n => String(n).padStart(2, "0");
-  const curMonth = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; };
-  const dateStr = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-  const loadLS = (key, fb) => {
-    try { const v = JSON.parse(localStorage.getItem(key)); return v ?? fb; }
-    catch (_e) { return fb; }
-  };
-  const saveLS = (key, v) => {
-    try { localStorage.setItem(key, JSON.stringify(v)); } catch (_e) { /* 禁写: 记不住就回默认 */ }
-  };
-  // 报表金额给足位数 (2026-10-09 用户点名「不要xx万」): 与记账页行同一副
-  // toFixed(2) 写法, 环心合计长了自动降字号 (见 .dn-total.sm/.xs)
-  const fmt = n => n.toFixed(2);
-  const q = s => target.querySelector(s);
-  let all = loadLS("bk-entries", []).filter(e => !e.deleted);   // 整本账 (选项与统计都从这出; 改完账重拉)
+const RP_GRAN = [["quarter", "季"], ["week", "周"], ["day", "日"]];
 
-  // ---- 状态: 范围 (mode/shift/custom) + 档位 (gran) 落盘; 筛选 (sel) 即兴 ----
-  let st = { mode: "month", shift: 0, custom: null, gran: "top" };
-  const saved = loadLS("bk-stats-v1", null);
-  if (saved && typeof saved === "object" && STATS_MODES.includes(saved.mode)) {
-    st.mode = saved.mode;
-    st.shift = Math.max(0, Number(saved.shift) || 0);   // 步数只往过去存
-    st.gran = saved.gran === "sub" ? "sub" : "top";
-    if (Array.isArray(saved.custom) && saved.custom.length === 2 &&
-        saved.custom.every(d => /^\d{4}-\d{2}-\d{2}$/.test(String(d)))) {
-      st.custom = saved.custom.slice().sort();   // 零填 ISO 串, 字典序即时间序
-    }
+// 图表色板 (挖财调性: 橘领衔暖色打头, 蓝绿紫跟后)
+const RP_COLORS = ["#FF7A40", "#FFB25E", "#F6C445", "#5B8FF9", "#5AD8A6",
+                   "#6DC8EC", "#9270CA", "#FF9D8A", "#3FC1C9", "#C0A16B",
+                   "#7B8CE8", "#E8684A"];
+const RP_KIND_COLOR = { expense: "#DE4A3F", income: "#32B572", balance: "#7699D7" };
+
+const RP_CHEV_L = '<svg viewBox="0 0 24 24" aria-hidden="true">' +
+  '<path d="M15 5.5L9 12L15 18.5" fill="none" stroke="currentColor" stroke-width="2.2" ' +
+  'stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const RP_CHEV_R = '<svg viewBox="0 0 24 24" aria-hidden="true">' +
+  '<path d="M9 5.5L15 12L9 18.5" fill="none" stroke="currentColor" stroke-width="2.2" ' +
+  'stroke-linecap="round" stroke-linejoin="round"/></svg>';
+// 方块图标 (段头右侧 44x44): 图表切换 (折线/柱状各一副) / 明细 / 分享
+const RP_ICON_LINE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18L9.5 10l4 4.5L20 6" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const RP_ICON_BAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19V11M12 19V5M19 19v-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
+const RP_ICON_LIST = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 6.5h2M4.5 12h2M4.5 17.5h2M10 6.5h9.5M10 12h9.5M10 17.5h9.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+const RP_ICON_SHARE = '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="2.6"/><circle cx="17.5" cy="5.5" r="2.6"/><circle cx="17.5" cy="18.5" r="2.6"/><path d="M8.4 10.8l6.7-4M8.4 13.2l6.7 4"/></g></svg>';
+const RP_ICON_FLT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16l-6 7v5.5l-4 2V13z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
+const RP_ICON_CAL = '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5.5" width="16" height="14.5" rx="2.5"/><path d="M8 3.5v3.5M16 3.5v3.5M4 10.5h16"/></g></svg>';
+const RP_ICON_CHART = '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 19.5h16"/><path d="M6 16V9.5M11.5 16V5M17 16v-4.5"/></g></svg>';
+const RP_ICON_BATCH = '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4.5" width="16" height="15.5" rx="2.5"/><path d="M8 3.5v3.5M16 3.5v3.5M7.6 12.5l2.2 2.2 4.4-4.4"/></g></svg>';
+const RP_ICON_SORT = '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 20V5M7 5L3.5 8.5M7 5l3.5 3.5"/><path d="M13.5 8h7M13.5 12.5h5M13.5 17h3"/></g></svg>';
+const RP_X_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none"/></svg>';
+const RP_CHK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const RP_CHK_OFF = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
+
+function pdate(s) {          // "YYYY-MM-DD" → 本地 Date (零点)
+  const [y, m, d] = s.split("-").map(Number);
+  return new Date(y, m - 1, d);
+}
+function isoD(d) {           // Date → "YYYY-MM-DD"
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+function mdShort(s) {        // "2026-10-21" → "10/21" (轴标/周段标)
+  return `${+s.slice(5, 7)}/${+s.slice(8, 10)}`;
+}
+
+// 底装弹框 (.bk-sheet) 开合共用件: 开时把整栈抬到 tab 栏之上 (#push-stack.over,
+// panes.css 的抬栈规矩), 收时别的框还开着就不落栈
+function sheetOpen(sheet) {
+  sheet.hidden = false;
+  document.getElementById("push-stack").classList.add("over");
+  requestAnimationFrame(() => sheet.classList.add("on"));
+}
+function sheetClose(sheet, after) {
+  sheet.classList.remove("on");
+  setTimeout(() => {
+    sheet.hidden = true;
+    const pane = sheet.parentElement;
+    if (!pane || !pane.querySelector(".bk-sheet.on"))
+      document.getElementById("push-stack").classList.remove("over");
+    if (after) after();
+  }, 260);
+}
+function sheetHtml(bodyHtml, footHtml, headTitle) {   // 弹框骨架 (头/身/脚)
+  return '<div class="bs-mask"></div><div class="bs-panel">' +
+    `<div class="bs-head"><span>${headTitle}</span>` +
+    `<button type="button" class="cm-x bs-x" aria-label="关闭">${RP_X_SVG}</button></div>` +
+    `<div class="bs-body">${bodyHtml}</div>` +
+    (footHtml ? `<div class="bs-foot">${footHtml}</div>` : "") +
+    "</div>";
+}
+
+// ---------- 范围机器 (报表/明细层/类别趋势页同一副语义) ----------
+// st = { mode: "all"|"year"|"month"|"gran", gran: "quarter"|"week"|"day",
+//        shift: 离当前段几步 (只往过去存, 0 = 当前段),
+//        from/to: mode=all 的起止日 }
+
+function repDefRange() {     // 全部档默认区间 = 账本最早一笔 ~ 今天
+  let min = "";
+  for (const e of entries)
+    if (!e.deleted && e.date && (!min || e.date < min)) min = e.date;
+  return [min || todayStr(), todayStr()];
+}
+
+function monthBounds(d) {    // d 所在月 → [月初, 月末]
+  const s = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-01`;
+  return [s, `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()}`];
+}
+
+function repRangeOf(st) {    // 口径状态 → [from, to] (含两端)
+  const now = new Date();
+  if (st.mode === "all") {
+    const [a, b] = repDefRange();
+    return [st.from || a, st.to || b];
   }
-  if (st.mode === "custom" && !st.custom) st.mode = "month";
-  if (!STATS_SHIFTABLE.includes(st.mode)) st.shift = 0;   // 没步数的档步数归零
-  const sel = { cats: new Set(), tags: new Set(), excl: new Set() };   // 10-10 成员维度退役 (不按人统计); excl = 大类罩着时被单摘的小类键 (2026-10-15)
+  if (st.mode === "year") {
+    const y = now.getFullYear() - st.shift;
+    return [`${y}-01-01`, `${y}-12-31`];
+  }
+  if (st.mode === "month") {
+    const b = new Date(now.getFullYear(), now.getMonth() - st.shift, 1);
+    return monthBounds(b);
+  }
+  if (st.gran === "day") {   // 日: 今天往回 shift 天, 单日区间
+    const b = new Date(now.getFullYear(), now.getMonth(), now.getDate() - st.shift);
+    const d = isoD(b);
+    return [d, d];
+  }
+  if (st.gran === "week") {  // 周: 周一~周日 (含今天的周往回 shift 圈)
+    const b = new Date(now.getFullYear(), now.getMonth(), now.getDate() - st.shift * 7);
+    const s = new Date(b.getFullYear(), b.getMonth(), b.getDate() - (b.getDay() + 6) % 7);
+    return [isoD(s), isoD(new Date(s.getFullYear(), s.getMonth(), s.getDate() + 6))];
+  }
+  // 季: 自然季 (1-3/4-6/7-9/10-12), shift = 往回几个季
+  const now2 = new Date();
+  const qAbs = (now2.getFullYear() * 4 + Math.floor(now2.getMonth() / 3)) - st.shift;
+  const y = Math.floor(qAbs / 4), q = qAbs % 4;
+  return [isoD(new Date(y, q * 3, 1)), isoD(new Date(y, q * 3 + 3, 0))];
+}
 
-  // ---- 时间范围: [from, to] 含两端; 各档亮足自然段 (月到底/季到季末/年到
-  // 尾/周整周) 不截今天 — 顶行标题恒报起止, 截到今天标题就残 (周档先例
-  // 2026-10-10 推广全档); 全部档 = 最早一笔 ~ 最后一笔。shift = ‹› 从当前
-  // 段往回数的步数 (档在哪枚, 一步就是多大 — 年一岁/季一季/月一月/周一圈)。
-  // 带参版给时间范围框里的草稿 (dr) 用 — 草稿没落账前, 步进/日历联动/自定
-  // 义都按草稿算, 真身 st 一根汗毛不动 ----
-  function computeRange(s = st) {
-    if (s.mode === "custom" && s.custom) return s.custom;
-    const now = new Date();
-    const today = dateStr(now);
-    if (s.mode === "all") {                     // 全部: 最早一笔 ~ 最后一笔
-      let lo = "", hi = "";
-      for (const e of all) {
-        const d = String(e.date || "");
-        if (!d) continue;
-        if (!lo || d < lo) lo = d;
-        if (d > hi) hi = d;
-      }
-      return lo ? [lo, hi] : [today, today];
-    }
-    if (s.mode === "year") {
-      const y = now.getFullYear() - s.shift;
-      return [`${y}-01-01`, `${y}-12-31`];
-    }
-    if (s.mode === "quarter") {                 // 季: 自然季 (1-3/4-6/7-9/10-12 月)
-      const qs = new Date(now.getFullYear(),
-        Math.floor(now.getMonth() / 3) * 3 - s.shift * 3, 1);   // 月序跨年自归位
-      return [dateStr(qs), dateStr(new Date(qs.getFullYear(), qs.getMonth() + 3, 0))];
-    }
-    if (s.mode === "week") {                    // 周: 周一起头, 周日收尾 — 整周
-      const w = new Date(now.getFullYear(), now.getMonth(),
-                         now.getDate() - s.shift * 7);
-      w.setDate(w.getDate() - (w.getDay() + 6) % 7);   // 退到那周的周一
-      return [dateStr(w), dateStr(new Date(w.getFullYear(), w.getMonth(),
-                                          w.getDate() + 6))];
-    }
-    const base = new Date(now.getFullYear(), now.getMonth() - s.shift, 1);
-    const from = `${base.getFullYear()}-${pad(base.getMonth() + 1)}-01`;
-    return [from, dateStr(new Date(base.getFullYear(), base.getMonth() + 1, 0))];
+function repSegLabel(st) {   // 选择器行里的段标签 (步进器中间那块)
+  const [from, to] = repRangeOf(st);
+  if (st.mode === "all") return `${from.replaceAll("-", "/")}~${to.replaceAll("-", "/")}`;
+  if (st.mode === "year") return `${new Date().getFullYear() - st.shift}年`;
+  if (st.mode === "month") {
+    const d = new Date(new Date().getFullYear(), new Date().getMonth() - st.shift, 1);
+    return `${d.getFullYear()}/${d.getMonth() + 1}`;
   }
+  if (st.gran === "day") return `${from.replaceAll("-", "/")}`;
+  if (st.gran === "week") return `${mdShort(from)}~${mdShort(to)}`;
+  return `${mdShort(from)}~${mdShort(to)}`;   // 季 = 日期区间
+}
 
-  // 日期简写 (用户点名「日期采用2026/10这种简写」): 斜杠短过一切中文说法。
-  // 2026-10-10 顶行标题恒报起止 (用户点名), 年头带在起端 — 同年区间尾端
-  // 省年不丢年 (翻回 2025 也有年认), 跨年两头都带全
-  function spanTitle(a, b) {
-    const [ay, am, ad] = a.split("-").map(Number);
-    const [by, bm, bd] = b.split("-").map(Number);
-    if (a === b) return `${ay}/${am}/${ad}`;
-    if (ay === by) return `${ay}/${am}/${ad} ~ ${bm}/${bd}`;
-    return `${ay}/${am}/${ad} ~ ${by}/${bm}/${bd}`;
+function repSegText(st) {    // 段头文案里的段名 (`2026年10月，支出共计…`)
+  const [from, to] = repRangeOf(st);
+  if (st.mode === "all") return `${from.replaceAll("-", "/")}~${to.replaceAll("-", "/")}`;
+  if (st.mode === "year") return `${new Date().getFullYear() - st.shift}年`;
+  if (st.mode === "month") {
+    const d = new Date(new Date().getFullYear(), new Date().getMonth() - st.shift, 1);
+    return `${d.getFullYear()}年${d.getMonth() + 1}月`;
   }
-  const dSlash = s => { const [y, m, d] = s.split("-").map(Number);
-    return `${y}/${m}/${d}`; };   // 单头全日期 — 弹层里那行两头都全到年月日
+  if (st.gran === "day") {
+    const d = pdate(from);
+    return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
+  }
+  if (st.gran === "week") return `${from.slice(0, 4)}/${mdShort(from)}~${mdShort(to)}`;
+  const q = Math.floor(pdate(from).getMonth() / 3) + 1;
+  return `${pdate(from).getFullYear()}年第${q}季度`;
+}
 
-  function rangeTitle(range, mode = st.mode) {   // mode 带参: 草稿预览用草稿的档
-    if (mode === "all" && !all.length) return "全部";
-    return spanTitle(range[0], range[1]);   // 各档都亮具体起止 (空账本除外)
-  }
+// ---------- 筛选机器 (报表/明细层共用; 挖财高级筛选面板) ----------
+// 存法: {cats: [类别全路径], tags: [标签], src: ["manual","cyc"]}; 空集 = 不筛。
+// 类别选大类罩子类 (匹配 = 全等或大类/ 前缀); 来源 = 周期账按确定性 id
+// "{规则}:{日子}" 认 (recurring.js 的入账约定), 其余算手工录入。
 
-  // ---- 筛选 (10-10 两页制: 类别一页/标签一页, 成员维度退役): 维度内多选
-  // OR, 维度间 AND; 选项从整本账取 (换范围不缩选项) ----
-  const topOf = e => String(e.category || "其他").split("/")[0];
-  const kindOf = e => (e.kind === "income" ? "income" : "expense");
-  const tagsOf = e => String(e.tags || "").split(",").map(s => s.trim()).filter(Boolean);
-  const hasFilters = () => sel.cats.size + sel.tags.size > 0;
-  // 勾选键 → 命中: 大类键 (kind|大类) 比大类, 小类键 (kind|大类/小类) 比全路径
-  // (斜杠只可能出现在竖线之后 — 大类名里没有斜杠, 小类键本身就是 大类/小类)。
-  // 大类键罩整类, 名下被单摘的小类记在 excl (键同小类键): 大类命中后再对一
-  // 下账目全路径, 对上被摘的键就不算 — 光秃大类 (账目 category 就是大类名,
-  // 没落小类) 对不上任何被摘键, 照算 (2026-10-15 大类勾子类自动勾上配套)
-  const catHit = (e, k) => {
-    const bar = k.indexOf("|");
-    if (kindOf(e) !== k.slice(0, bar)) return false;
-    if (k.includes("/", bar)) return String(e.category || "") === k.slice(bar + 1);
-    const top = k.slice(bar + 1);
-    return topOf(e) === top &&
-      !sel.excl.has(`${k}/${String(e.category || "").slice(top.length + 1)}`);
-  };
-  function matchFilters(e) {
-    if (sel.cats.size && ![...sel.cats].some(k => catHit(e, k))) return false;
-    if (sel.tags.size && !tagsOf(e).some(t => sel.tags.has(t))) return false;
-    return true;
+function bkFilterLoad() {
+  const f = loadLS("bk-filter-v1", null);
+  return { cats: new Set(f && f.cats || []),
+           tags: new Set(f && f.tags || []),
+           src: new Set(f && f.src && f.src.length ? f.src : ["manual", "cyc"]) };
+}
+function bkFilterSave(f) {
+  saveLS("bk-filter-v1", { cats: [...f.cats], tags: [...f.tags],
+                           src: [...(f.src.size ? f.src : ["manual", "cyc"])] });
+}
+function repHasFilter(f) {
+  return f.cats.size > 0 || f.tags.size > 0 ||
+         !(f.src.has("manual") && f.src.has("cyc"));
+}
+function repFilterMatch(e, f) {
+  if (f.cats.size) {
+    let hit = false;
+    for (const c of f.cats)
+      if (e.category === c || (e.category || "").startsWith(c + "/")) { hit = true; break; }
+    if (!hit) return false;
   }
+  if (f.tags.size && !(e.tags || []).some(t => f.tags.has(t))) return false;
+  const isCyc = typeof e.id === "string" && e.id.includes(":");
+  if (!f.src.has(isCyc ? "cyc" : "manual")) return false;
+  return true;
+}
 
-  // ---- 聚合: [[key, 金额, 笔数]] 按金额降序 (key = 大类名或全路径, 看档位) ----
-  function aggPairs(rows, keyFn) {
-    const m = new Map();
-    for (const e of rows) {
-      const k = keyFn(e);
-      const c = m.get(k) || { amt: 0, n: 0 };
-      c.amt += Number(e.amount || 0);
-      c.n += 1;
-      m.set(k, c);
-    }
-    return [...m].map(([k, c]) => [k, c.amt, c.n]).sort((a, b) => b[1] - a[1]);
+// 类别全集 (筛选/选择类别页同一副): 树里有就按树 (大类下挂小类), 没有按
+// 账本现搭; 输出 [{kind, name, subs: []}] ×2
+function rpCatGroups() {
+  const t = loadLS("bk-categories-v2", null);
+  const pick = (kind, list) => (list || []).map(g => ({ kind, name: g.name, subs: (g.children || []).map(c => c.name || c) }));
+  if (t && (t.expense || t.income))
+    return [...pick("expense", t.expense), ...pick("income", t.income)];
+  const seen = new Map();
+  for (const e of entries) {
+    if (e.deleted || !e.category) continue;
+    const kind = e.kind === "income" ? "income" : "expense";
+    const [top, sub] = e.category.split("/");
+    if (!seen.has(kind + "|" + top)) seen.set(kind + "|" + top, { kind, name: top, subs: new Set() });
+    if (sub) seen.get(kind + "|" + top).subs.add(sub);
   }
+  return [...seen.values()].map(g => ({ kind: g.kind, name: g.name, subs: [...g.subs] }));
+}
+function rpAllTags() {       // 标签全集 = 账本里用过的
+  const out = new Set();
+  for (const e of entries) if (!e.deleted) for (const t of e.tags || []) out.add(t);
+  return [...out].sort((a, b) => a.localeCompare(b, "zh"));
+}
 
-  // 占比口径一处定义 (榜的 .pct 与圆环标签共用): 四舍五入整百分比, 够大算
-  // 满, 太小露 <1%
-  const pctTxt = (amt, total) => {
-    const p = total > 0 ? amt / total * 100 : 0;
-    return p >= 99.95 ? "100%" : p < 1 ? "<1%" : `${Math.round(p)}%`;
-  };
+// ---------- 更多粒度菜单 (chips 第 4 槽): 内容区浮出 [季|周|日] ----------
 
-  // 圆环: 金额前 7 名各占一槽, 尾巴归「其他」(灰)。pathLength=100 让弧长按
-  // 百分比直写; 段与段紧挨不留缝 (2026-10-09 用户点名「不要有间隙」), 各段
-  // 两头各叠 0.3 份盖掉抗锯齿的发丝缝; 太薄的段垫到 1.2 份保可见再整体
-  // 归一 (精确数在行里, 环只管形状)。
-  // 1.15.0 圆环放大成双层 (用户点名「半径太小、宽度也小」「要有层次感」, 又
-  // 定案两圈紧贴、内圈收窄): 外带 [58,72] 原色, 内带 [49.5,58.5] 紧贴外带
-  // 里沿 (叠 0.5 防露缝) 同色系深一档 (dk) — 深浅两道叠出层次; 环沿 72
-  // (原 58.5), 引标从 72.5 起戳; 画框加高 208 → 218, 挤档时环心有得往下探
-  // (梯子最深 136)。
-  // 折线引标 (用户定案: 起点⊥弧 + 只弯一次 + 末段水平): 一根线 = 径向短戳
-  // (弧中点沿半径向外) + 水平尾段, 弯折点还落在自身射线上 — 标签高度因此
-  // 只能沿这条射线挪: 上半边的行只能上够、下半边只能下探, 上下界三处掐住
-  // (最短戳别贴环 / 别伸进本侧标签列 / 别出画框)。同侧按角序排开 (这个顺序
-  // 就是标签高度序, 乱序必交叉), 挤了先把 12 点钟扎堆的竖直射线匀去对侧
-  // (两边分), 再缩档距 (地板 14, 不低于文字行高)、再挪环心 (环往对头沉 —
-  // 环心一变, 两侧上下界整组跟着变); 标签少的档环居中一个不动。线色跟段走,
-  // 线尾旁写类别名和占比 (名字与条形行同源, 小类页只露末段名; 占比与榜
-  // 同一副 pctTxt 口径); 同侧线尾对齐成一竖列 (量宽按原文 — 转义串虚胖)
-  // 落位算式拆成纯几何 (1.15.0 报表海报): svg 版面与画布画师共用一副 —
-  // 10-10 用户点名海报要跟界面一个长相, 两边各画各的迟早走样; 常量随算式
-  // 提在外层, 出口是解 (segs 段 + cols 两侧标签列 + cy 环心), 不带 DOM
-  const CX = 170, RO = 65, RI = 54;            // 双层环: 外带中心 65 宽 14, 内带中心 54 宽 9 (里沿叠 0.5 不露缝)
-  const TOP = 10, BOT = 208, R2MIN = 78;      // 戳长下限: 与环沿 (72) 留 6 缝
-  function donutLayout(pairs) {
-    const total = pairs.reduce((a, p) => a + p[1], 0);
-    if (total <= 0) return null;
-    const segs = pairs.slice(0, 7).map((p, i) => ({
-      c: STATS_RING_COLORS[i], nm: String(p[0]).split("/").pop(), amt: p[1]   // 原文, 出口再转义
-    }));
-    const rest = total - segs.reduce((a, s) => a + s.amt, 0);
-    if (rest > 0.005) segs.push({ c: STATS_OTHER_COLOR, nm: "其他", amt: rest });
-    for (const s of segs) {                     // 标签带占比 (与榜同一副口径);
-      s.raw = `${s.nm} ${pctTxt(s.amt, total)}`;      // 量宽按原文 (转义串的
-      s.lb = esc(s.raw);                        // &lt; 比真身长 3 字, 量了虚胖)
-    }
-    const raw = segs.map(s => Math.max(s.amt / total * 100, 1.2));
-    const k = 100 / raw.reduce((a, x) => a + x, 0);
-    let cum = 0;
-    segs.forEach((s, i) => {
-      const pct = raw[i] * k;
-      s.off = -cum;                             // 段首偏移 (pathLength 百分制)
-      s.w = pct + 0.3;                          // 满占 + 微叠: 相邻段压住发丝缝
-      s.mid = (-90 + (cum + pct / 2) * 3.6) * Math.PI / 180;   // 段中角 (弧度)
-      cum += pct;
-    });
-    const txW = nm => [...nm].reduce((a, c) => a + (c.charCodeAt(0) > 255 ? 11 : 6.5), 0);
-    const cols = [[], []];
-    for (const s of segs) {
-      const dx = Math.cos(s.mid), dy = Math.sin(s.mid);
-      cols[dx >= 0 ? 1 : 0].push({ s, dx, dy, lx: 0, b: 0, lo: 0, hi: 0 });
-    }
-    // 12 点钟扎堆两边分 (10-11 用户报「饼图的文字被挡住了」: 段全挤在 12
-    // 点钟一侧时, 同侧一列排七八枚, 梯子压到地板也排不下 — 地板 12, 文字
-    // 行高 ~14.7, 相邻两行的字压在一起)。近竖直的射线 (|dy| ≥ .95) 两边
-    // 都能去: 它的标签带整条落在环沿外 (|b-cy| ≥ 74), 尾巴横穿环顶/环底
-    // 上空, 不切环; 挑最竖直的那枚往人少的一侧匀, 匀到两侧差不足两枚
-    for (;;) {
-      const big = cols[0].length >= cols[1].length ? cols[0] : cols[1];
-      const small = cols[big === cols[0] ? 1 : 0];
-      if (big.length - small.length < 2) break;
-      let pick = -1;
-      for (let i = 0; i < big.length; i++)
-        if (Math.abs(big[i].dy) >= .95 &&
-            (pick < 0 || Math.abs(big[i].dx) < Math.abs(big[pick].dx))) pick = i;
-      if (pick < 0) break;                        // 没有可挪的竖直射线了
-      small.push(big.splice(pick, 1)[0]);
-    }
-    cols.forEach((col, ci) => {                 // 中角朝哪边线去哪边
-      col.right = ci === 1;
-      // 同侧线尾对齐成一竖列 (2026-10-09 用户报「小类页文字没对齐」: 名字
-      // 两字到四字不等, 各自按自家宽留位时线尾东一个西一个) — 列里最宽者
-      // 定音, 文字贴着列边排齐
-      const wMax = Math.max(...col.map(it => txW(it.s.raw)));
-      const lx = col.right ? 329 - wMax : 11 + wMax;
-      col.forEach(it => { it.lx = lx; });
-      col.sort((a, b) => a.dy - b.dy);
-    });
-    // 顺链落位 (place): M 链自底向上先算每行至多落多低 (给下面的留档距),
-    // 再自上而下落 — 自然位被顶就顺档下移; 全落进各自界内才算这档距成
-    const place = (col, cy, gap) => {
-      const n = col.length, M = new Array(n);
-      M[n - 1] = col[n - 1].hi;
-      for (let i = n - 2; i >= 0; i--) M[i] = Math.min(col[i].hi, M[i + 1] - gap);
-      let prev = -1e9, ok = true;
-      for (let i = 0; i < n; i++) {
-        const v = Math.min(M[i], Math.max(cy + 80 * col[i].dy, col[i].lo, prev + gap));
-        if (v < col[i].lo - .01 || (i && v < prev + gap - .01)) ok = false;
-                                                  // 顶出上界, 或 M 封顶把行
-                                                  // 距压破地板 — 都算放不下
-        col[i].b = v;
-        prev = v;
-      }
-      return ok;
-    };
-    const solveSide = (col, cy) => {
-      const edge = col.right ? Math.min(...col.map(it => it.lx)) - 6
-                             : Math.max(...col.map(it => it.lx)) + 1;   // 标签列横界
-      for (const it of col) {
-        const reach = Math.max(R2MIN, Math.min(  // 戳长上限: 纵不出框, 横不进标签列
-          (it.dy > 0 ? BOT - cy : cy - TOP) / Math.max(Math.abs(it.dy), 1e-6),
-          Math.abs(edge - CX) / Math.max(Math.abs(it.dx), 1e-6)));
-        const ys = [cy + R2MIN * it.dy, cy + reach * it.dy];
-        it.lo = Math.min(ys[0], ys[1]);          // 这行标签最高/最低可达
-        it.hi = Math.max(ys[0], ys[1]);
-      }
-      for (let gap = 16.5; gap >= 14; gap -= 0.5)
-        if (place(col, cy, gap)) return true;
-      place(col, cy, 14);                        // 兜底: 容许顶出上界 (罕见)
-                                                  // 地板 14: 行高 ~14.7 的字
-                                                  // 相邻两行至少留出字腹
-      return false;
-    };
-    let cy = 0;                                  // 环心纵位: 居中优先, 挤了往对头沉
-    for (const c of [104, 114, 94, 124, 84, 136, 82])   // 环沿 72 → 环心 [82, 136]
-      if (cols.every(col => !col.length || solveSide(col, c))) { cy = c; break; }
-    if (!cy) {
-      cy = 104;
-      cols.forEach(col => { if (col.length) solveSide(col, cy); });
-    }
-    return { segs, cols, cy, total };
-  }
-  function donutSvg(pairs, label) {
-    const L = donutLayout(pairs);
-    if (!L) return "";
-    const { segs, cols, cy, total } = L;
-    // 双层弧: 同一段两圈共用偏移/弧长 (内外同步), 外圈原色, 内圈深一档;
-    // dn-arc 类挂着扫开进场动画 (CSS @keyframes, 换档重建自动重放)
-    const arcs = segs.map(s => {
-      const dash = `pathLength="100" fill="none" stroke-dasharray="${s.w.toFixed(2)} ${(100 - s.w).toFixed(2)}" stroke-dashoffset="${s.off.toFixed(2)}" transform="rotate(-90 ${CX} ${cy})"`;
-      return `<circle class="dn-arc" cx="${CX}" cy="${cy}" r="${RO}" stroke="${s.c}" stroke-width="14" ${dash}/>` +
-        `<circle class="dn-arc" cx="${CX}" cy="${cy}" r="${RI}" stroke="${dk(s.c, 0.7)}" stroke-width="9" ${dash}/>`;
-    }).join("");
-    let leads = "";
-    for (const col of cols) {
-      if (!col.length) continue;
-      const sx = col.right ? 1 : -1;
-      for (const it of col) {
-        const r2 = it.dy ? (it.b - cy) / it.dy : R2MIN;   // 标签高度反推弯折半径
-        const pts = [[CX + 72.5 * it.dx, cy + 72.5 * it.dy],  // 环沿外 0.5, ⊥弧起手
-                     [CX + r2 * it.dx, it.b], [it.lx, it.b]]
-          .map(pt => `${pt[0].toFixed(1)},${pt[1].toFixed(1)}`).join(" ");
-        leads += `<polyline class="dn-lead" stroke="${it.s.c}" points="${pts}"/>` +
-          `<text class="dn-lbl" x="${it.lx + 5 * sx}" y="${(it.b + 3.5).toFixed(1)}" text-anchor="${col.right ? "start" : "end"}">${it.s.lb}</text>`;
-      }
-    }
-    // 环心合计给足位数后可能很长 (¥1234567.89): 按位数降档字号, 不撑出环心
-    const amt = `¥${fmt(total)}`;
-    const sz = amt.length > 10 ? " xs" : amt.length > 7 ? " sm" : "";
-    return `<svg viewBox="0 0 340 218" role="img" aria-label="${label}构成">${arcs}${leads}` +
-      `<text class="dn-total${sz}" x="${CX}" y="${cy - 2}" text-anchor="middle">${amt}</text>` +
-      `<text class="dn-label" x="${CX}" y="${cy + 16}" text-anchor="middle">${label}合计</text></svg>`;
-  }
-
-  // 条形行 (1.15.0 三行两列): [图标] 上行 类别…金额 / 中行整条分类色条 /
-  // 下行 笔数…占比。色跟实体走 — 条子吃圆环同色 (行内 inline, 前 7 名槽色,
-  // 榜外灰「其他」), 行首色点与方向红绿都退役 (颜色进了条子, 点就多余了)。
-  // 类别名只露末段 (小类页键是全路径, split 尾段即小类名 — 与圆环引标同源)。
-  // 行可点 (1.15.0 下钻): data-k 带全键 — 大类页点开小类明细, 小类页点开
-  // 具体明细。条子进场错峰长出 (用户点名「要有动画」): 行内 animation-delay
-  // 按榜位递增, CSS 动画从零长到行内宽度
-  function rowHtml(key, amt, n, kind, total, max, color, idx) {
-    const w = Math.max(3, Math.min(100, amt / (max || 1) * 100));
-    const dly = Math.min((idx || 0) * 45, 360);   // 错峰: 45ms 一根, 封顶 360ms
-    return `<div class="cat-row" data-k="${esc(key)}">` +
-      `<span class="cat-ic">${catIcon(key, kind)}</span><span class="cat-main">` +
-      `<span class="cat-top"><span class="cat-nm">${esc(key.split("/").pop())}</span>` +
-      `<span class="cat-amt">¥${fmt(amt)}</span></span>` +
-      `<span class="bar"><i style="width:${w.toFixed(1)}%;background:${color};animation-delay:${dly}ms"></i></span>` +
-      `<span class="cat-bot"><span class="cat-n">${n}笔</span>` +
-      `<span class="pct">${pctTxt(amt, total)}</span></span></span></div>`;
-  }
-
-  function renderBoard(box, kindRows, kind, gran) {
-    const total = kindRows.reduce((a, e) => a + Number(e.amount || 0), 0);
-    box.count.textContent = kindRows.length ? `${kindRows.length}笔` : "";
-    if (!kindRows.length) {
-      box.donut.innerHTML = "";
-      box.rows.innerHTML = "";
-      if (box.empty) {
-        box.empty.hidden = false;
-        box.empty.textContent = hasFilters() ? `没有符合条件的${box.noun}` : `这段时间还没有${box.noun}`;
-      }
-      if (box.card) box.card.hidden = true;   // 收入版面: 没收入不占地方
-      return;
-    }
-    if (box.empty) box.empty.hidden = true;
-    if (box.card) box.card.hidden = false;
-    const keyFn = gran === "top"
-      ? e => String(e.category || "其他").split("/")[0]
-      : e => String(e.category || "其他");
-    const pairs = aggPairs(kindRows, keyFn);
-    box.donut.innerHTML = donutSvg(pairs, kind === "income" ? "收入" : "支出");
-    // 条形榜: 一张平榜从高到低 (1.15.0 小类页去大类分组 — 没有层级关系,
-    // 与大类页同一副行式, 只是键取全路径); 条按榜首归一, 色跟圆环名次走
-    // (前 7 名槽色, 榜外灰「其他」)
-    const max = pairs[0][1] || 1;
-    box.rows.innerHTML = pairs.map((p, i) =>
-      rowHtml(p[0], p[1], p[2], kind, total, max,
-              i < 7 ? STATS_RING_COLORS[i] : STATS_OTHER_COLOR, i)).join("");
-  }
-
-  // 当前范围+筛选下的活行 (报表版面与下钻层共用同一份口径)
-  function currentRows() {
-    const [from, to] = computeRange();
-    return all.filter(e => String(e.date || "") >= from &&
-                           String(e.date || "") <= to && matchFilters(e));
-  }
-
-  // ---- 下钻两层 (1.15.0 用户点名): 大类行 → 小类明细层 (cat-subs), 小类行
-  // (小类页里、或小类明细层里再点) → 具体明细层 (cat-entries)。口径与版面
-  // 同源 (currentRows: 当前范围 + 筛选), 渲染真身填给 push.js 按全局名请 ----
-  let drillReq = null;   // 点行时落, 铺层时取 (层壳次次新建, 不存在复用旧货)
-  function openCatSubs(cat, kind) {
-    const rows = currentRows().filter(e => kindOf(e) === kind && topOf(e) === cat);
-    const pairs = aggPairs(rows, e => String(e.category || "其他"));
-    if (pairs.length === 1 && !pairs[0][0].includes("/")) {
-      openCatEntries(pairs[0][0], kind);   // 这个大类没有小类: 直达具体明细
-      return;
-    }
-    drillReq = { cat, kind };
-    pushView("cat-subs");
-  }
-  function openCatEntries(cat, kind) {
-    drillReq = { cat, kind };
-    pushView("cat-entries");
-  }
-  renderCatSubsView = pane => {              // 小类明细: 同一副条形行, 点行再下钻
-    const req = drillReq || { cat: "", kind: "expense" };
-    const rows = currentRows().filter(e => kindOf(e) === req.kind && topOf(e) === req.cat);
-    const pairs = aggPairs(rows, e => String(e.category || "其他"));
-    const total = rows.reduce((a, e) => a + Number(e.amount || 0), 0);
-    const max = pairs[0] ? pairs[0][1] || 1 : 1;
-    pane.innerHTML =
-      `<div class="pane-title">${esc(req.cat)}</div>` +
-      `<div class="dr-sum">${rows.length}笔 · ¥${fmt(total)}` +
-      `<span>${req.kind === "income" ? "收入" : "支出"}小类</span></div>` +
-      (pairs.length ? `<div class="card" id="dr-rows">${pairs.map((p, i) =>
-        rowHtml(p[0], p[1], p[2], req.kind, total, max,
-                i < 7 ? STATS_RING_COLORS[i] : STATS_OTHER_COLOR, i)).join("")}</div>`
-        : `<div class="empty">这段时间${esc(req.cat)}还没有${req.kind === "income" ? "收入" : "支出"}</div>`);
-    const box = pane.querySelector("#dr-rows");
-    if (box) box.addEventListener("click", ev => {
-      const row = ev.target instanceof Element && ev.target.closest(".cat-row");
-      if (row) openCatEntries(row.dataset.k, req.kind);   // 继续点: 看具体明细
-    });
-  };
-  renderCatEntriesView = pane => {           // 具体明细: 与主页账目同一副行样式
-    const req = drillReq || { cat: "", kind: "expense" };
-    const rows = currentRows()
-      .filter(e => kindOf(e) === req.kind && String(e.category || "其他") === req.cat)
-      .sort((a, b) => String(b.date).localeCompare(String(a.date)));   // 新→老
-    const total = rows.reduce((a, e) => a + Number(e.amount || 0), 0);
-    pane.innerHTML =
-      `<div class="pane-title">${esc(req.cat.split("/").pop())}</div>` +
-      `<div class="dr-sum">${rows.length}笔 · ¥${fmt(total)}</div>` +
-      (rows.length ? `<div class="card">${rows.map(e => {
-        const bits = [];
-        if (e.note) bits.push(esc(e.note));
-        for (const t of tagsOf(e)) bits.push("#" + esc(t));
-        return `<div class="entry" data-id="${esc(e.id)}"><div class="sw-body">` +
-          `<div class="cat-dot">${catIcon(e.category, e.kind)}</div>` +
-          `<div class="mid"><div class="l1">${esc(String(e.category || "其他").split("/").pop())}` +
-          (bits.length ? ` <span class="sub">${bits.join(" ")}</span>` : "") + `</div>` +
-          `<div class="l2">${spanTitle(String(e.date), String(e.date))} · ${esc(e.createdByName || "我")}</div>` +
-          `</div><div class="amt${e.kind === "income" ? " in" : ""}">` +
-          `${e.kind === "income" ? "+" : "-"}${fmt(Number(e.amount || 0))}</div>` +
-          `</div></div>`;
-      }).join("")}</div>` : `<div class="empty">这段时间还没有账</div>`);
-    const list = pane.querySelector(".card");
-    if (list) list.addEventListener("click", ev => {   // 点行开改账浮层 (用户点名)
-      const row = ev.target instanceof Element && ev.target.closest(".entry");
-      if (!row) return;
-      const e = all.find(x => x.id === row.dataset.id);
-      if (e) openSheet(e);   // 主页同一副浮层; 存/删完浮层自己收, 收完这边重铺
-    });
-  };
-
-  // 改账后的新鲜度 (2026-10-09 用户点名「点开明细是需要可以编辑的」): 记账
-  // 浮层存/删只重排主页, 这边守着它收起 — 现拉账本把报表版面和开着的下钻
-  // 层重铺一遍 (从悬浮加号新记的账也走这条路, 报表不再是旧数)
-  function refreshAfterEdit() {
-    all = loadLS("bk-entries", []).filter(e => !e.deleted);
-    render();
-    for (const [view, fn] of [["cat-subs", renderCatSubsView],
-                              ["cat-entries", renderCatEntriesView]]) {
-      const pane = document.querySelector(
-        `#push-stack .push-pane[data-view="${view}"] .pane-scroll`);
-      if (pane) fn(pane);
-    }
-  }
-  const sheetWatch = new MutationObserver(() => {
-    if (!target.isConnected) { sheetWatch.disconnect(); return; }   // 层已拆: 别守了
-    if (document.getElementById("sheet").hidden) refreshAfterEdit();
+function openGranMenu(pane, anchor, onPick, items, head) {
+  const old = pane.querySelector(".rp-gmenu");
+  if (old) { old.remove(); return; }   // 再点 = 收起
+  const menu = document.createElement("div");
+  menu.className = "rp-gmenu";
+  menu.innerHTML = `<i>${head || "周期"}</i>` +
+    (items || RP_GRAN).map(([g, n]) => `<button type="button" data-g="${g}">${n}</button>`).join("");
+  pane.appendChild(menu);
+  const r = anchor.getBoundingClientRect(), pr = pane.getBoundingClientRect();
+  menu.style.left = Math.max(8, Math.min(r.left - pr.left - 40, pr.width - 130)) + "px";
+  menu.style.top = (r.bottom - pr.top + 6) + "px";
+  const close = () => { menu.remove(); document.removeEventListener("pointerdown", away, true); };
+  const away = ev => { if (!menu.contains(ev.target)) close(); };
+  menu.addEventListener("click", ev => {
+    const b = ev.target.closest("button[data-g]");
+    if (!b) return;
+    close();
+    onPick(b.dataset.g);
   });
-  sheetWatch.observe(document.getElementById("sheet"),
-                     { attributes: true, attributeFilter: ["hidden"] });
+  setTimeout(() => document.addEventListener("pointerdown", away, true), 0);
+}
 
-  // 范围滑块退役 (2026-10-09 六枚收进时间范围弹层): 弹层里的档钮静态高亮
-  // 就够, 换档动画由圆环扫开/条子长出接管 (重建自动重放)
+// ---------- 日历选日 (全部档的起/止日期钮): 单月网格 + ‹› 翻月 ----------
 
-  function render() {
-    const range = computeRange();
-    // 五枚范围钮 (时间范围弹层里): 当前档亮 (自定义档无钮, 全不亮)
-    target.querySelectorAll("#rg-seg button")
-      .forEach(b => b.classList.toggle("on", b.dataset.mode === st.mode));
-    q("#m-title").textContent = rangeTitle(range);   // 顶行恒报已生效的起止 (草稿在框里)
-    const nf = sel.cats.size + sel.tags.size;
-    const badge = q("#flt-n");
-    badge.hidden = nf === 0;
-    badge.textContent = String(nf);
-
-    const rows = currentRows();
-    const outRows = rows.filter(e => e.kind !== "income");
-    const inRows = rows.filter(e => e.kind === "income");
-    // 单页版面只铺当前视图 (10-15 下拉切换): 切视图时 renderBoard 整片重
-    // 铺, 圆环扫开/条子长出的进场动画自动重放一遍
-    renderBoard({ rows: q("#by-cat"), donut: q("#out-donut"),
-                  empty: q("#cat-empty"), count: q("#out-n"), noun: "支出" },
-                outRows, "expense", st.gran);
-    renderBoard({ rows: q("#by-cat-in"), donut: q("#in-donut"),
-                  empty: q("#cat-empty-in"), count: q("#in-n"),
-                  card: q("#income-card"), noun: "收入" },
-                inRows, "income", st.gran);
-  }
-
-  function apply() {
-    saveLS("bk-stats-v1", st);
-    render();
-  }
-
-  // ---- 时间范围框的草稿 (dr): 开框时从 st 拷一份, 档钮/日历改的都是
-  // 草稿 (用户点名「点击确定的时候才生效」); 取消/遮罩/✕ = 扔草稿关框,
-  // 下次开框重拷 — 真身 st 只在 确定 那一下才动 ----
-  let dr = null;
-
-  function syncRangeUI() {
-    q("#rg-seg").querySelectorAll("button").forEach(
-      b => b.classList.toggle("on", b.dataset.mode === dr.mode));
-    const r = computeRange(dr);   // 合一行 (10-10 定案): 步进器当中就是时间
-    q("#rs-title").textContent = dr.mode === "all" && !all.length   // 范围 —
-      ? "全部" : `${dSlash(r[0])} - ${dSlash(r[1])}`;   // 两头都全到年月日
-    q("#rc-ok").disabled = dr.mode === "custom" && !dr.custom;
-    syncArrows();
-  }
-
-  // 范围弹层那本日历的状态 (年月 + 选区起止); › 的封顶要看日历翻到哪月,
-  // 定义得排在 syncArrows 前头
-  const cal = { y: 0, m: 0, a: null, b: null };
-
-  // ‹› 三态: 年/季/月/周 = 按档步进 (› 封顶现在 — 未来没账); 全部 = 没上一步
-  // 下一步, 两枚箭头收起; 自定义 = 步进没意义, 箭头兼职翻月历 (选区留着 —
-  // 跨月区间的尾点就靠这够到), › 封顶本月。翻月封顶随月历走, renderCal 里
-  // 也唤一次
-  function syncArrows() {
-    if (!dr) return;
-    const step = STATS_SHIFTABLE.includes(dr.mode);
-    const browse = dr.mode === "custom";
-    q("#rs-prev").hidden = q("#rs-next").hidden = !(step || browse);
-    q("#rs-prev").disabled = !(step || browse);
-    q("#rs-next").disabled = browse
-      ? `${cal.y}-${pad(cal.m)}` >= curMonth() : !step || dr.shift === 0;
-  }
-
-  // ---- 弹框 (层内 absolute — 层有 transform, fixed 会退化; 同 #cat-modal) ----
-  // 1.15.0 修: 层栈 (z65) 压在 tab 栏 (z69) 底下, 层里的底装弹框 (筛选/日历)
-  // 脚上的确定/取消被栏挡住点不到 — 弹框开着把整栈抬到 75 (栏 69 之上,
-  // 类别选择 80 之下), 遮罩连 tab 栏一起盖住, 关框落回
-  function showSheet(el) {
-    el.hidden = false;
-    document.getElementById("push-stack").classList.add("over");
-    void el.offsetWidth;                        // 先落地再放滑入 (rAF 安静页会饿死)
-    el.classList.add("on");
-  }
-  function hideSheet(el) {
-    el.classList.remove("on");
-    setTimeout(() => {
-      if (!el.classList.contains("on")) el.hidden = true;
-      if (!target.querySelector(".bk-sheet.on"))   // 没有别的框还开着才落栈
-        document.getElementById("push-stack").classList.remove("over");
-    }, 260);
-  }
-
-  // ---- 筛选弹框: 勾选即时进 sel, 完成才重渲染; 遮罩/✕/取消 撤回; 重置原地清 ----
-  let selBackup = null;
-  const fltOpen = new Set();          // 展开着的大类键 (默认全折叠, 会话内记性)
-  // 类别树 (1.15.0 用户点名): 收入支出排成一棵树, 图标颜色分方向; 树没有就
-  // 按账本现搭一层大类 (没建过类别也照样筛)
-  function catTreeOf() {
-    const t = loadLS("bk-categories-v2", null);
-    if (t && (t.expense || t.income)) return t;
-    const outC = new Set(), inC = new Set();
-    for (const e of all) (kindOf(e) === "income" ? inC : outC).add(topOf(e));
-    return { expense: [...outC].map(name => ({ name, children: [] })),
-             income: [...inC].map(name => ({ name, children: [] })) };
-  }
-  const FT_CHK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  const FT_DASH = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>';
-  const FT_CHEV = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 5.5l6.5 6.5-6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  function buildFlt() {
-    const tagM = new Map();
-    for (const e of all) for (const t of tagsOf(e))   // 标签的份量 = 笔数
-      tagM.set(t, (tagM.get(t) || 0) + 1);
-    // 类别页一行 = 复选框 + 类别图标 + 名字 (+ 行尾展开钮); 小类行缩进, 折叠时不画。
-    // 大类勾 = 整类 (2026-10-15 用户点名「选了大类, 子类要自动勾上」): 大类键
-    // 在选, 名下小类行跟着亮; 摘单颗小类记在 excl (大类键不动 — 命中在 catHit
-    // 里对掉, 光秃大类的账不误伤); 部分小类在选或整类摘过小类, 大类亮半选
-    // (横杠), 点它一键勾满整类
-    const exUnder = pk => [...sel.excl].some(x => x.startsWith(`${pk}/`));
-    const row = (key, nm, sub, kids, pk) => {
-      const on = pk                                     // 小类: 整类罩着 (没被摘) 或自己在选
-        ? (sel.cats.has(pk) && !sel.excl.has(key)) || sel.cats.has(key)
-        : sel.cats.has(key) && !exUnder(key);           // 大类: 在选且名下没摘过
-      const some = !sub && !on && (exUnder(key)          // 整类在选但摘过小类
-                                   || (kids || []).some(n => sel.cats.has(`${key}/${n}`)));
-      return `<div class="ft-row${sub ? " sub" : ""}">` +
-      `<button type="button" class="ft-chk${on ? " on" : some ? " some" : ""}"` +
-      ` data-k="${esc(key)}" aria-label="勾选 ${esc(nm)}">${some ? FT_DASH : FT_CHK}</button>` +
-      `<span class="ft-ic">${catIcon(key.slice(key.indexOf("|") + 1),
-                                    key.slice(0, key.indexOf("|")))}</span>` +
-      `<span class="ft-nm">${esc(nm)}</span>` +
-      (kids && kids.length ? `<button type="button" class="ft-exp${fltOpen.has(key) ? " open" : ""}"` +
-        ` data-g="${esc(key)}" aria-label="展开小类" aria-expanded="${fltOpen.has(key)}">${FT_CHEV}</button>` : "") +
-      `</div>`;
-    };
-    const tree = catTreeOf();
-    let rows = "";
-    for (const kind of ["expense", "income"])       // 支出在前 — 账本的大头
-      for (const g of tree[kind] || []) {
-        const key = `${kind}|${g.name}`;
-        const kids = g.children || [];
-        rows += row(key, g.name, false, kids);
-        if (fltOpen.has(key))
-          rows += kids.map(n => row(`${key}/${n}`, n, true, null, key)).join("");
-      }
-    q("#flt-tree").innerHTML = rows;
-    // 标签页 (10-10 用户点名「风格和类别类似」): 同一副行式 — 复选框 + 名字;
-    // 按字典倒序排 (10-10 用户改口径「字典顺序倒排」 — 不按热度, 找字按序好翻)
-    const tRow = k => `<div class="ft-row">` +
-      `<button type="button" class="ft-chk${sel.tags.has(k) ? " on" : ""}"` +
-      ` data-k="${esc(k)}" aria-label="勾选 ${esc(k)}">${FT_CHK}</button>` +
-      `<span class="ft-nm">${esc(k)}</span></div>`;
-    q("#flt-tags").innerHTML = tagM.size
-      ? [...tagM.keys()].sort().reverse().map(tRow).join("")
-      : '<div class="empty">还没有打过标签</div>';
-  }
-  function openFlt() {
-    selBackup = { cats: new Set(sel.cats), tags: new Set(sel.tags),
-                  excl: new Set(sel.excl) };
-    buildFlt();
-    showSheet(q("#flt-sheet"));
-  }
-  function closeFlt(ok) {
-    if (!ok && selBackup) {                     // 遮罩/✕: 撤回弹框里勾过的
-      sel.cats = selBackup.cats; sel.tags = selBackup.tags;
-      sel.excl = selBackup.excl;
-    }
-    hideSheet(q("#flt-sheet"));
-    if (ok) apply();
-  }
-
-  // ---- 时间范围弹层 (2026-10-09 用户点名「六枚收进子菜单, 跟自定义的日历
-  // 融合到一起」; 10-10 收口五枚 + 步进器合一 + 划动翻月): 点时间标题弹出 —
-  // 顶上五枚定步数 (点档 = 拉回当前段重新起算); 中间 ‹范围› 步进器与范围
-  // 显示合一 — 当中恒报草稿段具体起止 (两头全到年月日), ‹› 按档把整段一步
-  // 步平移 (› 封顶现在); 下半日历两点定区间 (同一天点两下 = 只看一天),
-  // 日历可左右划翻月 (下头一行报着哪年哪月) + 确定落自定义 ----
-  function openRange() {
-    dr = { mode: st.mode, shift: st.shift,
-           custom: st.custom ? [...st.custom] : null };
-    const r = computeRange(dr);   // 联动: 日历落到草稿段起点那个月, 这段日子
-    [cal.y, cal.m] = r[0].split("-").map(Number);   // 亮成选区 (起止+中间) —
-    [cal.a, cal.b] = r;           // 开框不滑 (框自己滑进来, 日历别凑热闹)
-    renderCal();
-    syncRangeUI();
-    showSheet(q("#cal-sheet"));   // 现查, 避开先引后定义 (fltSheet 同款约定)
-  }
-  // 草稿段一动 (点档 / ‹› 步进): 日历跟着联动 — 落到段起点那个月 (带滑入
-  // 动画), 这段日子亮成选区 (起止两点+区间身)。自定义不走这 (它的 ‹› 只
-  // 翻月, 选区在日历上点)
-  function rangeFollow() {
-    const r = computeRange(dr);
-    [cal.a, cal.b] = r;
-    calJump(+r[0].slice(0, 4), +r[0].slice(5, 7));
-  }
-  // 单张月格 (renderCal 拆出 — 跟手划月要三张同款: 当前月居中, 上/下月两翼
-  // 候场; 恒 6 行, 10-10 用户点名: 换月面板不忽高忽低)
-  const gridOf = (y, m) => {
-    const first = new Date(y, m - 1, 1).getDay();   // 周日起, 与主页日历同序
+function openRangeCal(pane, opts, onPick) {
+  const sheet = document.createElement("div");
+  sheet.className = "bk-sheet";
+  let mon = (opts.init || todayStr()).slice(0, 7);
+  let pick = opts.init || todayStr();
+  sheet.innerHTML = sheetHtml(
+    '<div class="month-nav rp-cal-nav">' +
+    `<button type="button" class="rp-prev" aria-label="上月">${RP_CHEV_L}</button>` +
+    '<span class="m-title rp-cal-title"></span>' +
+    `<button type="button" class="rp-next" aria-label="下月">${RP_CHEV_R}</button></div>` +
+    `<div class="bc-week">${WEEK.map(w => `<span>${w}</span>`).join("")}</div>` +
+    '<div class="rp-cal-grid"></div>',
+    '<button type="button" class="ghost" data-a="x">取消</button>' +
+    '<button type="button" class="main" data-a="ok">确定</button>', opts.title || "选择日期");
+  pane.appendChild(sheet);
+  const grid = sheet.querySelector(".rp-cal-grid");
+  const draw = () => {
+    const [y, m] = mon.split("-").map(Number);
+    sheet.querySelector(".rp-cal-title").textContent = `${y}年${m}月`;
+    const first = new Date(y, m - 1, 1).getDay();
     const days = new Date(y, m, 0).getDate();
-    const today = dateStr(new Date());
-    // 大月份水印 (10-11 用户点名「当月的时间, 放大占满整个日历, 放在日期的
-    // 下面, 透过日期可以按到当前月份. 月份格式 yyyy/mm」): 每张月格自带一枚
-    // yyyy/mm, 垫在日期底下 (z-index: -1 沉底), 划月时跟着各自的月份走 —
-    // 原先日历底下那行小字年月随之退役
-    let html = `<div class="rc-month-bg" aria-hidden="true">${y}/${pad(m)}</div>`;
-    for (let i = 0; i < first; i++) html += '<span class="rc-blank"></span>';
+    let html = "";
+    for (let i = 0; i < first; i++) html += '<div class="rp-cal-day blank"></div>';
     for (let d = 1; d <= days; d++) {
-      const ds = `${y}-${pad(m)}-${pad(d)}`;
-      const fut = ds > today;
-      const cls = `rc-d${fut ? " fut" : ""}${ds === cal.a || ds === cal.b ? " sel" : ""}` +
-        `${cal.a && cal.b && ds > cal.a && ds < cal.b ? " inr" : ""}${ds === today ? " today" : ""}`;
-      html += `<button type="button" class="${cls}" data-d="${ds}"` +
-        `${fut ? " disabled" : ""} aria-label="${m}月${d}日">${d}</button>`;
+      const date = `${mon}-${pad(d)}`;
+      html += `<button type="button" class="rp-cal-day${date === pick ? " on" : ""}" data-date="${date}">${d}</button>`;
     }
-    for (let i = first + days; i < 42; i++)        // 垫到恒 6 行 (10-10 用户
-      html += '<span class="rc-blank"></span>';    // 点名: 换月面板不忽高忽低)
-    return html;
+    grid.innerHTML = html;
   };
-  function renderCal() {
-    q("#rc-grid").innerHTML = gridOf(cal.y, cal.m);
-    const pm = new Date(cal.y, cal.m - 2, 1);      // 两翼影子月: 划动的下一站,
-    const nm = new Date(cal.y, cal.m, 1);          // 拖过去之前先画好候着
-    q("#rc-pm").innerHTML = gridOf(pm.getFullYear(), pm.getMonth() + 1);
-    q("#rc-nm").innerHTML = gridOf(nm.getFullYear(), nm.getMonth() + 1);
-    // 两点流那两步提示 (先点哪天、再点哪天) 退役了 (10-11 用户点名「这类
-    // 提示都不需要」): 选到哪一步, 步进器当中那行起止日期自己会说
-    syncArrows();   // 自定义翻月的 › 封顶随月历走, 画一回对一回
-  }
-
-  // 日历跳月 (点档联动 / ‹› 步进 / 跟手划月 共用): 落到 y-m — 换了月放
-  // 一记滑入动画, 往后翻从右进, 往回翻从左进 (跟子页面右进左回同一套方向
-  // 语感); 同月也重画 (换档清了选区), 只是不放动画 (日期两点那类原地重画
-  // 不走这); still = 跟手拖拽已经演完滑入 (轨道拉到位才换, 不再放动画)
-  function calJump(y, m, still) {
-    const later = y * 12 + m > cal.y * 12 + cal.m;
-    const same = y === cal.y && m === cal.m;
-    cal.y = y; cal.m = m;
-    renderCal();
-    if (same || still) return;
-    const grid = q("#rc-grid");
-    grid.classList.remove("cal-l", "cal-r");
-    void grid.offsetWidth;            // 重排一下, 类重上动画才肯重放
-    grid.classList.add(later ? "cal-r" : "cal-l");
-  }
-
-  // 大类/小类版面 (1.15.0): 10-15 切换收进卡题下拉 (用户点名「左上角的
-  // 大类支出可以点击, 展开下拉菜单选视图」) — 横滑分页退役, 版面单页常驻
-  // 裸 id, 切视图不换容器只换内容 (renderBoard 整片重铺, 圆环/条子进场
-  // 动画照重放一遍); 两张卡的标题 (支出/收入 · 大类/小类) 都是同一状态的
-  // 把手, 点哪张菜单从哪张卡头垂下。10-10 按记账人卡退役 (用户点名不按
-  // 人统计); 标题随视图报 支出/收入 · 大类/小类 并放大 (用户点名) —
-  // 标题即路牌, 切到哪个视图一看便知
-  const boardCards = (cls) => `
-    <div class="card">
-      <div class="board-h">
-        <button type="button" class="card-t gran-btn" aria-haspopup="menu" aria-expanded="false">
-          <span class="gran-lb" data-noun="支出">支出${cls}</span>
-          <svg class="gran-car" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </button>
-        <span class="board-n" id="out-n"></span>
-      </div>
-      <div class="donut-box" id="out-donut"></div>
-      <div id="by-cat"></div>
-      <div class="empty" id="cat-empty" hidden>这段时间还没有支出</div>
-    </div>
-    <div class="card" id="income-card" hidden>
-      <div class="board-h">
-        <button type="button" class="card-t gran-btn" aria-haspopup="menu" aria-expanded="false">
-          <span class="gran-lb" data-noun="收入">收入${cls}</span>
-          <svg class="gran-car" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </button>
-        <span class="board-n" id="in-n"></span>
-      </div>
-      <div class="donut-box" id="in-donut"></div>
-      <div id="by-cat-in"></div>
-      <div class="empty" id="cat-empty-in" hidden>这段时间还没有收入</div>
-    </div>
-    <div class="src-note">数据来自这台手机上的本地账本, 与记账页一起同步</div>`;
-
-  target.innerHTML = `
-    <div class="pane-title">报表</div>
-    <div class="stats-tools" id="stats-tools">
-      <div class="month-nav">
-        <button type="button" class="m-btn" id="m-btn" aria-haspopup="dialog" aria-label="选时间范围">
-          <span class="m-title" id="m-title"></span>
-          <svg class="m-car" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </button>
-      </div>
-      <button type="button" class="flt-btn" id="shot-btn" aria-label="保存截图">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14V4M8 7.5L12 3.5l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.5 11.5H5.4c-.8 0-1.4.6-1.4 1.4v6.7c0 .8.6 1.4 1.4 1.4h13.2c.8 0 1.4-.6 1.4-1.4v-6.7c0-.8-.6-1.4-1.4-1.4h-1.1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      </button>
-      <button type="button" class="flt-btn" id="flt-btn" aria-label="筛选">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16l-6 7v5.5l-4 2V13z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span class="flt-n" id="flt-n" hidden></span>
-      </button>
-    </div>
-    <div class="gran-view" id="gran-view">
-      ${boardCards(st.gran === "sub" ? "小类" : "大类")}
-      <div class="gran-menu" id="gran-menu" hidden>
-        <button type="button" data-g="top">大类</button>
-        <button type="button" data-g="sub">小类</button>
-      </div>
-    </div>
-
-    <div class="bk-sheet" id="flt-sheet" hidden>
-      <div class="bs-mask"></div>
-      <div class="bs-panel">
-        <div class="bs-head"><span>筛选</span>
-          <button type="button" class="cm-x bs-x" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none"/></svg></button>
-        </div>
-        <div class="bs-body" id="flt-body">
-          <div class="seg flt-seg" id="flt-seg">
-            <button type="button" data-p="cat" class="on">类别</button>
-            <button type="button" data-p="tag">标签</button>
-          </div>
-          <div class="flt-pager" id="flt-pager">
-            <div class="flt-page" id="flt-page-cat"><div class="bs-sec"><div id="flt-tree"></div></div></div>
-            <div class="flt-page" id="flt-page-tag"><div class="bs-sec"><div id="flt-tags"></div></div></div>
-          </div>
-        </div>
-        <div class="bs-foot">
-          <button type="button" class="ghost" id="flt-all">全选</button>
-          <button type="button" class="ghost" id="flt-reset">重置</button>
-          <button type="button" class="ghost" id="flt-cancel">取消</button>
-          <button type="button" class="main" id="flt-ok">确定</button>
-        </div>
-      </div>
-    </div>
-
-    <div class="bk-sheet" id="cal-sheet" hidden>
-      <div class="bs-mask"></div>
-      <div class="bs-panel">
-        <div class="bs-head"><span>时间范围</span>
-          <button type="button" class="cm-x bs-x" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none"/></svg></button>
-        </div>
-        <div class="bs-body">
-          <div class="seg rg-seg" id="rg-seg">
-            <button type="button" data-mode="all">全部</button>
-            <button type="button" data-mode="year">年</button>
-            <button type="button" data-mode="quarter">季</button>
-            <button type="button" data-mode="month">月</button>
-            <button type="button" data-mode="week">周</button>
-          </div>
-          <div class="month-nav rs-nav" id="rs-nav">
-            <button type="button" id="rs-prev" aria-label="早一段"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-            <div class="m-title" id="rs-title"></div>
-            <button type="button" id="rs-next" aria-label="晚一段"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 5.5l6.5 6.5-6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-          </div>
-          <div class="rc-week"><span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span></div>
-          <div class="rc-clip"><div class="rc-track" id="rc-track">
-            <div class="rc-grid rc-ghost prev" id="rc-pm" aria-hidden="true"></div>
-            <div class="rc-grid" id="rc-grid"></div>
-            <div class="rc-grid rc-ghost next" id="rc-nm" aria-hidden="true"></div>
-          </div></div>
-        </div>
-        <div class="bs-foot">
-          <button type="button" class="ghost" id="rc-cancel">取消</button>
-          <button type="button" class="main" id="rc-ok">确定</button>
-        </div>
-      </div>
-    </div>
-
-    <div class="bk-sheet" id="shot-sheet" hidden>
-      <div class="bs-mask"></div>
-      <div class="bs-panel">
-        <div class="bs-head"><span>保存截图</span>
-          <button type="button" class="cm-x bs-x" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none"/></svg></button>
-        </div>
-        <div class="bs-body">
-          <img class="shot-img" id="shot-img" alt="报表截图预览">
-        </div>
-        <div class="bs-foot">
-          <button type="button" class="ghost" id="shot-close">取消</button>
-          <button type="button" class="main" id="shot-save">保存到相册</button>
-        </div>
-      </div>
-    </div>`;
-
-  const fltSheet = q("#flt-sheet");   // 接线用的框引用 (函数侧用 q() 现查, 避开先引后定义)
-  const calSheet = q("#cal-sheet");
-
-  // 时间范围五枚 (弹层里, 全是草稿): 档定步数 — 点哪枚, ‹› 一步就是多大
-  // (年一岁/季一季/月一月/周一圈); 点档把草稿拉回当前段重新起算 (步数归
-  // 零), 全部整本 — 都不动真身, 确定 才落账 (用户点名); 自定义不占钮,
-  // 日历里点两天就是; 换档日历联动 (rangeFollow)
-  q("#rg-seg").addEventListener("click", ev => {
-    const b = ev.target instanceof Element && ev.target.closest("button[data-mode]");
-    if (!b) return;
-    dr.mode = b.dataset.mode;        // 快捷档永远是「当前」那一段
-    dr.shift = 0;                    // 点档 = 步数归零重起算
-    rangeFollow();
-    syncRangeUI();
+  grid.addEventListener("click", ev => {
+    const b = ev.target.closest("button[data-date]");
+    if (b) { pick = b.dataset.date; draw(); }
   });
-  q("#m-btn").addEventListener("click", openRange);   // 点时间标题弹时间范围
+  sheet.querySelector(".rp-cal-nav").addEventListener("click", ev => {
+    const b = ev.target.closest("button");
+    if (b) { mon = monthAdd(mon, b.classList.contains("rp-prev") ? -1 : 1); draw(); }
+  });
+  sheet.querySelector(".bs-foot").addEventListener("click", ev => {
+    const b = ev.target.closest("button[data-a]");
+    if (!b) return;
+    sheetClose(sheet, () => { if (b.dataset.a === "ok") onPick(pick); sheet.remove(); });
+  });
+  sheet.querySelector(".bs-mask").addEventListener("click", () => sheetClose(sheet, () => sheet.remove()));
+  sheet.querySelector(".bs-x").addEventListener("click", () => sheetClose(sheet, () => sheet.remove()));
+  draw();
+  sheetOpen(sheet);
+}
 
-  // 条形行下钻 (1.15.0): 大类视图点行开小类明细层, 小类视图点行直达具体明细
-  for (const [s, kind] of [["#by-cat", "expense"], ["#by-cat-in", "income"]]) {
-    q(s).addEventListener("click", ev => {
-      const row = ev.target instanceof Element && ev.target.closest(".cat-row");
-      if (!row) return;
-      if (st.gran === "top") openCatSubs(row.dataset.k, kind);
-      else openCatEntries(row.dataset.k, kind);
+// ---------- 高级筛选面板: [取消|高级筛选] + 行 (类别/标签/来源) + [重置|确定] ----------
+// rows 参数裁行 (类别趋势页不带类别行 — 类别已是页面口径; 标签趋势页同理)。
+// 确定 才落盘; 行里点进的选择类别/标签页直接改草稿, 回来面板行跟着亮。
+
+let RP_FLT = null;           // 开着的那张筛选面板 (选择类别页回来要重铺它的行)
+
+function openFilterSheet(pane, rows, onChange) {
+  const draft = { cats: new Set(bkFilterLoad().cats), tags: new Set(bkFilterLoad().tags),
+                  src: new Set(bkFilterLoad().src) };
+  const sheet = document.createElement("div");
+  sheet.className = "bk-sheet";
+  sheet.innerHTML = sheetHtml(
+    '<div class="rp-frows"></div>' +
+    '<div class="rp-fsrc"><i>来源</i><div class="rp-fchips">' +
+    '<button type="button" data-s="manual">手工录入</button>' +
+    '<button type="button" data-s="cyc">周期账</button></div></div>',
+    '<button type="button" class="ghost" data-a="reset">重置</button>' +
+    '<button type="button" class="main" data-a="ok">确定</button>');
+  pane.appendChild(sheet);
+  const close = apply => {
+    sheetClose(sheet, () => {
+      sheet.remove();
+      if (RP_FLT && RP_FLT.sheet === sheet) RP_FLT = null;
+      if (apply) { bkFilterSave(draft); onChange(); }
     });
-  }
-
-  // 大类/小类下拉菜单 (1.15.0 10-15, 用户点名「左上角的大类支出可以点击,
-  // 展开下拉菜单, 可以在下拉菜单选择视图」): 菜单一枚, 点开挪进被点那张卡
-  // 的卡头底下垂 (board-h relative 托底, 随卡滚动); 当前视图亮蓝, 点别枚即
-  // 切 — 标题改字 + 版面整片重铺 (进场动画重放), st.gran 落盘下次进来还在
-  // 这个视图; 点菜单外任意处收起。横滑分页退役 (横轴让回右划返回)。
-  // 不做视图间滚动记忆: 标题在滚动内容里, 能点到它时人必在页顶, 记了也
-  // 永远是 0 — 切换后 scrollTop 原样保留, 不另操心
-  const granMenu = q("#gran-menu");
-  const granLabels = () => {           // 两张卡的卡题随视图改字 (名词钉在 data-noun)
-    const cls = st.gran === "sub" ? "小类" : "大类";
-    target.querySelectorAll(".gran-lb").forEach(
-      el => { el.textContent = `${el.dataset.noun}${cls}`; });
   };
-  const granClose = () => {
-    granMenu.hidden = true;
-    target.querySelectorAll(".gran-btn").forEach(
-      b => { b.setAttribute("aria-expanded", "false"); b.classList.remove("on"); });
+  const rowLabel = (set, all) => set.size ? `${set.size}个` : all;
+  const build = () => {
+    let html = "";
+    if (rows.cats)
+      html += `<button type="button" class="rp-frow" data-row="cats"><span>类别</span>` +
+        `<b>${rowLabel(draft.cats, "全部")}</b>${RP_CHEV_R}</button>`;
+    if (rows.tags)
+      html += `<button type="button" class="rp-frow" data-row="tags"><span>标签</span>` +
+        `<b>${rowLabel(draft.tags, "全部")}</b>${RP_CHEV_R}</button>`;
+    sheet.querySelector(".rp-frows").innerHTML = html;
+    sheet.querySelectorAll(".rp-fchips button").forEach(
+      b => b.classList.toggle("on", draft.src.has(b.dataset.s)));
   };
-  target.querySelectorAll(".gran-btn").forEach(
-    btn => btn.addEventListener("click", () => {
-      if (!granMenu.hidden) { granClose(); return; }   // 再点标题 = 收起
-      granMenu.hidden = false;
-      btn.closest(".board-h").appendChild(granMenu);   // 从被点的卡头垂下
-      btn.setAttribute("aria-expanded", "true");
-      btn.classList.add("on");                         // 尖角翻转记开态
-      granMenu.querySelectorAll("button").forEach(
-        b => b.classList.toggle("on", b.dataset.g === st.gran));
-    }));
-  granMenu.addEventListener("click", ev => {
-    const b = ev.target instanceof Element && ev.target.closest("button[data-g]");
-    if (!b) return;
-    granClose();
-    if (b.dataset.g === st.gran) return;   // 点回当前视图 = 纯收起
-    st.gran = b.dataset.g;
-    saveLS("bk-stats-v1", st);   // 挑了哪个视图记哪个, 下次进来还在
-    granLabels();
-    render();
+  sheet.addEventListener("click", ev => {
+    const row = ev.target.closest("button[data-row]");
+    if (row) {   // 类别/标签行 → 选择页 (草稿改在页里, 回来重铺 — 选页盖在
+      const kind = row.dataset.row;   // 面板上头, 重铺在底下先做好, 收页即见)
+      window.RP_PICK = { single: false, kind, title: kind === "cats" ? "选择类别" : "选择标签",
+                         get: () => draft[kind],
+                         set: v => { draft[kind] = v; build(); } };
+      pushView("pick");
+      return;
+    }
+    const chip = ev.target.closest(".rp-fchips button");
+    if (chip) {
+      const s = chip.dataset.s;
+      draft.src.has(s) ? draft.src.delete(s) : draft.src.add(s);
+      if (!draft.src.size) draft.src.add(s);   // 来源至少留一个 (全摘 = 没账可看)
+      build();
+      return;
+    }
+    const b = ev.target.closest(".bs-foot button");
+    if (b) {
+      if (b.dataset.a === "ok") { close(true); return; }
+      draft.cats.clear(); draft.tags.clear(); draft.src = new Set(["manual", "cyc"]);
+      build();
+      return;
+    }
+    if (ev.target.closest(".bs-mask, .bs-x")) close(false);
   });
-  target.addEventListener("click", ev => {   // 点菜单外任意处收起 (层内足够)
-    if (granMenu.hidden) return;
-    if (ev.target instanceof Element && ev.target.closest(".gran-menu, .gran-btn")) return;
-    granClose();
-  });
+  RP_FLT = { sheet, rebuild: build };
+  build();
+  sheetOpen(sheet);
+}
 
-  q("#flt-btn").addEventListener("click", openFlt);
-  // 筛选两页 (10-10 用户点名「风格和类别类似」+「左右滑动要可以切换」): 页签
-  // 之外, 两页还并进一副横滑分页器 (原生滚动 + scroll-snap: 跟手、松手没滑
-  // 到位自动弹回 = 手势可取消; 报表的 gran 横滑分页 10-15 退役后, 这副是仓
-  // 里仅存); 页签点了平滑滚过去, 滑到哪页页签亮到哪页 — 状态唯一事实源是
-  // 分页器位置; 两页纵向各自滚 (类别树翻得深不带进标签页), 即兴 UI 态不落盘
-  let fltPage = "cat";
-  const fltPager = q("#flt-pager");
-  const fltStride = () => Math.max(1, fltPager.children[1].offsetLeft
-                                   - fltPager.children[0].offsetLeft);
-  const fltSegOn = () => q("#flt-seg").querySelectorAll("button").forEach(
-    b => b.classList.toggle("on", b.dataset.p === fltPage));
-  fltPager.addEventListener("scroll", () => {
-    const p = Math.round(fltPager.scrollLeft / fltStride()) ? "tag" : "cat";
-    if (p === fltPage) return;
-    fltPage = p;                       // 滑到哪页页签亮到哪页
-    fltSegOn();
-  }, { passive: true });
-  q("#flt-seg").addEventListener("click", ev => {
-    const b = ev.target instanceof Element && ev.target.closest("button[data-p]");
-    if (!b || b.dataset.p === fltPage) return;
-    fltPage = b.dataset.p;
-    fltSegOn();
-    fltPager.scrollTo({ left: fltPage === "tag" ? fltStride() : 0,
-                        behavior: "smooth" });   // 页签点了平滑滚过去
-  });
-  q("#flt-body").addEventListener("click", ev => {
-    const b = ev.target instanceof Element && ev.target.closest("button");
-    if (!b) return;
-    if (b.classList.contains("ft-chk")) {         // 复选框: 类别页是树形三态, 标签页平选平摘
-      if (b.closest("#flt-tags")) {
-        const k = b.dataset.k;
-        if (sel.tags.has(k)) sel.tags.delete(k); else sel.tags.add(k);
-      } else if (b.closest(".ft-row.sub")) {      // 小类: 整类罩着时摘/回这颗记在
-        const k = b.dataset.k;                    // excl (大类键不动, catHit 对掉)
-        const pk = k.slice(0, k.lastIndexOf("/"));
-        if (sel.cats.has(pk)) {
-          if (sel.excl.has(k)) sel.excl.delete(k); else sel.excl.add(k);
-        } else if (sel.cats.has(k)) sel.cats.delete(k);
-        else sel.cats.add(k);
-      } else {                                    // 大类: 满选摘整类; 半选 (摘过
-        const k = b.dataset.k;                    // 小类) 点它勾满整类; 空选/散小类勾整类 (散键收编)
-        const under = [...sel.excl].some(x => x.startsWith(`${k}/`));
-        if (sel.cats.has(k) && !under) sel.cats.delete(k);
-        else {
-          sel.cats.add(k);
-          for (const x of [...sel.excl]) if (x.startsWith(`${k}/`)) sel.excl.delete(x);
-          for (const x of [...sel.cats]) if (x.startsWith(`${k}/`)) sel.cats.delete(x);
-        }
-      }
-      buildFlt();    // 勾选牵一发动全身 (大类小类联动), 重画一遍最省心
-      return;
-    }
-    if (b.classList.contains("ft-exp")) {         // 展开钮: 小类折起来/摊开重画
-      if (fltOpen.has(b.dataset.g)) fltOpen.delete(b.dataset.g);
-      else fltOpen.add(b.dataset.g);
-      buildFlt();
-      return;
-    }
-  });
-  q("#flt-all").addEventListener("click", () => {  // 全选只管眼前这页 (10-10 两页制):
-    if (fltPage === "tag") {                       // 标签页勾满标签 (再摘几颗 = 排除法)
-      for (const e of all) for (const t of tagsOf(e)) sel.tags.add(t);
-      buildFlt();
-      return;
-    }
-    const t = catTreeOf();                         // 类别页勾满整棵树 — 只落大类键
-    for (const kind of ["expense", "income"])      // (整类罩全部, 摘过的小类一并勾回)
-      for (const g of t[kind] || []) sel.cats.add(`${kind}|${g.name}`);
-    sel.excl.clear();
-    buildFlt();
-  });
-  q("#flt-ok").addEventListener("click", () => closeFlt(true));
-  q("#flt-cancel").addEventListener("click", () => closeFlt(false));
-  q("#flt-reset").addEventListener("click", () => {
-    sel.cats.clear(); sel.tags.clear(); sel.excl.clear();
-    buildFlt();
-  });
-  fltSheet.querySelector(".bs-mask").addEventListener("click", () => closeFlt(false));
-  fltSheet.querySelector(".bs-x").addEventListener("click", () => closeFlt(false));
+// ---------- 动作面板 (排行行点按): [趋势统计|账单明细|取消] ----------
 
-  // ---- 报表存图 (10-10 用户点名「报表添加一个保存截图的功能, 可以把报表
-  // 下载到手机相册」; 同日再点名「跟界面长的也不一样」→ 海报照版面重排: 卡
-  // 片/圆环引标/行内图标一个不少; 10-11 再点名图标配色 → 图标跟页面同一副
-  // 暗井底+本色线稿, 见 category-icons.js): 快照 = 当前范围+筛选+档位的数
-  // 据, 圆环走 donutLayout 与版面同一副落位, 图标走自足版 svg (画布里的
-  // <img> 是独立文档, <use> 引不着页内 sprite); 预览一副 bk-sheet; 存相册
-  // 走系统分享单 — navigator.share 文件级, 分享单里就有「存储图像」; 机器
-  // 不认就退 <a download> 直接下载 ----
-  let shotUrl = null, shotBlob = null;
-  function closeShot() {
-    hideSheet(q("#shot-sheet"));
-    if (shotUrl) { URL.revokeObjectURL(shotUrl); shotUrl = shotBlob = null; }
-  }
-  const iconImg = (key, kind) => new Promise(resolve => {   // 类别图标 → 位图
-    const img = new Image();                       // (独立文档, 只吃自足版 svg)
-    img.onload = () => resolve(img);
-    img.onerror = () => resolve(null);
-    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(catIconSvg(key, kind));
+function openActSheet(pane, title, actions, onPick) {
+  const sheet = document.createElement("div");
+  sheet.className = "bk-sheet rp-act-sheet";
+  sheet.innerHTML = sheetHtml(
+    `<div class="rp-act-t">${esc(title)}</div>` +
+    actions.map(([k, n]) => `<button type="button" class="rp-act" data-k="${k}">${n}</button>`).join("") +
+    '<button type="button" class="rp-act rp-act-x">取消</button>', "");
+  pane.appendChild(sheet);
+  const close = pick => sheetClose(sheet, () => { sheet.remove(); if (pick) onPick(pick); });
+  sheet.addEventListener("click", ev => {
+    const b = ev.target.closest("button.rp-act");
+    if (b) { close(b.classList.contains("rp-act-x") ? null : b.dataset.k); return; }
+    if (ev.target.closest(".bs-mask, .bs-x")) close(null);
   });
-  q("#shot-btn").addEventListener("click", async () => {
-    const rows = currentRows();
-    if (!rows.length) return;                 // 空账本没东西可画
-    const cls = st.gran === "sub" ? "小类" : "大类";
-    const keyFn = st.gran === "top"
-      ? e => String(e.category || "其他").split("/")[0]
-      : e => String(e.category || "其他");
-    const board = async (kindRows, kind) => {  // 榜首 7 名各占一槽 (与圆环同
-      const total = kindRows.reduce((a, e) => a + Number(e.amount || 0), 0);
-      if (!total) return null;                // 源), 尾巴并一行「其他」; 空的
-      const pairs = aggPairs(kindRows, keyFn);   // 版面不进海报 (收入常空)
-      const top = pairs.slice(0, 7).map((p, i) => {
-        const c = STATS_RING_COLORS[i];
-        return { key: p[0], name: p[0].split("/").pop(), amt: p[1], n: p[2],
-                 color: c, color2: dk(c, 0.7), pct: pctTxt(p[1], total) };
-      });
-      const rest = pairs.slice(7);
-      if (rest.length) {
-        const amt = rest.reduce((a, p) => a + p[1], 0);
-        top.push({ key: "", name: "其他", amt, n: rest.reduce((a, p) => a + p[2], 0),
-                   color: STATS_OTHER_COLOR, color2: dk(STATS_OTHER_COLOR, 0.7),
-                   pct: pctTxt(amt, total) });
-      }
-      for (const r of top)
-        r.icon = r.key ? await iconImg(r.key, kind) : null;   // 「其他」没有本体图标
-      const donut = donutLayout(pairs);       // 引标落位与版面一字不差
-      for (const s of donut.segs) s.c2 = dk(s.c, 0.7);   // 内带深一档也备好
-      return { label: (kind === "income" ? "收入" : "支出") + cls,
-               total, count: kindRows.length, rows: top, donut };
-    };
-    const rep = {
-      title: rangeTitle(computeRange()),      // 头: 这段从哪天到哪天
-      sub: `${cls} · ${rows.length}笔` + (hasFilters() ? " · 已筛选" : ""),
-      date: dateStr(new Date()).split("-").join("/"),
-      boards: (await Promise.all([          // 两版一齐备齐 (图标位图异步)
-        board(rows.filter(e => e.kind !== "income"), "expense"),
-        board(rows.filter(e => e.kind === "income"), "income")])).filter(Boolean)
-    };
-    buildReportCanvas(rep).toBlob(b => {
-      if (!b) return;
-      if (shotUrl) URL.revokeObjectURL(shotUrl);
-      shotBlob = b;
-      shotUrl = URL.createObjectURL(b);
-      q("#shot-img").src = shotUrl;
-      showSheet(q("#shot-sheet"));
-    }, "image/png");
-  });
-  q("#shot-save").addEventListener("click", async () => {
-    if (!shotBlob) return;
-    const file = new File([shotBlob], "报表.png", { type: "image/png" });
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+  sheetOpen(sheet);
+}
+
+// ---------- 分享面板: [隐藏金额 开关|取消|保存图片|分享] ----------
+// posterFn(hideAmt) → 海报数据 (report-shot 的口径); 无预览 (挖财同款)。
+
+function openShareSheet(pane, posterFn) {
+  const sheet = document.createElement("div");
+  sheet.className = "bk-sheet";
+  let hideAmt = false;
+  sheet.innerHTML = sheetHtml(
+    '<div class="rp-share-tg"><span>隐藏金额</span><button type="button" class="rp-sw" ' +
+    'role="switch" aria-checked="false" aria-label="隐藏金额"><i></i></button></div>',
+    '<button type="button" class="ghost" data-a="x">取消</button>' +
+    '<button type="button" class="ghost" data-a="save">保存图片</button>' +
+    '<button type="button" class="main" data-a="share">分享</button>', "分享");
+  pane.appendChild(sheet);
+  const emit = async mode => {
+    const rep = posterFn(hideAmt);
+    if (!rep) return;
+    const blob = await new Promise(res => buildReportCanvas(rep).toBlob(res, "image/png"));
+    if (!blob) return;
+    const file = new File([blob], "报表.png", { type: "image/png" });
+    if (mode === "share" && navigator.canShare && navigator.canShare({ files: [file] })) {
       try { await navigator.share({ files: [file] }); } catch (_e) { /* 半路收了 */ }
       return;
     }
-    const a = document.createElement("a");    // 老路子: 直接收一张 PNG
-    a.href = shotUrl;
+    const a = document.createElement("a");   // 保存 (分享单里也有「存储图像」)
+    a.href = URL.createObjectURL(blob);
     a.download = `报表-${curMonth()}.png`;
     a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  };
+  sheet.addEventListener("click", ev => {
+    if (ev.target.closest(".rp-share-tg")) {
+      hideAmt = !hideAmt;
+      const sw = sheet.querySelector(".rp-sw");
+      sw.classList.toggle("on", hideAmt);
+      sw.setAttribute("aria-checked", hideAmt);
+      return;
+    }
+    const b = ev.target.closest(".bs-foot button");
+    if (b) {
+      if (b.dataset.a === "x") { sheetClose(sheet, () => sheet.remove()); return; }
+      emit(b.dataset.a);
+      return;
+    }
+    if (ev.target.closest(".bs-mask, .bs-x")) sheetClose(sheet, () => sheet.remove());
   });
-  const shotSheet = q("#shot-sheet");
-  shotSheet.querySelector(".bs-mask").addEventListener("click", closeShot);
-  shotSheet.querySelector(".bs-x").addEventListener("click", closeShot);
-  q("#shot-close").addEventListener("click", closeShot);
+  sheetOpen(sheet);
+}
 
-  // ‹› 步进器 (与范围显示合一): 年/季/月/周态按档步数把整段平移 (‹ 早一段,
-  // › 迟一段, 封顶现在), 日历联动跟过去; 自定义态步进没意义, 箭头兼职翻
-  // 月历 — 选区原地留着, 跨月区间的尾点就靠这够到 (月导航退役后唯一的路)
-  q("#rs-prev").addEventListener("click", () => {
-    if (dr.mode === "custom") {
-      const d = new Date(cal.y, cal.m - 2, 1);
-      calJump(d.getFullYear(), d.getMonth() + 1);
-      return;
+// ---------- 数据计算 (口径 → 段落用的序列/分组) ----------
+
+function repScopeList(st, flt) {  // 口径+筛选 → 账目列表 (新→旧)
+  const [from, to] = repRangeOf(st);
+  const out = [];
+  for (const e of entries)
+    if (!e.deleted && e.date >= from && e.date <= to && repFilterMatch(e, flt)) out.push(e);
+  return out.sort((a, b) => (b.date + (b.time || "")).localeCompare(a.date + (a.time || "")));
+}
+
+// 趋势序列: 跨度 ≤ 70 天按日分桶, 否则按月 (挖财月档图表 = 日粒度,
+// 全部档跨年 = 月粒度); 桶带收/支双值, 三种段 (支/收/结余) 各取各的
+function repBuckets(from, to) {
+  const days = Math.round((pdate(to) - pdate(from)) / 86400000) + 1;
+  const monthly = days > 70;
+  const map = new Map();     // key → {key, label, full, inc, exp, n}
+  let d = pdate(from);
+  const end = pdate(to);
+  while (d <= end) {
+    if (monthly) {
+      const key = `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
+      map.set(key, { key, label: `${d.getMonth() + 1}月`, full: `${d.getFullYear()}年${d.getMonth() + 1}月`,
+                     inc: 0, exp: 0, n: 0 });
+      d = new Date(d.getFullYear(), d.getMonth() + 1, 1);
+    } else {
+      const key = isoD(d);
+      map.set(key, { key, label: String(d.getDate()), full: `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`,
+                     inc: 0, exp: 0, n: 0 });
+      d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1);
     }
-    dr.shift += 1;                   // 早一段
-    rangeFollow();
-    syncRangeUI();
+  }
+  return { monthly, buckets: map };
+}
+function bucketFill(bm, list) {
+  for (const e of list) {
+    const b = bm.buckets.get(e.date) || bm.buckets.get((e.date || "").slice(0, 7));
+    if (!b) continue;
+    if (e.kind === "income") b.inc += e.amount; else b.exp += e.amount;
+    b.n++;
+  }
+  return [...bm.buckets.values()];
+}
+function bucketVal(b, kind) {
+  return kind === "income" ? b.inc : kind === "expense" ? b.exp : b.inc - b.exp;
+}
+
+// 维度分组: top = 大类 / sub = 全路径 / tag = 标签 (无标签也一组, 多标签
+// 笔在各标签各记一次 — 挖财标签维度同口径)
+function repDimRows(list, dim, kind) {
+  const want = kind === "income" ? "income" : "expense";
+  const rows = [];           // [{name, amt, n, inc, exp}]
+  const byName = new Map();
+  const add = (name, e) => {
+    let r = byName.get(name);
+    if (!r) { r = { name, amt: 0, n: 0, inc: 0, exp: 0 }; byName.set(name, r); rows.push(r); }
+    if (e.kind === "income") { r.inc += e.amount; r.amt += e.amount; }
+    else { r.exp += e.amount; r.amt += e.amount; }
+    r.n++;
+  };
+  for (const e of list) {
+    if (e.kind !== want) continue;
+    if (dim === "tag") {
+      if (e.tags && e.tags.length) for (const t of e.tags) add(t, e);
+      else add("无标签", e);
+    } else if (dim === "top") add(String(e.category || "其他").split("/")[0], e);
+    else add(String(e.category || "其他"), e);
+  }
+  rows.sort((a, b) => b.amt - a.amt);
+  return rows;
+}
+
+// ---------- 图表 (SVG) ----------
+
+// 趋势折线/柱状: 签名轴 (结余可负), 点按 = 游标 (竖线+圆点+顶部两行浮标)
+function trendSvg(buckets, kind, type) {
+  const W = 340, H = 200, PL = 34, PR = 12, PT = 30, PB = 20;
+  const iw = W - PL - PR, ih = H - PT - PB;
+  const color = RP_KIND_COLOR[kind];
+  const vs = buckets.map(b => bucketVal(b, kind));
+  const hi = Math.max(0.01, ...vs), lo = Math.min(0, ...vs);
+  const y = v => PT + ih - ((v - lo) / (hi - lo || 1)) * ih;
+  const x = i => PL + (buckets.length <= 1 ? iw / 2 : (i / (buckets.length - 1)) * iw);
+  const y0 = y(0);
+  let inner = "";
+  if (type === "bar") {
+    const bw = Math.max(3, Math.min(22, iw / buckets.length * 0.52));
+    buckets.forEach((b, i) => {
+      const v = vs[i];
+      if (!v) return;
+      const by = y(v);
+      inner += `<rect x="${(x(i) - bw / 2).toFixed(1)}" y="${Math.min(by, y0).toFixed(1)}" ` +
+        `width="${bw.toFixed(1)}" height="${Math.max(1.5, Math.abs(y0 - by)).toFixed(1)}" ` +
+        `rx="1.5" fill="${color}"${v < 0 ? ' opacity=".45"' : ""}/>`;
+    });
+  } else {
+    const pts = buckets.map((b, i) => `${x(i).toFixed(1)},${y(vs[i]).toFixed(1)}`);
+    if (vs.some(v => v !== 0))
+      inner += `<path d="M${pts[0]}L${pts.join("L")}" fill="none" stroke="${color}" stroke-width="2.4" ` +
+        `stroke-linecap="round" stroke-linejoin="round"/>` +
+        `<path d="M${pts[0]}L${pts.join("L")}L${x(buckets.length - 1).toFixed(1)},${y0.toFixed(1)}` +
+        `L${x(0).toFixed(1)},${y0.toFixed(1)}Z" fill="${color}" opacity=".08"/>`;
+    if (buckets.length <= 32)
+      buckets.forEach((b, i) => {
+        if (vs[i] === 0) return;
+        inner += `<circle cx="${x(i).toFixed(1)}" cy="${y(vs[i]).toFixed(1)}" r="2.6" fill="#fff" ` +
+          `stroke="${color}" stroke-width="1.8"/>`;
+      });
+  }
+  // 轴: 零线 + 两条淡刻度 (带轴标), x 轴取 4 个刻度
+  let axis = `<line x1="${PL}" y1="${y0.toFixed(1)}" x2="${W - PR}" y2="${y0.toFixed(1)}" stroke="#ECECEC" stroke-width="1"/>`;
+  for (const f of [1, 0.5]) {
+    const v = lo + (hi - lo) * f, yy = y(v);
+    if (Math.abs(yy - y0) < 14) continue;
+    axis += `<line x1="${PL}" y1="${yy.toFixed(1)}" x2="${W - PR}" y2="${yy.toFixed(1)}" stroke="#F2F2F2"/>` +
+      `<text x="${PL - 5}" y="${(yy + 3).toFixed(1)}" text-anchor="end" class="ax">${lgAmt(v)}</text>`;
+  }
+  const ticks = buckets.length <= 1 ? [0] :
+    [...new Set([0, Math.floor((buckets.length - 1) / 3), Math.floor((buckets.length - 1) * 2 / 3), buckets.length - 1])];
+  for (const i of ticks)
+    axis += `<text x="${x(i).toFixed(1)}" y="${H - 5}" text-anchor="middle" class="ax">${buckets[i].label}</text>`;
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="趋势图">` +
+    `<g class="rp-scrub" opacity="0"><line y1="${PT - 4}" y2="${H - PB}" stroke="#999" stroke-dasharray="3 3"/>` +
+    `<circle r="4" fill="${color}" stroke="#fff" stroke-width="1.6"/></g>${axis}${inner}</svg>`;
+}
+
+// 游标接线: 点按落在最近数据点上 (拖拽不跟手 — 只认单点, 挖财实测)
+function bindScrub(container, buckets, kind) {
+  const svg = container.querySelector("svg");
+  const scrub = svg && svg.querySelector(".rp-scrub");
+  const tip = container.querySelector(".rp-tip");
+  if (!svg || !scrub || !buckets.length) return;
+  const xs = i => {
+    const W = 340, PL = 34, PR = 12, iw = W - PL - PR;
+    return buckets.length <= 1 ? PL + iw / 2 : PL + (i / (buckets.length - 1)) * iw;
+  };
+  container.addEventListener("click", ev => {
+    const r = svg.getBoundingClientRect();
+    const fx = ((ev.clientX - r.left) / r.width) * 340;
+    let best = 0, bd = 1e9;
+    buckets.forEach((b, i) => {
+      const d = Math.abs(xs(i) - fx);
+      if (d < bd) { bd = d; best = i; }
+    });
+    const b = buckets[best], v = bucketVal(b, kind);
+    const line = scrub.querySelector("line"), dot = scrub.querySelector("circle");
+    line.setAttribute("x1", xs(best)); line.setAttribute("x2", xs(best));
+    dot.setAttribute("cx", xs(best));
+    const y = 30 + 150 * (1 - (v - Math.min(0, ...buckets.map(x => bucketVal(x, kind)))) /
+      (Math.max(0.01, ...buckets.map(x => bucketVal(x, kind))) - Math.min(0, ...buckets.map(x => bucketVal(x, kind))) || 1));
+    dot.setAttribute("cy", y);
+    scrub.setAttribute("opacity", "1");
+    tip.hidden = false;
+    tip.innerHTML = `<i>${esc(b.full)}</i><b>${v < 0 ? "-" : ""}${lgAmt(Math.abs(v))}</b>`;
+    const px = (xs(best) / 340) * r.width;
+    tip.style.left = Math.max(0, Math.min(px - tip.offsetWidth / 2, r.width - tip.offsetWidth)) + "px";
   });
-  q("#rs-next").addEventListener("click", () => {
-    if (dr.mode === "custom") {
-      const d = new Date(cal.y, cal.m, 1);
-      calJump(d.getFullYear(), d.getMonth() + 1);
-      return;
-    }
-    if (dr.shift > 0) {              // 迟一段 (封顶现在)
-      dr.shift -= 1;
-      rangeFollow();
-      syncRangeUI();
-    }
+}
+
+// 饼图 (静态 — 挖财饼无交互, 交互全在排行行): 环形 + 白缝 + 圆心两行
+function pieSvg(rows, kind, total) {
+  const C = 120, RO = 100, RI = 66;
+  const parts = rows.filter(r => r.amt > 0);
+  let inner = "";
+  if (!parts.length || !total) {
+    inner = `<circle cx="${C}" cy="${C}" r="${(RO + RI) / 2}" fill="none" stroke="#ECECEC" stroke-width="${RO - RI}"/>`;
+  } else {
+    let a = -Math.PI / 2;
+    parts.forEach((r, i) => {
+      const span = (r.amt / total) * Math.PI * 2;
+      const a2 = a + span;
+      const large = span > Math.PI ? 1 : 0;
+      const p = (rad, ang) => `${(C + rad * Math.cos(ang)).toFixed(2)} ${(C + rad * Math.sin(ang)).toFixed(2)}`;
+      inner += `<path d="M${p(RO, a)}A${RO} ${RO} 0 ${large} 1 ${p(RO, a2)}L${p(RI, a2)}` +
+        `A${RI} ${RI} 0 ${large} 0 ${p(RI, a)}Z" fill="${RP_COLORS[i % RP_COLORS.length]}" ` +
+        `stroke="#fff" stroke-width="2"/>`;
+      a = a2;
+    });
+  }
+  const lb = kind === "income" ? "总收入" : kind === "balance" ? "总结余" : "总支出";
+  return `<svg viewBox="0 0 240 240" role="img" aria-label="饼图">${inner}` +
+    `<text x="${C}" y="${C - 4}" text-anchor="middle" class="pc-l">${lb}</text>` +
+    `<text x="${C}" y="${C + 18}" text-anchor="middle" class="pc-v">${lgAmt(total)}</text></svg>`;
+}
+
+// 流向箱 (桑基式): dir=in = 类别带在左汇到右总额; dir=out = 左总额散到右类别带。
+// 带高按份额摊, 下限 18px (塞不下标签), 撑超列高就整体等比压 (保底 9px);
+// 总额带按份额竖切给每条流, 带与切片用贝塞尔连成飘带; 标签贴带旁两行。
+function flowBoxSvg(rows, total, dir, headLabel) {
+  const W = 340, H = 156, BW = 22, GAP = 6, PAD = 8;
+  const all = rows.filter(r => r.amt > 0);
+  const parts = all.slice(0, 6);
+  const rest = all.slice(6);
+  if (rest.length)
+    parts.push({ name: "其他", amt: rest.reduce((s, r) => s + r.amt, 0) });
+  if (!parts.length || !total)
+    return `<div class="rp-fbox"><div class="rp-fbox-t">${headLabel}流向</div><div class="rp-fbox-empty">暂无数据</div></div>`;
+  const colH = H - PAD * 2;
+  const vh = parts.map(r => Math.max(18, (r.amt / total) * colH));
+  const vTot = vh.reduce((s, h) => s + h, 0) + GAP * (parts.length - 1);
+  const k = vTot > colH ? (colH - GAP * (parts.length - 1)) /
+    (vTot - GAP * (parts.length - 1)) : 1;
+  const bands = [];
+  let y = PAD;
+  parts.forEach((r, i) => { bands.push({ ...r, y, h: Math.max(9, vh[i] * k) }); y += Math.max(9, vh[i] * k) + GAP; });
+  const xl = dir === "in" ? 4 : W - 4 - BW;        // 多头带那侧
+  const xr = dir === "in" ? W - 4 - BW : 4;        // 总额带那侧
+  const tY = PAD + colH * 0.16, tH = colH * 0.68;
+  let svg = `<rect x="${xr}" y="${tY}" width="${BW}" height="${tH}" rx="3" fill="#CACACC"/>`;
+  let labels = "";
+  let cu = 0;
+  const x1 = dir === "in" ? 4 + BW : 4, x2 = dir === "in" ? W - 4 - BW : W - 4;
+  const c1 = x1 + (x2 - x1) * 0.45, c2 = x2 - (x2 - x1) * 0.45;
+  bands.forEach((b, i) => {
+    const c = RP_COLORS[i % RP_COLORS.length];
+    const sY = tY + tH * (cu / total), sH = tH * (b.amt / total);
+    cu += b.amt;
+    svg += `<rect x="${xl}" y="${b.y.toFixed(1)}" width="${BW}" height="${b.h.toFixed(1)}" rx="3" fill="${c}"/>`;
+    svg += `<path d="M${x1} ${b.y.toFixed(1)}C${c1} ${b.y.toFixed(1)},${c2} ${sY.toFixed(1)},` +
+      `${x2} ${sY.toFixed(1)}L${x2} ${(sY + sH).toFixed(1)}C${c2} ${(sY + sH).toFixed(1)},` +
+      `${c1} ${(b.y + b.h).toFixed(1)},${x1} ${(b.y + b.h).toFixed(1)}Z" fill="${c}" opacity=".28"/>`;
+    const tx = dir === "in" ? xl + BW + 7 : xl - 7;
+    const anchor = dir === "in" ? "start" : "end";
+    labels += `<text x="${tx}" y="${(b.y + 9).toFixed(1)}" text-anchor="${anchor}" class="fb-n">${esc(b.name)}</text>` +
+      `<text x="${tx}" y="${(b.y + 21).toFixed(1)}" text-anchor="${anchor}" class="fb-v">${lgAmt(b.amt)}</text>`;
   });
-  // 日历跟手划月 (10-10 用户点名「滑动一定要跟手, 并且可以通过手势取消」):
-  // 整条轨道 (三月并卧) 跟着手指横移 — 手就是动画; 锁定锥判过才接管 (短/斜
-  // 不算划, 点日子的照旧), 锁定那刻才抓指针 — 抓早了日期钮收不到 click;
-  // 松手过了三分之一 (或带着甩劲) 才换月, 拖回一半内松手原样弹回 = 手势取
-  // 消; 本月封顶: 下月没有了, 往左只给橡皮筋的份 (跟手到头, 松手必弹回);
-  // 纯翻月不动草稿 (选区/步进各归各, 跨月选区间的中途也能这么翻)
-  let calDrag = null, calSwallow = false, calBusy = false;
-  const calTrack = q("#rc-track");
-  const calSettle = px => {              // 松手落位: 弹回 / 滑到底换月, 250ms
-    calTrack.style.transition = "transform .25s cubic-bezier(.32,.72,.35,1)";
-    calTrack.style.transform = `translateX(${px}px)`;   // 得是整串合法值 — 早先
-  };                                     // 光塞 "357px" 会被当非法声明整个扔掉,
-                                         // transform 原地不动、过渡根本不起,
-                                         // 轨道愣 250ms 后被换月钟一把拽回 0
-                                         // (10-19 用户报「结束时抖一下」的根)
-  calTrack.addEventListener("pointerdown", ev => {
-    calSwallow = false;                  // 新手势清旧账 (上回吞漏的 click)
-    if (calBusy) return;                 // 换月动画进行中: 不接新手势
-    calDrag = { x: ev.clientX, y: ev.clientY, id: ev.pointerId, t: 0, lock: false };
-  });
-  calTrack.addEventListener("pointermove", ev => {
-    if (!calDrag || ev.pointerId !== calDrag.id) return;
-    const dx = ev.clientX - calDrag.x, dy = ev.clientY - calDrag.y;
-    if (!calDrag.lock) {
-      if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(dy) * 2) return;   // 短/斜: 还不算划
-      calDrag.lock = true;
-      calDrag.t = performance.now();     // 锁定那刻起算甩劲
-      calTrack.setPointerCapture(ev.pointerId);   // 锁成了才抓 (抓早了日期钮点不动)
-      calTrack.style.transition = "none";          // 拖拽期间不吃过渡 — 手就是动画
-      calSwallow = true;                 // 这一下是划, 不是点
+  const ttx = dir === "in" ? xr - 7 : xr + BW + 7;
+  const ta = dir === "in" ? "end" : "start";
+  labels += `<text x="${ttx}" y="${(tY + tH / 2 - 2).toFixed(1)}" text-anchor="${ta}" class="fb-n">${headLabel}</text>` +
+    `<text x="${ttx}" y="${(tY + tH / 2 + 13).toFixed(1)}" text-anchor="${ta}" class="fb-v">${lgAmt(total)}</text>`;
+  return `<div class="rp-fbox"><div class="rp-fbox-t">${headLabel}流向</div>` +
+    `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${headLabel}流向">${svg}${labels}</svg></div>`;
+}
+
+// ---------- 排行行 (默认 3 行 + 点击展开/收起; ≤3 行无折叠器) ----------
+
+// rows: [{name, amt, n, pct, tail}] — tail = 结余行的「收 x 支 y」/趋势日行的笔数
+function ranksHtml(rows, open) {
+  const shown = open ? rows : rows.slice(0, 3);
+  let html = rows.length ? "" : '<div class="rp-ranks-e">暂无数据</div>';
+  for (const r of shown) {
+    const neg = r.amt < 0;
+    html += `<button type="button" class="rp-rank" data-rk="${esc(r.key || r.name)}">` +
+      `<span class="rk-nm">${esc(r.name)}</span>` +
+      `<b class="rk-a${neg ? " neg" : ""}">${neg ? "-" : ""}${lgAmt(Math.abs(r.amt))}</b>` +
+      (r.tail ? `<span class="rk-m">${esc(r.tail)}</span>`
+              : `<span class="rk-m">${r.n}笔</span>`) +
+      (r.pct != null ? `<span class="rk-p">${r.pct}</span>` : "") +
+      "</button>";
+  }
+  if (rows.length > 3)
+    html += `<button type="button" class="rp-xp" data-xp="1">${open ? "点击收起" : "点击展开"}</button>`;
+  return html;
+}
+
+// ---------- 报表页 ----------
+
+const RP_TABS = [["trend", "趋势"], ["top", "大类"], ["sub", "小类"], ["tag", "标签"]];
+const RP_SECS = {   // 每 tab 的段纵叠 (构成按维度而异 — 挖财终版核实)
+  trend: [{ k: "expense", t: "支出趋势" }, { k: "income", t: "收入趋势" }, { k: "balance", t: "结余趋势" }],
+  top: [{ k: "expense", t: "大类支出" }, { k: "income", t: "大类收入" }, { k: "flow", t: "大类流向" }],
+  sub: [{ k: "expense", t: "小类支出" }, { k: "income", t: "小类收入" }, { k: "flow", t: "小类流向" }],
+  tag: [{ k: "expense", t: "标签支出" }, { k: "income", t: "标签收入" }, { k: "balance", t: "标签结余" }],
+};
+
+function renderStatsView(target) {
+  const pane = target.parentElement;
+  const q = s => target.querySelector(s);
+  const saved = loadLS("bk-report-v2", null) || {};
+  const st = { mode: "month", gran: "day", shift: 0, from: "", to: "",
+               dim: "trend", ...saved,
+               chart: { expense: "line", income: "line", balance: "line", ...(saved.chart || {}) } };
+  const save = () => saveLS("bk-report-v2", st);
+  const secOpen = { expense: false, income: false, balance: false, flow: false };
+  let secData = [];           // 段数据缓存 (行点按 → 动作面板要回查类别/桶)
+
+  target.innerHTML =
+    '<div class="rp-head">' +
+      '<div class="rp-bar"><div class="lg-chips rp-chips" role="group" aria-label="统计口径">' +
+        '<button type="button" data-mode="all">全部</button>' +
+        '<button type="button" data-mode="year">年</button>' +
+        '<button type="button" data-mode="month">月</button>' +
+        '<button type="button" data-mode="gran">更多</button>' +
+      '</div></div>' +
+      '<div class="rp-sel"><div class="rp-sel-in"></div>' +
+        '<button type="button" class="rp-flt" aria-label="高级筛选">' + RP_ICON_FLT +
+        '<i class="rp-flt-n" hidden></i></button></div>' +
+      '<div class="rp-tabs" role="tablist">' +
+        RP_TABS.map(([d, n]) => `<button type="button" role="tab" data-dim="${d}">${n}</button>`).join("") +
+      '</div>' +
+    '</div>' +
+    '<div class="rp-body"></div>';
+
+  const fltBadge = () => {
+    const f = bkFilterLoad();
+    const b = q(".rp-flt-n");
+    b.hidden = !repHasFilter(f);
+    b.textContent = String((f.cats.size ? 1 : 0) + (f.tags.size ? 1 : 0) +
+                            (f.src.has("manual") && f.src.has("cyc") ? 0 : 1));
+  };
+
+  function selectorHtml() {   // 选择器行 (全部 = 起止两枚日期钮, 其余 = ‹ 段 ›)
+    if (st.mode === "all") {
+      const [a, b] = [st.from || repDefRange()[0], st.to || repDefRange()[1]];
+      return `<div class="rp-dates">` +
+        `<button type="button" class="rp-date" data-end="from">${a.replaceAll("-", "/")}</button><span>~</span>` +
+        `<button type="button" class="rp-date" data-end="to">${b.replaceAll("-", "/")}</button></div>`;
     }
-    const capped = dx < 0 && `${cal.y}-${pad(cal.m)}` >= curMonth();   // 封顶现在
-    calTrack.style.transform = `translateX(${capped ? dx * 0.3 : dx}px)`;   // 到头: 橡皮筋
-  });
-  calTrack.addEventListener("pointerup", ev => {
-    if (!calDrag || ev.pointerId !== calDrag.id) return;
-    const d = calDrag;
-    calDrag = null;
-    if (!d.lock) return;                 // 没锁成横划: 原样放行 (点日子照旧)
-    const dx = ev.clientX - d.x;
-    const w = calTrack.clientWidth;
-    const goNext = dx < 0;               // 左划下月, 右划上月
-    const capped = goNext && `${cal.y}-${pad(cal.m)}` >= curMonth();
-    const flick = performance.now() - d.t < 180 && Math.abs(dx) > 30;
-    if (capped || !(Math.abs(dx) > w / 3 || flick)) {   // 没过线/到了头: 弹回
-      calSettle(0);
-      return;
+    return '<div class="month-nav rp-step">' +
+      `<button type="button" class="rp-prev" aria-label="早一段">${RP_CHEV_L}</button>` +
+      `<span class="m-title"></span>` +
+      `<button type="button" class="rp-next" aria-label="晚一段">${RP_CHEV_R}</button></div>`;
+  }
+
+  // 段 HTML: 段头 (两行文案 + 方块) + 图 (折线/柱状/饼/流向箱) + 排行/日行
+  function sectionHtml(sec, list, from, to) {
+    const seg = repSegText(st);
+    let sub = "", squares = "", chart = "", ranks = "", extra = "";
+    if (st.dim === "trend") {
+      const bm = bucketFill(repBuckets(from, to), list);
+      const v = k => bm.reduce((s, b) => s + bucketVal(b, k), 0);
+      const nOf = k => list.filter(e => k === "balance" || e.kind === k).length;
+      if (sec.k === "balance") sub = `${seg}，总结余${v("balance") < 0 ? "-" : ""}${lgAmt(Math.abs(v("balance")))}`;
+      else sub = `${seg}，${sec.k === "expense" ? "支出" : "收入"}共计${nOf(sec.k)}笔，` +
+        `总${sec.k === "expense" ? "支出" : "收入"}${lgAmt(v(sec.k))}`;
+      squares = `<button type="button" data-act="chart" aria-label="图表切换">${
+        st.chart[sec.k] === "line" ? RP_ICON_BAR : RP_ICON_LINE}</button>` +
+        `<button type="button" data-act="detail" aria-label="明细">${RP_ICON_LIST}</button>` +
+        `<button type="button" data-act="share" aria-label="分享">${RP_ICON_SHARE}</button>`;
+      chart = `<div class="rp-chart" data-sk="${sec.k}">${trendSvg(bm, sec.k, st.chart[sec.k])}` +
+        `<div class="rp-tip" hidden></div></div>`;
+      const rows = bm.filter(b => bucketVal(b, sec.k) !== 0)
+        .sort((a, b) => Math.abs(bucketVal(b, sec.k)) - Math.abs(bucketVal(a, sec.k)))
+        .map(b => {
+          const val = bucketVal(b, sec.k);
+          return { name: b.label, amt: val, key: b.key,
+                   tail: sec.k === "balance"
+                     ? `收 ${lgAmt(b.inc)} 支 ${lgAmt(b.exp)}` : `${b.n}笔` };
+        });
+      ranks = ranksHtml(rows, secOpen[sec.k]);
+      secData.push({ kind: sec.k, buckets: bm, rows,
+                     monthly: Math.round((pdate(to) - pdate(from)) / 86400000) > 70 });
+    } else if (sec.k === "flow") {
+      const inc = repDimRows(list, st.dim, "income"), exp = repDimRows(list, st.dim, "expense");
+      sub = `收入 ${lgAmt(inc.reduce((s, r) => s + r.amt, 0))}<br>支出 ${lgAmt(exp.reduce((s, r) => s + r.amt, 0))}`;
+      squares = `<button type="button" class="rp-fbtn" data-act="flowmon">逐月流向</button>` +
+        `<button type="button" data-act="share" aria-label="分享">${RP_ICON_SHARE}</button>`;
+      chart = `<div class="rp-flows">${flowBoxSvg(inc, inc.reduce((s, r) => s + r.amt, 0), "in", "收入")}` +
+        `${flowBoxSvg(exp, exp.reduce((s, r) => s + r.amt, 0), "out", "支出")}</div>`;
+      secData.push({ kind: "flow" });
+    } else {
+      const rows = repDimRows(list, st.dim, sec.k);
+      const total = rows.reduce((s, r) => s + r.amt, 0);
+      let disp;               // 排行行的展示态 (展开/收起重铺直接用它)
+      if (sec.k === "balance") {
+        const nets = tagNets(list);
+        sub = `${seg}，总结余${nets.total < 0 ? "-" : ""}${lgAmt(Math.abs(nets.total))}`;
+        chart = "";
+        disp = nets.rows.map(r => ({ name: r.name, amt: r.net, key: r.name,
+          tail: `收 ${lgAmt(r.inc)} 支 ${lgAmt(r.exp)}` }));
+      } else {
+        sub = `${seg}，${sec.k === "expense" ? "支出" : "收入"}共计${rows.reduce((s, r) => s + r.n, 0)}笔，` +
+          `总${sec.k === "expense" ? "支出" : "收入"}${lgAmt(total)}`;
+        chart = `<div class="rp-pie">${pieSvg(rows, sec.k, total)}</div>`;
+        disp = rows.map(r => ({ name: r.name, amt: r.amt, n: r.n,
+          key: r.name, pct: total ? (r.amt / total * 100).toFixed(2) + "%" : "" }));
+      }
+      ranks = ranksHtml(disp, secOpen[sec.k]);
+      squares = `<button type="button" data-act="detail" aria-label="明细">${RP_ICON_LIST}</button>` +
+        `<button type="button" data-act="share" aria-label="分享">${RP_ICON_SHARE}</button>`;
+      secData.push({ kind: sec.k, rows: disp });
     }
-    calBusy = true;                      // 过线: 滑到底再无缝换月
-    calSettle(goNext ? -w : w);
-    // 换月落地等动画真到站 (transitionend), 不掐 250ms 定时器 — 定时器按点
-    // 开火, 过渡却要等下一帧提交才起跑, 主线程一忙还能落后上百毫秒: 动画
-    // 还差几十像素, 内容已换新月归零, 末尾又是一记瞬跳。定时器降级当兜底:
-    // 框中途被关 (display:none) 掐了过渡没人送 transitionend, 月也得照换、
-    // busy 也得照解 (10-19 同批修)
-    let landed = false;
-    const onEnd = ev => {
-      if (ev.target === calTrack && ev.propertyName === "transform") land();
+    return `<section class="rp-sec" data-sk="${sec.k}">` +
+      `<div class="rp-sh"><div class="rp-t"><b>${sec.t}</b><span class="rp-sub">${sub}</span></div>` +
+      `<div class="rp-sq">${squares}</div></div>${chart}${ranks}${extra}</section>`;
+  }
+
+  // 标签结余行 (标签维度第三段): 名 | 净额 | 收 x 支 y
+  function tagNets(list) {
+    const m = new Map();
+    const add = (name, e) => {
+      let r = m.get(name);
+      if (!r) { r = { name, net: 0, inc: 0, exp: 0 }; m.set(name, r); }
+      if (e.kind === "income") { r.inc += e.amount; r.net += e.amount; }
+      else { r.exp += e.amount; r.net -= e.amount; }
     };
-    function land() {
-      if (landed) return;
-      landed = true;
-      calTrack.removeEventListener("transitionend", onEnd);
-      const t = new Date(cal.y, cal.m + (goNext ? 0 : -2), 1);
-      calJump(t.getFullYear(), t.getMonth() + 1, true);   // 拖拽已演完, 不再放动画
-      calTrack.style.transition = "none";
-      calTrack.style.transform = "";
-      calBusy = false;
+    for (const e of list) {
+      if (e.tags && e.tags.length) for (const t of e.tags) add(t, e);
+      else add("无标签", e);
     }
-    calTrack.addEventListener("transitionend", onEnd);
-    setTimeout(land, 400);
-  });
-  calTrack.addEventListener("pointercancel", () => {
-    if (!calDrag) return;
-    calDrag = null;
-    calSettle(0);                       // 系统打断: 弹回原位
-  });
-  calTrack.addEventListener("click", ev => {
-    if (calSwallow) { calSwallow = false; return; }   // 划翻月的尾随 click 吞掉
-    const b = ev.target instanceof Element && ev.target.closest("button[data-d]");
-    if (!b || b.disabled) return;
-    const ds = b.dataset.d;
-    if (!cal.a || cal.b) { cal.a = ds; cal.b = null; }   // 头一下 / 选完重起
-    else if (ds >= cal.a) cal.b = ds;                    // 第二下不早于第一下
-    else { cal.a = ds; cal.b = null; }                   // 点到更早: 从头起
-    dr.mode = "custom";                                  // 日历里选 = 转自定义档
-    dr.custom = [cal.a, cal.b || cal.a];                 // 头一下就算单天区间
-    syncRangeUI();
-    renderCal();
-  });
-  // 确定: 草稿这一下才落账 (用户点名) — 步数跟着档一起进真身
-  q("#rc-ok").addEventListener("click", () => {
-    if (!dr || (dr.mode === "custom" && !dr.custom)) return;
-    st.mode = dr.mode;
-    st.shift = STATS_SHIFTABLE.includes(dr.mode) ? dr.shift : 0;
-    if (dr.mode === "custom") st.custom = [...dr.custom];
-    hideSheet(calSheet);
-    apply();
-  });
-  q("#rc-cancel").addEventListener("click", () => hideSheet(calSheet));   // 扔草稿
-  calSheet.querySelector(".bs-mask").addEventListener("click", () => hideSheet(calSheet));
-  calSheet.querySelector(".bs-x").addEventListener("click", () => hideSheet(calSheet));
+    const rows = [...m.values()].sort((a, b) => Math.abs(b.net) - Math.abs(a.net));
+    return { rows, total: rows.reduce((s, r) => s + r.net, 0) };
+  }
 
-  setCatColors(loadLS("bk-categories-v2", null));   // 自选图标色 (类别管理挑的, 随树缓存)
-  render();
+  function bodyHtml() {       // 当前维度 → 段纵叠
+    const [from, to] = repRangeOf(st);
+    const list = repScopeList(st, bkFilterLoad());
+    secData = [];
+    return RP_SECS[st.dim].map(sec => sectionHtml(sec, list, from, to)).join("");
+  }
+
+  function refresh(keepScroll) {
+    const y = keepScroll ? target.scrollTop : 0;
+    const granName = (RP_GRAN.find(g => g[0] === st.gran) || ["", "更多"])[1];
+    q(".rp-chips").querySelectorAll("button").forEach(b => {
+      b.classList.toggle("on", st.mode === "gran" ? b.dataset.mode === "gran"
+        : b.dataset.mode === st.mode);
+      if (b.dataset.mode === "gran") b.textContent = st.mode === "gran" ? granName : "更多";
+    });
+    q(".rp-sel-in").innerHTML = selectorHtml();
+    if (st.mode !== "all") {
+      q(".rp-step .m-title").textContent = repSegLabel(st);
+      q(".rp-next").disabled = st.shift <= 0;
+    }
+    target.querySelectorAll(".rp-tabs button").forEach(
+      b => b.classList.toggle("on", b.dataset.dim === st.dim));
+    fltBadge();
+    q(".rp-body").innerHTML = bodyHtml();
+    q(".rp-body").querySelectorAll(".rp-chart").forEach(c => {
+      const sd = secData.find(s => s.kind === c.dataset.sk);
+      if (sd) bindScrub(c, sd.buckets, sd.kind);
+    });
+    target.scrollTop = y;
+  }
+
+  // ---- 头部事件: chips / 选择器 / 筛选 / 维度 tab ----
+  q(".rp-chips").addEventListener("click", e => {
+    const b = e.target.closest("button[data-mode]");
+    if (!b) return;
+    if (b.dataset.mode === "gran") {   // 更多 = 粒度菜单 (选中后第 4 槽改叫粒度名)
+      openGranMenu(pane, b, g => {
+        st.mode = "gran"; st.gran = g; st.shift = 0; save(); refresh(false);
+      });
+      return;
+    }
+    if (b.dataset.mode === st.mode) return;
+    st.mode = b.dataset.mode; st.shift = 0; save(); refresh(false);
+  });
+  q(".rp-sel").addEventListener("click", e => {
+    if (st.mode === "all") {           // 起止日期钮 → 日历选日
+      const d = e.target.closest("button.rp-date");
+      if (!d) return;
+      openRangeCal(pane, { title: d.dataset.end === "from" ? "起始日期" : "结束日期",
+                           init: d.textContent.replaceAll("/", "-") }, pick => {
+        const other = d.dataset.end === "from" ? (st.to || repDefRange()[1]) : (st.from || repDefRange()[0]);
+        if (d.dataset.end === "from") { st.from = pick < other ? pick : other; st.to = pick < other ? other : pick; }
+        else { st.to = pick > other ? pick : other; st.from = pick > other ? other : pick; }
+        save(); refresh(false);
+      });
+      return;
+    }
+    const nav = e.target.closest("button");
+    if (!nav || !nav.classList.contains("rp-prev") && !nav.classList.contains("rp-next")) return;
+    const next = st.shift + (nav.classList.contains("rp-prev") ? 1 : -1);
+    if (next < 0) return;
+    st.shift = next; save(); refresh(false);
+  });
+  q(".rp-flt").addEventListener("click", () =>
+    openFilterSheet(pane, { cats: true, tags: true }, () => refresh(true)));
+  q(".rp-tabs").addEventListener("click", e => {
+    const b = e.target.closest("button[data-dim]");
+    if (!b || b.dataset.dim === st.dim) return;
+    st.dim = b.dataset.dim; save(); refresh(false);
+  });
+
+  // ---- 段内事件 (委托): 方块 / 排行行 / 日行 / 展开 ----
+  q(".rp-body").addEventListener("click", e => {
+    const sq = e.target.closest(".rp-sq button, .rp-fbtn");
+    if (sq) {
+      const sec = sq.closest(".rp-sec"), sk = sec.dataset.sk;
+      const act = sq.dataset.act;
+      if (act === "chart") {           // 折线↔柱状 (即切即重绘, 各段各记)
+        st.chart[sk] = st.chart[sk] === "line" ? "bar" : "line";
+        save(); refresh(true);
+      } else if (act === "detail") {   // 携口径跳明细层
+        window.LG_HANDOFF = { mode: st.mode, gran: st.gran, shift: st.shift,
+                              from: st.from, to: st.to };
+        pushView("ledger");
+      } else if (act === "share") {
+        openShareSheet(pane, hide => reportPoster(hide));
+      } else if (act === "flowmon") {  // 逐月流向 → 推入页 (月步进 + 品名胶囊)
+        window.FM = { dim: st.dim };
+        pushView("flow-month");
+      }
+      return;
+    }
+    const xp = e.target.closest("button.rp-xp");
+    if (xp) {                          // 折叠器: 只重铺这一段的排行
+      const sec = xp.closest(".rp-sec");
+      secOpen[sec.dataset.sk] = !secOpen[sec.dataset.sk];
+      const sd = secData.find(s => s.kind === sec.dataset.sk);
+      const box = sec.querySelector(".rp-ranks");
+      if (sd && sd.rows) box.innerHTML = ranksHtml(sd.rows, secOpen[sec.dataset.sk]);
+      return;
+    }
+    const row = e.target.closest("button.rp-rank");
+    if (!row) return;
+    const sec = row.closest(".rp-sec");
+    const sd = secData.find(s => s.kind === sec.dataset.sk);
+    if (!sd) return;
+    if (sd.buckets) {                  // 趋势日行 → 当日账单页 (月桶不跳 — 明细层看整月)
+      if (!sd.monthly) { window.DB = { date: row.dataset.rk }; pushView("day-bill"); }
+      return;
+    }
+    // 维度排行行 → 动作面板 [趋势统计|账单明细]
+    const name = row.dataset.rk;
+    openActSheet(pane, name, [["trend", "趋势统计"], ["bill", "账单明细"]], pick => {
+      const handoff = st.dim === "tag" ? { tag: name === "无标签" ? "" : name, cat: null }
+                                        : { cat: name, tag: null };
+      if (pick === "trend") {
+        window.CT = { ...handoff, kind: sd.kind === "flow" ? "expense" : sd.kind,
+                      dim: st.dim, scope: { ...st } };
+        pushView("cat-trend");
+      } else {
+        window.CB = { ...handoff, kind: sd.kind === "flow" ? "expense" : sd.kind,
+                      dim: st.dim, from: repRangeOf(st)[0], to: repRangeOf(st)[1] };
+        pushView("cat-bill");
+      }
+    });
+  });
+
+  // 趋势日行的展示态 (分享海报也用它)
+  function dayRowsOf(sd) {
+    return sd.buckets.filter(b => bucketVal(b, sd.kind) !== 0)
+      .sort((a, b) => Math.abs(bucketVal(b, sd.kind)) - Math.abs(bucketVal(a, sd.kind)))
+      .map(b => ({ name: b.label, amt: bucketVal(b, sd.kind), key: b.key,
+                   tail: sd.kind === "balance" ? `收 ${lgAmt(b.inc)} 支 ${lgAmt(b.exp)}` : `${b.n}笔` }));
+  }
+
+  // 分享海报数据 (当前维度整页)
+  function reportPoster(hideAmt) {
+    const [from, to] = repRangeOf(st);
+    const list = repScopeList(st, bkFilterLoad());
+    const secs = [];
+    for (const sec of RP_SECS[st.dim]) {
+      if (st.dim === "trend") {
+        const bm = bucketFill(repBuckets(from, to), list);
+        const s = { title: sec.t, chart: { type: st.chart[sec.k], buckets: bm, kind: sec.k },
+                    rows: dayRowsOf({ buckets: bm, kind: sec.k }).slice(0, 6) };
+        if (sec.k === "balance")
+          s.sub = `总结余 ${lgAmt(bm.reduce((x, b) => x + bucketVal(b, "balance"), 0))}`;
+        else
+          s.sub = `共${bm.reduce((x, b) => x + b.n, 0)}笔 · ${lgAmt(bm.reduce((x, b) => x + bucketVal(b, sec.k), 0))}`;
+        secs.push(s);
+      } else if (sec.k === "flow") {
+        const inc = repDimRows(list, st.dim, "income"), exp = repDimRows(list, st.dim, "expense");
+        secs.push({ title: sec.t, sub: `收入 ${lgAmt(inc.reduce((s, r) => s + r.amt, 0))} · 支出 ${lgAmt(exp.reduce((s, r) => s + r.amt, 0))}`,
+                    chart: null, rows: [...inc.slice(0, 3).map(r => ({ name: "收·" + r.name, amt: r.amt })),
+                                       ...exp.slice(0, 3).map(r => ({ name: "支·" + r.name, amt: r.amt }))] });
+      } else {
+        const rows = repDimRows(list, st.dim, sec.k);
+        if (!rows.length) continue;
+        const total = rows.reduce((s, r) => s + r.amt, 0);
+        secs.push({ title: sec.t, sub: `${lgAmt(total)} · ${rows.reduce((s, r) => s + r.n, 0)}笔`,
+                    chart: { type: "pie", rows, kind: sec.k }, rows: rows.slice(0, 6) });
+      }
+    }
+    if (!secs.length) return null;
+    return { title: repSegText(st), date: todayStr().replaceAll("-", "/"),
+             mark: repHasFilter(bkFilterLoad()) ? "已筛选" : "", hideAmt, sections: secs };
+  }
+
+  refresh(false);
+  RP_LIVE.push({ pane, refresh: () => refresh(true) });
+}
+
+// ---------- 活层登记: 记一笔/删/同步 (bk-render) 后开着的报表族层跟着新 ----------
+
+const RP_LIVE = [];          // [{pane, refresh}] — 层拆了下次扫到顺手摘
+document.addEventListener("bk-render", () => {
+  for (let i = RP_LIVE.length - 1; i >= 0; i--) {
+    const it = RP_LIVE[i];
+    if (!it.pane.isConnected) { RP_LIVE.splice(i, 1); continue; }
+    it.refresh();
+  }
+});
+
+// 类别/标签口径匹配 (类别趋势页/类别账单页同一副): cat = 大类罩小类;
+// tag = "" 是「无标签」伪组 (标签维度的无标签行)
+function ctMatch(e, cat, tag) {
+  if (cat != null) return e.category === cat || (e.category || "").startsWith(cat + "/");
+  if (tag === "") return !(e.tags && e.tags.length);
+  return (e.tags || []).includes(tag);
+}
+function ctKindMatch(e, kind) {
+  return kind === "balance" ? true : e.kind === kind;
+}
+function ctName(cat, tag) {
+  return cat != null ? cat : tag === "" ? "无标签" : tag;
+}
+function kindLabel(kind) {
+  return kind === "income" ? "收入" : kind === "balance" ? "结余" : "支出";
+}
+
+// 平铺账目行 (类别账单页/当日账单页): 挖财账单页行 — 全日期时间进第二行
+function flatRowHtml(e, withDate) {
+  const small = e.category ? e.category.split("/").pop() : "未分类";
+  const bits = [];
+  if (e.note) bits.push(esc(e.note));
+  for (const t of e.tags || []) bits.push("#" + esc(t));
+  const l2 = (withDate ? `${e.date.replaceAll("-", "/")} ${e.time || ""} ` : `${e.time || ""} `) + esc(creatorName(e));
+  return `<div class="entry" data-id="${esc(e.id)}">` +
+    '<button type="button" class="sw-del">删除</button>' +
+    '<div class="sw-body">' +
+    `<div class="cat-dot">${catIcon(e.category, e.kind)}</div>` +
+    '<div class="mid">' +
+    `<div class="l1">${esc(small)}${bits.length ? ` <span class="sub">${bits.join(" ")}</span>` : ""}</div>` +
+    `<div class="l2">${l2}</div></div>` +
+    `<div class="amt${e.kind === "income" ? " in" : ""}">${e.kind === "income" ? "+" : "-"}${Number(e.amount).toFixed(2)}</div>` +
+    "</div></div>";
+}
+
+// 层自带底栏 (类别账单/当日账单: [回收站|趋势|记一笔] / [回收站|记一笔])
+function ownBarHtml(buttons) {
+  return buttons.map(([act, label, svg]) =>
+    `<button type="button" data-act="${act}">${svg}<span>${label}</span></button>`).join("");
+}
+const RP_ICON_TRASH = '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 6.5h15M9.5 6.5V4.8c0-.7.6-1.3 1.3-1.3h2.4c.7 0 1.3.6 1.3 1.3v1.7M6.5 6.5l1 13c.1.9.8 1.5 1.7 1.5h5.6c.9 0 1.6-.6 1.7-1.5l1-13"/><path d="M10 10.5v6.5M14 10.5v6.5"/></g></svg>';
+
+// ---------- 类别趋势页 (排行行 → 趋势统计): 月步进 + 品名胶囊 = 类别选择器 ----------
+// 胶囊选完页面原地换装 (不重进); 三方块 [图表切换|明细|分享] + 图 + 日排行。
+
+function renderCatTrendView(target) {
+  const pane = target.parentElement;
+  const q = s => target.querySelector(s);
+  const ct = window.CT || { cat: null, tag: null, kind: "expense", dim: "top", scope: {} };
+  let mon = ct.mon || curMonth();
+  let chart = loadLS("bk-cattrend-v1", { chart: "line" }).chart || "line";
+  let secOpen = false;
+
+  target.innerHTML =
+    '<div class="rp-head ct-head">' +
+      '<div class="month-nav rp-step ct-step">' +
+        `<button type="button" class="rp-prev" aria-label="上月">${RP_CHEV_L}</button>` +
+        '<span class="m-title"></span>' +
+        `<button type="button" class="rp-next" aria-label="下月">${RP_CHEV_R}</button></div>` +
+      '<div class="ct-row"><button type="button" class="rp-pill"></button>' +
+        '<div class="rp-sq">' +
+          `<button type="button" data-act="chart" aria-label="图表切换">${RP_ICON_LINE}</button>` +
+          `<button type="button" data-act="detail" aria-label="明细">${RP_ICON_LIST}</button>` +
+          `<button type="button" data-act="share" aria-label="分享">${RP_ICON_SHARE}</button>` +
+        '</div></div>' +
+    '</div>' +
+    '<div class="rp-body"></div>';
+
+  function ctList() {         // 当月 + 类别/标签口径 + 高级筛选
+    const f = bkFilterLoad();
+    const [a, b] = monthBounds(pdate(mon + "-01"));
+    const out = [];
+    for (const e of entries)
+      if (!e.deleted && e.date >= a && e.date <= b && ctMatch(e, ct.cat, ct.tag) &&
+          ctKindMatch(e, ct.kind) && repFilterMatch(e, f))
+        out.push(e);
+    return out;
+  }
+
+  function refresh(keepScroll) {
+    const y = keepScroll ? target.scrollTop : 0;
+    q(".ct-step .m-title").textContent = mon.replaceAll("-", "/");
+    q(".rp-next").disabled = mon >= curMonth();
+    q(".rp-pill").textContent = `${ctName(ct.cat, ct.tag)}${kindLabel(ct.kind)}趋势`;
+    q('[data-act="chart"]').innerHTML = chart === "line" ? RP_ICON_BAR : RP_ICON_LINE;
+    const list = ctList();
+    const [a, b] = monthBounds(pdate(mon + "-01"));
+    const bm = bucketFill(repBuckets(a, b), list);
+    const total = ct.kind === "income" ? bm.reduce((s, x) => s + x.inc, 0)
+      : ct.kind === "expense" ? bm.reduce((s, x) => s + x.exp, 0)
+      : bm.reduce((s, x) => s + x.inc - x.exp, 0);
+    const rows = bm.filter(x => bucketVal(x, ct.kind) !== 0)
+      .sort((x, y2) => Math.abs(bucketVal(y2, ct.kind)) - Math.abs(bucketVal(x, ct.kind)))
+      .map(x => ({ name: x.label, amt: bucketVal(x, ct.kind), key: x.key,
+                   tail: ct.kind === "balance" ? `收 ${lgAmt(x.inc)} 支 ${lgAmt(x.exp)}` : `${x.n}笔` }));
+    q(".rp-body").innerHTML =
+      `<div class="rp-sec">` +
+      `<div class="rp-sh"><div class="rp-t"><b>${ctName(ct.cat, ct.tag)}${kindLabel(ct.kind)}趋势</b>` +
+      `<span class="rp-sub">${mon.replaceAll("-", "/")}，${ct.kind === "balance"
+        ? "总结余" + (total < 0 ? "-" : "") + lgAmt(Math.abs(total))
+        : "共" + list.length + "笔 · 总" + kindLabel(ct.kind) + lgAmt(total)}</span></div></div>` +
+      `<div class="rp-chart">${trendSvg(bm, ct.kind, chart)}<div class="rp-tip" hidden></div></div>` +
+      ranksHtml(rows, secOpen) + "</div>";
+    bindScrub(q(".rp-chart"), bm, ct.kind);
+    target.scrollTop = y;
+    window.CT = { ...ct, mon };   // 类别账单页的「趋势」钮要带着口径回来
+  }
+
+  q(".ct-step").addEventListener("click", e => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    const next = monthAdd(mon, b.classList.contains("rp-prev") ? -1 : 1);
+    if (next > curMonth()) return;
+    mon = next; refresh(true);
+  });
+  q(".rp-pill").addEventListener("click", () => {   // 品名胶囊 = 选择器, 选后原地换装
+    window.RP_PICK = { single: true, kind: ct.cat != null ? "cats" : "tags",
+                       title: ct.cat != null ? "选择类别" : "选择标签",
+                       set: v => {          // 选完: 大类/小类回全路径, 标签回名
+                         const k = [...v][0];
+                         if (ct.cat != null) RP_CT_LIVE && RP_CT_LIVE.setTarget(k, null);
+                         else RP_CT_LIVE && RP_CT_LIVE.setTarget(null, k);
+                       } };
+    pushView("pick");
+  });
+  q(".ct-row .rp-sq").addEventListener("click", e => {
+    const b = e.target.closest("button[data-act]");
+    if (!b) return;
+    if (b.dataset.act === "chart") {
+      chart = chart === "line" ? "bar" : "line";
+      saveLS("bk-cattrend-v1", { chart }); refresh(true);
+    } else if (b.dataset.act === "detail") {
+      window.CB = { cat: ct.cat, tag: ct.tag, kind: ct.kind,
+                    from: monthBounds(pdate(mon + "-01"))[0], to: monthBounds(pdate(mon + "-01"))[1] };
+      pushView("cat-bill");
+    } else {
+      openShareSheet(pane, hide => {
+        const list = ctList();
+        const [a, b2] = monthBounds(pdate(mon + "-01"));
+        const bm = bucketFill(repBuckets(a, b2), list);
+        return { title: `${ctName(ct.cat, ct.tag)}${kindLabel(ct.kind)}趋势 · ${mon.replaceAll("-", "/")}`,
+                 date: todayStr().replaceAll("-", "/"), mark: "", hideAmt,
+                 sections: [{ title: ctName(ct.cat, ct.tag) + kindLabel(ct.kind) + "趋势",
+                              sub: `共${list.length}笔 · ${lgAmt(bm.reduce((s, x) => s + bucketVal(x, ct.kind), 0))}`,
+                              chart: { type: chart, buckets: bm, kind: ct.kind }, rows: [] }] };
+      });
+    }
+  });
+  target.addEventListener("click", e => {   // 日行 → 当日账单页; 展开/收起
+    const xp = e.target.closest("button.rp-xp");
+    if (xp) { secOpen = !secOpen; refresh(true); return; }
+    const row = e.target.closest("button.rp-rank");
+    if (row && row.dataset.rk) { window.DB = { date: row.dataset.rk }; pushView("day-bill"); }
+  });
+
+  refresh(false);
+  const live = { pane,
+    refresh: () => refresh(true),
+    setTarget: (cat, tag) => { ct.cat = cat; ct.tag = tag; refresh(false); } };
+  RP_CT_LIVE = live;           // 胶囊的选页要拿它换装 (收层前一直有效)
+  RP_LIVE.push(live);
+}
+let RP_CT_LIVE = null;
+
+// ---------- 类别账单页 (排行行 → 账单明细): 标题=类别 + 平铺账目行 ----------
+// 底栏 [回收站|趋势|记一笔] — 趋势钮跳类别趋势页, 两页互链 (挖财同款)。
+
+function renderCatBillView(target) {
+  const pane = target.parentElement;
+  const q = s => target.querySelector(s);
+  const cb = window.CB || { cat: null, tag: null, kind: "expense", from: "", to: "" };
+
+  target.innerHTML =
+    '<div class="rp-head cb-head">' +
+      `<div class="cb-title">${esc(ctName(cb.cat, cb.tag))}${kindLabel(cb.kind)}</div>` +
+      `<div class="cb-sub"></div>` +
+    '</div>' +
+    '<div class="cb-list"></div>' +
+    '<div class="cb-empty" hidden>这段时间还没有账目</div>';
+
+  const listEl = q(".cb-list");
+  bindEntryList(listEl);
+
+  function refresh() {
+    const f = bkFilterLoad();
+    const out = [];
+    for (const e of entries)
+      if (!e.deleted && (!cb.from || (e.date >= cb.from && e.date <= cb.to)) &&
+          ctMatch(e, cb.cat, cb.tag) && ctKindMatch(e, cb.kind) && repFilterMatch(e, f))
+        out.push(e);
+    out.sort((a, b) => (b.date + (b.time || "")).localeCompare(a.date + (a.time || "")));
+    listEl.innerHTML = out.map(e => flatRowHtml(e, true)).join("");
+    q(".cb-empty").hidden = out.length > 0;
+    q(".cb-sub").textContent =
+      `${cb.from.replaceAll("-", "/")}~${cb.to.replaceAll("-", "/")} · ${out.length}笔 · ` +
+      `${kindLabel(cb.kind)}${lgAmt(out.reduce((s, e) => s + (e.kind === "income" ? e.amount : -e.amount), 0))}`;
+  }
+
+  const bar = document.createElement("div");
+  bar.className = "lg-bar";
+  bar.innerHTML = ownBarHtml([
+    ["trash", "回收站", RP_ICON_TRASH],
+    ["trend", "趋势", RP_ICON_CHART],
+    ["add", "记一笔", '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="12" cy="12" r="8.6"/><path d="M12 8.2v7.6M8.2 12h7.6"/></g></svg>']]);
+  pane.appendChild(bar);
+  bar.addEventListener("click", e => {
+    const b = e.target.closest("button[data-act]");
+    if (!b) return;
+    if (b.dataset.act === "trash") pushView("recycle");
+    else if (b.dataset.act === "trend") {
+      window.CT = { cat: cb.cat, tag: cb.tag, kind: cb.kind,
+                    mon: (cb.from || curMonth() + "-01").slice(0, 7) };
+      pushView("cat-trend");
+    } else openSheet(null);
+  });
+
+  refresh();
+  RP_LIVE.push({ pane, refresh });
+}
+
+// ---------- 当日账单页 (趋势日行点按): 标题=日期 + 批量管理 ----------
+
+function renderDayBillView(target) {
+  const pane = target.parentElement;
+  const q = s => target.querySelector(s);
+  const db = window.DB || { date: todayStr() };
+  let batch = false, picked = new Set();
+
+  target.innerHTML =
+    '<div class="rp-head db-head">' +
+      `<div class="db-title"></div>` +
+      '<div class="db-tools"><button type="button" class="db-batch">批量管理</button></div>' +
+    '</div>' +
+    '<div class="cb-list"></div>' +
+    '<div class="cb-empty" hidden>这一天还没有账目</div>';
+
+  const listEl = q(".cb-list");
+  bindEntryList(listEl);
+
+  function dayList() {
+    return entries.filter(e => !e.deleted && e.date === db.date)
+      .sort((a, b) => (b.time || "").localeCompare(a.time || ""));
+  }
+  function refresh() {
+    const d = pdate(db.date);
+    q(".db-title").innerHTML =
+      `${db.date.replaceAll("-", "/")} 周${WEEK[d.getDay()]}<i>${dayList().length}笔</i>`;
+    if (batch) {
+      q(".db-tools").innerHTML =
+        `<button type="button" class="db-all">全选</button><span>批量管理</span>` +
+        '<button type="button" class="db-done">完成</button>';
+      listEl.innerHTML = dayList().map(e =>
+        `<div class="entry db-row" data-id="${esc(e.id)}">` +
+        `<button type="button" class="db-chk${picked.has(e.id) ? " on" : ""}" aria-label="选择">${picked.has(e.id) ? RP_CHK : RP_CHK_OFF}</button>` +
+        flatRowHtml(e, false).replace('<div class="sw-body">', '<div class="sw-body db-body">') + "</div>").join("");
+      updateBar();
+    } else {
+      q(".db-tools").innerHTML = '<button type="button" class="db-batch">批量管理</button>';
+      listEl.innerHTML = dayList().map(e => flatRowHtml(e, false)).join("");
+      updateBar();
+    }
+    q(".cb-empty").hidden = dayList().length > 0;
+  }
+
+  // 底栏: 常态 [回收站|记一笔] / 批量态 [删除(N)]
+  const bar = document.createElement("div");
+  bar.className = "lg-bar";
+  pane.appendChild(bar);
+  function updateBar() {
+    bar.innerHTML = batch
+      ? `<button type="button" class="db-del" ${picked.size ? "" : "disabled"}>删除(${picked.size})</button>`
+      : ownBarHtml([["trash", "回收站", RP_ICON_TRASH],
+                    ["add", "记一笔", '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="12" cy="12" r="8.6"/><path d="M12 8.2v7.6M8.2 12h7.6"/></g></svg>']]);
+  }
+
+  target.addEventListener("click", e => {
+    if (batch) {
+      const chk = e.target.closest("button.db-chk");
+      if (chk) {
+        const id = chk.closest(".db-row").dataset.id;
+        picked.has(id) ? picked.delete(id) : picked.add(id);
+        refresh();
+        return;
+      }
+      if (e.target.closest("button.db-all")) {
+        const all = dayList().map(x => x.id);
+        (picked.size === all.length) ? picked.clear() : all.forEach(id => picked.add(id));
+        refresh();
+        return;
+      }
+      if (e.target.closest("button.db-done")) { batch = false; picked.clear(); refresh(); return; }
+      return;                     // 批量态里点行身不进编辑
+    }
+    if (e.target.closest("button.db-batch")) { batch = true; picked.clear(); refresh(); return; }
+  });
+  bar.addEventListener("click", async e => {
+    if (batch) {
+      if (!e.target.closest("button.db-del") || !picked.size) return;
+      const n = picked.size;
+      const okDel = await confirmSheet(pane, `删除这 ${n} 笔账目？`);
+      if (!okDel) return;
+      for (const id of picked) {
+        const it = entries.find(x => x.id === id);
+        if (it) { it.deleted = true; it.updatedAt = new Date().toISOString(); dirty.add(id); }
+      }
+      persist();
+      batch = false; picked.clear();
+      render(); scheduleSync();
+      refresh();
+      return;
+    }
+    const b = e.target.closest("button[data-act]");
+    if (!b) return;
+    if (b.dataset.act === "trash") pushView("recycle");
+    else openSheet(null);
+  });
+
+  refresh();
+  RP_LIVE.push({ pane, refresh });
+}
+
+// 简易确认面板 (批量删除用 — 两道闸的家规)
+function confirmSheet(pane, msg) {
+  return new Promise(res => {
+    const sheet = document.createElement("div");
+    sheet.className = "bk-sheet rp-act-sheet";
+    sheet.innerHTML = sheetHtml(
+      `<div class="rp-act-t">${esc(msg)}</div>` +
+      '<button type="button" class="rp-act rp-act-del">删除</button>' +
+      '<button type="button" class="rp-act rp-act-x">取消</button>', "");
+    pane.appendChild(sheet);
+    const close = ok => sheetClose(sheet, () => { sheet.remove(); res(ok); });
+    sheet.addEventListener("click", ev => {
+      const b = ev.target.closest("button.rp-act");
+      if (b) { close(b.classList.contains("rp-act-del")); return; }
+      if (ev.target.closest(".bs-mask, .bs-x")) close(false);
+    });
+    sheetOpen(sheet);
+  });
+}
+
+// ---------- 逐月流向页 (流向段「逐月流向」钮): 月步进 + 品名胶囊 + 双流向箱 ----------
+
+function renderFlowMonthView(target) {
+  const pane = target.parentElement;
+  const q = s => target.querySelector(s);
+  const fm = window.FM || { dim: "top" };
+  let dim = fm.dim === "sub" ? "sub" : "top";
+  let mon = curMonth();
+
+  target.innerHTML =
+    '<div class="rp-head fm-head">' +
+      '<div class="month-nav rp-step fm-step">' +
+        `<button type="button" class="rp-prev" aria-label="上月">${RP_CHEV_L}</button>` +
+        '<span class="m-title"></span>' +
+        `<button type="button" class="rp-next" aria-label="下月">${RP_CHEV_R}</button></div>` +
+      '<div class="ct-row"><button type="button" class="rp-pill"></button>' +
+        '<div class="rp-sq">' +
+          `<button type="button" data-act="detail" aria-label="明细">${RP_ICON_LIST}</button>` +
+          `<button type="button" data-act="share" aria-label="分享">${RP_ICON_SHARE}</button>` +
+        '</div></div>' +
+    '</div>' +
+    '<div class="rp-body"></div>';
+
+  function monthList() {
+    const [a, b] = monthBounds(pdate(mon + "-01"));
+    const f = bkFilterLoad();
+    return entries.filter(e => !e.deleted && e.date >= a && e.date <= b && repFilterMatch(e, f));
+  }
+  function refresh(keepScroll) {
+    const y = keepScroll ? target.scrollTop : 0;
+    q(".fm-step .m-title").textContent = mon.replaceAll("-", "/");
+    q(".rp-next").disabled = mon >= curMonth();
+    q(".rp-pill").textContent = `${dim === "top" ? "大类" : "小类"}流向`;
+    const list = monthList();
+    const inc = repDimRows(list, dim, "income"), exp = repDimRows(list, dim, "expense");
+    const ti = inc.reduce((s, r) => s + r.amt, 0), te = exp.reduce((s, r) => s + r.amt, 0);
+    q(".rp-body").innerHTML =
+      `<div class="rp-sec">` +
+      `<div class="rp-sh"><div class="rp-t"><b>${dim === "top" ? "大类" : "小类"}流向</b>` +
+      `<span class="rp-sub">${mon.replaceAll("-", "/")}<br>收入 ${lgAmt(ti)}<br>支出 ${lgAmt(te)}</span></div></div>` +
+      `<div class="rp-flows">${flowBoxSvg(inc, ti, "in", "收入")}${flowBoxSvg(exp, te, "out", "支出")}</div></div>`;
+    target.scrollTop = y;
+  }
+  q(".fm-step").addEventListener("click", e => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    const next = monthAdd(mon, b.classList.contains("rp-prev") ? -1 : 1);
+    if (next > curMonth()) return;
+    mon = next; refresh(true);
+  });
+  q(".rp-pill").addEventListener("click", e => {   // 胶囊 = 大类/小类切换
+    openGranMenu(pane, e.currentTarget, g => {
+      dim = g === "sub" ? "sub" : "top"; refresh(true);
+    }, [["top", "大类"], ["sub", "小类"]], "维度");
+  });
+  q(".ct-row .rp-sq").addEventListener("click", e => {
+    const b = e.target.closest("button[data-act]");
+    if (!b) return;
+    if (b.dataset.act === "detail") {   // 携月口径跳明细层
+      const shift = (new Date().getFullYear() * 12 + new Date().getMonth()) -
+                    (Number(mon.slice(0, 4)) * 12 + Number(mon.slice(5, 7)) - 1);
+      window.LG_HANDOFF = { mode: "month", shift: Math.max(0, shift) };
+      pushView("ledger");
+    } else {
+      openShareSheet(pane, hide => {
+        const list = monthList();
+        const inc = repDimRows(list, dim, "income"), exp = repDimRows(list, dim, "expense");
+        return { title: `${dim === "top" ? "大类" : "小类"}流向 · ${mon.replaceAll("-", "/")}`,
+                 date: todayStr().replaceAll("-", "/"), mark: "", hideAmt,
+                 sections: [{ title: "收入", sub: lgAmt(inc.reduce((s, r) => s + r.amt, 0)), chart: null,
+                              rows: inc.slice(0, 6).map(r => ({ name: r.name, amt: r.amt })) },
+                            { title: "支出", sub: lgAmt(exp.reduce((s, r) => s + r.amt, 0)), chart: null,
+                              rows: exp.slice(0, 6).map(r => ({ name: r.name, amt: r.amt })) }] };
+      });
+    }
+  });
+  refresh(false);
+  RP_LIVE.push({ pane, refresh: () => refresh(true) });
+}
+
+// ---------- 选择类别/标签页 (高级筛施行 + 类别趋势胶囊): 复选行 + 全选/重置 ----------
+// single = 胶囊那路: 点行即选即回 (页面原地换装); multi = 筛选那路: 草稿
+// 攒着, 确定 才回 (RP_PICK.set 交回调用方)。
+
+function renderPickView(target) {
+  const mp = window.RP_PICK || { single: true, kind: "cats", title: "选择类别" };
+  let sel = new Set(mp.get ? mp.get() : []);
+  const groups = mp.kind === "cats" ? rpCatGroups() : null;
+  const tags = mp.kind === "tags" ? rpAllTags() : null;
+
+  const row = (key, label, indent) =>
+    `<button type="button" class="pk-row${indent ? " pk-sub" : ""}" data-k="${esc(key)}">` +
+    `<span class="pk-chk${sel.has(key) ? " on" : ""}">${sel.has(key) ? RP_CHK : RP_CHK_OFF}</span>` +
+    `<span class="pk-nm">${esc(label)}</span></button>`;
+
+  function bodyHtml() {
+    if (mp.kind === "cats") {
+      let html = "";
+      for (const kind of ["expense", "income"]) {
+        const gs = groups.filter(g => g.kind === kind);
+        if (!gs.length) continue;
+        html += `<div class="pk-h">${kind === "expense" ? "支出" : "收入"}</div>`;
+        for (const g of gs) {
+          html += row(g.name, g.name, false);
+          for (const s of g.subs) html += row(`${g.name}/${s}`, s, true);
+        }
+      }
+      return html;
+    }
+    return tags.map(t => row(t, t, false)).join("") ||
+      '<div class="pk-empty">账本里还没有用过标签</div>';
+  }
+
+  target.innerHTML =
+    `<div class="pane-title">${esc(mp.title || (mp.kind === "cats" ? "选择类别" : "选择标签"))}</div>` +
+    `<div class="pk-list">${bodyHtml()}</div>` +
+    (mp.single ? "" :
+      '<div class="pk-foot"><button type="button" class="ghost" data-a="all">全选</button>' +
+      '<button type="button" class="ghost" data-a="reset">重置</button>' +
+      '<button type="button" class="main" data-a="ok">确定</button></div>');
+
+  const done = () => {          // 本层推完即渲染, 必是栈顶 — 收到它以下
+    window.RP_PICK = null;
+    closePushStack(pushStack.length - 1);
+  };
+
+  target.addEventListener("click", e => {
+    const r = e.target.closest("button.pk-row");
+    if (r) {
+      const k = r.dataset.k;
+      if (mp.single) {           // 即选即回 (趋势页胶囊 — set 在开页方手里回填)
+        if (mp.set) mp.set(new Set([k]));
+        done();
+        return;
+      }
+      sel.has(k) ? sel.delete(k) : sel.add(k);
+      r.querySelector(".pk-chk").classList.toggle("on", sel.has(k));
+      r.querySelector(".pk-chk").innerHTML = sel.has(k) ? RP_CHK : RP_CHK_OFF;
+      return;
+    }
+    const b = e.target.closest(".pk-foot button");
+    if (!b || mp.single) return;
+    if (b.dataset.a === "ok") { if (mp.set) mp.set(new Set(sel)); done(); return; }
+    if (b.dataset.a === "all") {
+      sel = new Set(mp.kind === "cats"
+        ? groups.flatMap(g => [g.name, ...g.subs.map(s => `${g.name}/${s}`)])
+        : tags);
+    } else sel = new Set();
+    target.querySelector(".pk-list").innerHTML = bodyHtml();
+  });
+}
+
+// ---------- 回收站 (类别账单/当日账单底栏): 墓碑列表 + 恢复 ----------
+
+function renderRecycleView(target) {
+  const q = s => target.querySelector(s);
+  target.innerHTML = '<div class="pane-title">回收站</div><div class="rc-list"></div>' +
+    '<div class="cb-empty" hidden>回收站是空的</div>';
+  const listEl = q(".rc-list");
+
+  function refresh() {
+    const out = entries.filter(e => e.deleted)
+      .sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
+    q(".cb-empty").hidden = out.length > 0;
+    listEl.innerHTML = out.map(e => {
+      const small = e.category ? e.category.split("/").pop() : "未分类";
+      return `<div class="rc-row" data-id="${esc(e.id)}">` +
+        `<div class="cat-dot">${catIcon(e.category, e.kind)}</div>` +
+        `<div class="mid"><div class="l1">${esc(small)}</div>` +
+        `<div class="l2">${e.date.replaceAll("-", "/")} ${e.time || ""} 删除</div></div>` +
+        `<div class="amt${e.kind === "income" ? " in" : ""}">${e.kind === "income" ? "+" : "-"}${Number(e.amount).toFixed(2)}</div>` +
+        '<button type="button" class="rc-undo">恢复</button></div>';
+    }).join("");
+  }
+  listEl.addEventListener("click", async e => {
+    const b = e.target.closest("button.rc-undo");
+    if (!b) return;
+    const rowEl = b.closest(".rc-row");
+    const it = entries.find(x => x.id === rowEl.dataset.id);
+    if (!it) return;
+    const ok = await confirmSheet(target.parentElement,
+      `恢复「${it.category ? it.category.split("/").pop() : "未分类"} ${(it.kind === "income" ? "+" : "-") + Number(it.amount).toFixed(2)}」？`);
+    if (!ok) return;
+    it.deleted = false;
+    it.updatedAt = new Date().toISOString();
+    dirty.add(it.id);
+    persist(); render(); scheduleSync();
+    refresh();
+  });
+  refresh();
+  RP_LIVE.push({ pane: target.parentElement, refresh });
 }
