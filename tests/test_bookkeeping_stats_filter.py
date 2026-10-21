@@ -1,9 +1,7 @@
-"""统计筛选树级联测试: 2026-10-15 用户点名「选了大类, 子类要自动勾上」。
-
-大类勾 = 整类 (键在选, 名下小类行跟着亮); 摘单颗小类记 sel.excl — 大类键
-不动, catHit 对掉 (光秃大类的账不误伤: category 就是大类名的笔照算);
-整类在选但摘过小类时大类亮半选 (横杠), 点它一键勾满整类; 全选只落大类键。
-基础筛选页钉在 test_bookkeeping_stats_view.py (200 行分家, 这是第三家)。"""
+"""高级筛选面板 (报表/明细层共用): 1.15.0 的三段筛选树 (ft-* 树 + 排除集
+excl) 退役, 2.0 挖财同构 — 底部弹层 [类别|标签] 行 (点进选择页多选) + 来源
+chips (手工录入/周期账) + [重置|确定], 确定才落盘; 筛选逻辑 = 匹配集 (非排除
+集), 来源默认两项全开且至少留一。"""
 from pathlib import Path
 
 _BASE = Path(__file__).parent.parent / "app" / "bookkeeping" / "static"
@@ -13,35 +11,58 @@ def _static(name: str) -> str:
     return (_BASE / name).read_text(encoding="utf-8")
 
 
-def test_stats_filter_tree_cascade():
-    """大类/小类三态级联: sel.excl 模型 + 半选钮 + 一键勾满。"""
+def test_filter_sheet_and_pick_page():
+    """面板: 行值 = N个/全部, 点行开选择页改草稿 (回来重铺行), 来源至少留一,
+    重置回全开, 确定才落盘 bk-filter-v1; 选择页 = 单列多选 + [全选|重置|确定],
+    RP_PICK 契约 (get/set 回调交回调用方)。"""
     js = _static("bookkeeping-stats.js")
     css = _static("css/bookkeeping-panes.css")
-    # sel 三件套: excl = 大类罩着时被单摘的小类键 (弹框取消/撤回三样都得还原)
-    assert "const sel = { cats: new Set(), tags: new Set(), excl: new Set() };" in js \
-        and "selBackup = { cats: new Set(sel.cats), tags: new Set(sel.tags)," in js \
-        and "excl: new Set(sel.excl) };" in js \
-        and "sel.excl = selBackup.excl;" in js
-    # catHit: 大类键命中后再对账目全路径 — 对上被摘的小类键就不算; 光秃大类
-    # (category 就是大类名) 拼出的键带空尾巴, 对不上任何被摘键, 照算
-    assert "const catHit = (e, k) =>" in js and 'k.includes("/", bar)' in js \
-        and '!sel.excl.has(`${k}/${String(e.category || "").slice(top.length + 1)}`)' in js
-    # 行显示态: 小类 = 整类罩着 (没被摘) 或自己在选; 大类 = 在选且名下没摘过;
-    # 半选 = 摘过小类或散小类在选 (横杠 FT_DASH 代勾)
-    assert "const FT_DASH = " in js \
-        and "? (sel.cats.has(pk) && !sel.excl.has(key)) || sel.cats.has(key)" in js \
-        and "const exUnder = pk => [...sel.excl].some(x => x.startsWith(`${pk}/`));" in js \
-        and 'class="ft-chk${on ? " on" : some ? " some" : ""}"' in js \
-        and '${some ? FT_DASH : FT_CHK}' in js \
-        and ".push-pane .ft-chk.some { background: var(--accent);" in css
-    # 点击: 小类在整类罩着时摘/回记 excl; 大类满选摘整类, 半选/空选勾满整类
-    # (散小类键收编); 全选只落大类键, 重置三样全清
-    assert 'if (sel.excl.has(k)) sel.excl.delete(k); else sel.excl.add(k);' in js \
-        and "const under = [...sel.excl].some(x => x.startsWith(`${k}/`));" in js \
-        and "if (sel.cats.has(k) && !under) sel.cats.delete(k);" in js \
-        and 'for (const x of [...sel.cats]) if (x.startsWith(`${k}/`)) sel.cats.delete(x);' in js \
-        and 'for (const g of t[kind] || []) sel.cats.add(`${kind}|${g.name}`);' in js \
-        and "sel.excl.clear();" in js \
-        and "sel.cats.clear(); sel.tags.clear(); sel.excl.clear();" in js
-    # 勾选后整树重画 (大类小类联动), 不再原地翻钮
-    assert "buildFlt();    // 勾选牵一发动全身 (大类小类联动), 重画一遍最省心" in js
+    assert "function openFilterSheet(pane, rows, onChange)" in js
+    # 草稿从落盘起 (取消不带走半改的草稿)
+    draft_pin = ('const draft = { cats: new Set(bkFilterLoad().cats), '
+                 'tags: new Set(bkFilterLoad().tags),')
+    assert draft_pin in js and "src: new Set(bkFilterLoad().src) };" in js
+    # 行: 类别/标签 (rows 参数裁行 — 类别趋势页不带类别行), 行值 = N个/全部
+    assert 'class="rp-frow" data-row="cats"><span>类别</span>' in js \
+        and 'class="rp-frow" data-row="tags"><span>标签</span>' in js \
+        and 'const rowLabel = (set, all) => set.size ? `${set.size}个` : all;' in js \
+        and "if (rows.cats)" in js and "if (rows.tags)" in js
+    # 来源 chips: 手工录入/周期账, 全摘 = 没账可看 → 至少留一
+    assert '<button type="button" data-s="manual">手工录入</button>' in js \
+        and '<button type="button" data-s="cyc">周期账</button>' in js \
+        and "if (!draft.src.size) draft.src.add(s);" in js
+    # 重置 = 全清 + 来源回两项全开
+    assert 'draft.src = new Set(["manual", "cyc"]);' in js
+    # 确定才落盘; 取消/蒙层/x 只收
+    assert "if (apply) { bkFilterSave(draft); onChange(); }" in js
+    # 面板开着的选择页契约: 草稿改在页里, 回来重铺行 (RP_FLT 记着那张面板)
+    pick_pin = ('window.RP_PICK = { single: false, kind, '
+                'title: kind === "cats" ? "选择类别" : "选择标签",')
+    assert "let RP_FLT = null;" in js and "RP_FLT = { sheet, rebuild: build };" in js \
+        and pick_pin in js \
+        and "set: v => { draft[kind] = v; build(); }" in js
+    # 选择页: 单列行 + 底栏 [全选|重置|确定] (单选态无底栏), 确定回交 + 清全局
+    mp_pin = 'const mp = window.RP_PICK || { single: true, kind: "cats", title: "选择类别" };'
+    all_pin = '<div class="pk-foot"><button type="button" class="ghost" data-a="all">全选</button>'
+    assert "function renderPickView(target)" in js and mp_pin in js \
+        and all_pin in js and "window.RP_PICK = null;" in js
+    # 落盘契约: bk-filter-v1, 来源空档回两项全开
+    assert 'const f = loadLS("bk-filter-v1", null);' in js \
+        and 'saveLS("bk-filter-v1", { cats: [...f.cats], tags: [...f.tags],' in js
+    # 筛选匹配: 类别含小类 (前缀 /), 标签交集, 来源按 id 冒号判周期
+    assert "function repFilterMatch(e, f)" in js \
+        and '(e.category || "").startsWith(c + "/")' in js \
+        and 'if (f.tags.size && !(e.tags || []).some(t => f.tags.has(t))) return false;' in js \
+        and 'const isCyc = typeof e.id === "string" && e.id.includes(":");' in js
+    # 钮角标: 活筛选项数 (类别/标签/来源各记 1), 无筛选项隐藏
+    assert "function repFltBadge(btn)" in js \
+        and "b.hidden = !repHasFilter(f);" in js \
+        and '(f.src.has("manual") && f.src.has("cyc") ? 0 : 1)' in js
+    # CSS: 面板行/来源 chips/选择页脚
+    for pin in (".rp-frows", ".rp-frow", ".rp-frow b", ".rp-fsrc", ".rp-fchips",
+                ".rp-fchips button.on", ".pk-foot"):
+        assert pin in css, f"css 缺 {pin}"
+    # 防回魂: 旧筛选树 (排除集/树形面板) 退役
+    for gone in ("ft-chk", "ft-row", "ft-tree", "FT_DASH", "sel.excl", "excl =",
+                 "openFilterTree", "flt-seg", "flt-pager"):
+        assert gone not in js, f"旧筛选机器 {gone} 回魂了"

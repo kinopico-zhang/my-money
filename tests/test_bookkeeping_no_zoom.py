@@ -46,4 +46,6 @@ def test_no_zoom_body_touch_action():
     page_css = (_BOOK / "css" / "bookkeeping-page.css").read_text(encoding="utf-8")
     assert "touch-action: pan-y;" in page_css     # 记账主页那份不回归
     panes = (_BOOK / "css" / "bookkeeping-panes.css").read_text(encoding="utf-8")
-    assert "touch-action: pan-y;" in panes        # 推入层自己的收口 (层内不缩放)
+    assert "touch-action: pan-x pan-y;" in panes  # 推入层自己的收口 (层内不缩放;
+    # pan-x pan-y 不含 pinch-zoom — 捏合照拦, 横向放行归 JS 右划返回 (10-17
+    # 断触根治配方, 见 panes.css 内注; 旧 pan-y 字面钉跟着退役的报表日历走))

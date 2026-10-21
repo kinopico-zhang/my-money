@@ -45,25 +45,29 @@ def test_bookkeeping_ledger_waterfall_feed():
     # bk-render 跟着重铺: 层拆了懒判 isConnected, 数据刷新保滚位
     assert "liveLedger" in ledger and "!live.pane.isConnected" in ledger
     assert "target.scrollTop = y;" in ledger
-    # 口径: chips [全部|年|月] + ‹ › 步进器 (只往过去存, 报表同规矩)
+    # 口径: 顶条 = 报表同一副共用件 (chips 四槽 + 选择器 + 筛选), 步进只往
+    # 过去; 行模板 (flatRowHtml) 搬进 stats.js 供三处推入页共用
     assert 'data-mode="all"' in ledger and 'data-mode="year"' in ledger \
-        and 'data-mode="month"' in ledger
-    assert "loadLS(\"bk-ledger-v1\", null)" in ledger and "saveLS(\"bk-ledger-v1\"" in ledger
-    assert "q(\".lg-next\").disabled = st.shift <= 0;" in ledger
-    # 日组行模板 (两行统一: 类别 + 备注/标签灰字跟排 / 几点·谁记的)
-    assert 'e.category.split("/").pop()' in ledger
-    assert 'small || "未分类"' in ledger
-    assert 'bits.push("#" + esc(t))' in ledger
-    assert '` <span class="sub">${bits.join(" ")}</span>`' in ledger
-    assert 'e.time ? e.time + " · " : ""' in ledger and "creatorName(e)" in ledger
+        and 'data-mode="month"' in ledger and 'data-mode="gran"' in ledger
+    assert 'loadLS("bk-ledger-v2", null)' in ledger and 'saveLS("bk-ledger-v2"' in ledger
+    assert 'bindRepSel(pane, q(".rp-sel"), st,' in ledger
+    stats = (base / "bookkeeping-stats.js").read_text(encoding="utf-8")
+    assert "function flatRowHtml(e, withDate, batch)" in stats
+    # 行模板 (两行统一: 类别 + 备注/标签灰字跟排 / 日期·时间·谁记的)
+    assert 'e.category ? e.category.split("/").pop() : "未分类"' in stats
+    assert 'bits.push("#" + esc(t))' in stats
+    assert '` <span class="sub">${bits.join(" ")}</span>`' in stats
+    assert '${e.time || ""} ` : `${e.time || ""} `) + esc(creatorName(e));' in stats
     assert '<div class="l3">' not in ledger and ".l3" not in panes_css   # 三行退役
     # 日组头收·支恒两值都报 (挖财明细头, 零也报), 金额走 lgAmt (不带 ¥);
     # 全部/年档跨月处垫月汇总卡
     assert "收${lgAmt(dayIn)} 支${lgAmt(dayOut)}" in ledger
     assert 'class="lg-mon"' in ledger
-    # 行样式随迁 panes.css (收进 .push-pane 下), 主页 page.css 不再有列表规则
+    # 行样式随迁 panes.css (收进 .push-pane 下; 2.0 批次 4 起 .l1/.l2/.amt
+    # 不再钉在 .entry 下 — 批量行 .db-row/回收站行 .rc-row 同一副), 主页
+    # page.css 不再有列表规则
     assert ".push-pane .day-group {" in panes_css
-    assert ".push-pane .entries {" in panes_css and ".push-pane .entry .l1 {" in panes_css
+    assert ".push-pane .entries {" in panes_css and ".push-pane .l1 {" in panes_css
     assert ".day-group {" not in page_css and ".entry .l1 {" not in page_css
     assert ".ci { color: var(--cc); }" in page_css   # 图标基脸是全局件, 留主页文件
     assert ".push-pane .lg-more { height: 44px; }" in panes_css  # 底部哨兵有高度
@@ -127,8 +131,11 @@ def test_bookkeeping_row_swipe_delete():
     ledger = (base / "bookkeeping-ledger.js").read_text(encoding="utf-8")
     panes_css = (base / "css" / "bookkeeping-panes.css").read_text(encoding="utf-8")
     # 行结构: 删除钮垫在行身身后右侧, 行身单独一层滑 (圆角裁住别露角);
-    # 模板在 ledger, 样式在 panes (随瀑布流搬家)
-    assert '<button type="button" class="sw-del">删除</button>' in ledger \
+    # 模板在 stats (flatRowHtml, 三处推入页共用), 批量行的换装钩在 ledger
+    # (rowSet 往 sw-body 前塞复选框), 样式在 panes
+    stats = (base / "bookkeeping-stats.js").read_text(encoding="utf-8")
+    assert '<button type="button" class="sw-del">删除</button>' in stats \
+        and '<div class="sw-body">' in stats \
         and '<div class="sw-body">' in ledger
     assert ".push-pane .entry .sw-del {" in panes_css \
         and "width: 72px;" in panes_css.split(".push-pane .entry .sw-del {")[1].split("}")[0]

@@ -192,7 +192,7 @@ def test_categories_js_wiring():
            "const ICON_NAMES = Object.keys(ICON_BODIES)" in icons
     assert "setCatColors(tree);" in _static("bookkeeping-sync.js")      # 拉到树就灌色
     assert "setCatColors(catTree);" in _static("bookkeeping-boot.js")   # 开局缓存树先带色
-    assert 'setCatColors(loadLS("bk-categories-v2"' in _static("bookkeeping-stats.js")
+    assert "setCatColors(tree);" in _static("bookkeeping-categories.js")  # 改色即重灌
     html = _static("bookkeeping.html")      # 图标库/同步/开局脚本只随主页装 (层视图同吃)
     assert "category-icons.js?v=21" in html and \
            "bookkeeping-sync.js?v=8" in html and "bookkeeping-boot.js?v=10" in html

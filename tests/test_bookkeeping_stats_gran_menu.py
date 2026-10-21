@@ -1,11 +1,7 @@
-"""统计卡题下拉菜单测试: 2026-10-15 用户点名「左上角的大类支出可以点击,
-展开下拉菜单, 可以在下拉菜单选择视图」(横滑分页随之退役)。
-
-卡题钮化 (光杆文字 + 小尖角, m-btn 同款语感), 两张卡 (支出/收入) 的标题都
-是同一状态的把手 — 菜单一枚, 点开挪进被点那张卡的卡头底下垂; 当前视图亮
-蓝, 选中即切 (标题改字 + 版面整片重铺 + st.gran 落盘); 点菜单外收起。
-版面单页常驻裸 id (两页 -sub 后缀族退役)。基础版面钉在
-test_bookkeeping_stats_view.py (200 行分家, 这是第四家)。"""
+"""粒度菜单 + 日历选日 (报表头「更多」第 4 槽): 1.15.0 的 gran-view 版面页 +
+gran-menu 大浮层退役, 2.0 挖财同构 — 第 4 槽就地弹 [季|周|日] 小菜单, 选中后
+第 4 槽标签改叫粒度名; 全部档的起/止日期钮开单月日历弹层选日。类别趋势页的
+品名胶囊 (大类/小类) 复用同一副菜单机器。段名文案 (选择器行/段头) 也在此钉。"""
 from pathlib import Path
 
 _BASE = Path(__file__).parent.parent / "app" / "bookkeeping" / "static"
@@ -15,49 +11,85 @@ def _static(name: str) -> str:
     return (_BASE / name).read_text(encoding="utf-8")
 
 
-def test_stats_gran_menu_switch():
-    """卡题下拉: 单页版面 + 两把把手 + 菜单锚定/亮蓝/收起 + 切换落盘。"""
+def test_gran_menu_and_chips_fourth_slot():
+    """更多槽 = 粒度菜单: 内容区浮出 [季|周|日] 小卡, 选中即切 gran 档 (mode=
+    gran + 粒度 + shift 归零), 第 4 槽标签随亮态改叫粒度名; 再点钮 = 收菜单,
+    点菜单外 = 收 (开菜单那一拍不误关 — away 监听延一拍挂)。"""
     js = _static("bookkeeping-stats.js")
     css = _static("css/bookkeeping-panes.css")
-    # 版面单页常驻裸 id: 两张卡同一套 (-sub 后缀族/插值退役), 菜单藏粒在页尾
-    assert 'id="gran-view"' in js and 'id="gran-menu"' in js \
-        and 'data-g="top">大类' in js and 'data-g="sub">小类' in js \
-        and "boardCards(st.gran === \"sub\" ? \"小类\" : \"大类\")" in js \
-        and "${sfx}" not in js
-    assert 'class="card-t gran-btn"' in js \
-        and ".push-pane .gran-btn {" in css and ".push-pane .gran-menu {" in css \
-        and ".push-pane .gran-view {" in css \
-        and ".push-pane .card-t { padding: 13px 14px 4px; font-size: 17px;" in css
-    assert "[data-view=\"stats\"] .pane-scroll {" in css \
-        and "flex-direction: column; overflow: hidden;" in css \
-        and "overflow-y: auto;" in css   # 版面身单滚 (层身不滚, 工具行钉住)
-    # 菜单一枚: 点标题从被点那张卡头垂下 (挪进 board-h), 当前视图亮蓝; 点菜单
-    # 外收起; 不做视图间滚动记忆 (标题在滚动内容里, 点得到它时人必在页顶,
-    # 记了也永远是 0); 选中即切: 标题改字 + 版面重铺 + st.gran 落盘 (下次进
-    # 来还在这个视图)
-    assert "const granLabels = () =>" in js and "el.dataset.noun" in js \
-        and "btn.closest(\".board-h\").appendChild(granMenu);" in js \
-        and 'b.classList.toggle("on", b.dataset.g === st.gran));' in js \
-        and 'st.gran = b.dataset.g;' in js \
-        and "granLabels();\n    render();" in js \
-        and "granTop" not in js \
-        and '.gran-menu, .gran-btn")) return;' in js \
-        and ".push-pane .gran-menu button.on { color: var(--accent); font-weight: 600; }" in css
-    # 尖角翻转记开态; aria-expanded 跟着菜单走
-    assert ".gran-btn.on .gran-car { transform: rotate(180deg); }" in css \
-        and 'btn.setAttribute("aria-expanded", "true");' in js \
-        and 'b.setAttribute("aria-expanded", "false");' in js
+    assert 'const RP_GRAN = [["quarter", "季"], ["week", "周"], ["day", "日"]];' in js
+    assert "function openGranMenu(pane, anchor, onPick, items, head)" in js
+    # 菜单 = 头行 (默认「周期」) + 粒度钮列; 再点锚钮收菜单
+    gran_items = ('(items || RP_GRAN).map(([g, n]) => '
+                  '`<button type="button" data-g="${g}">${n}</button>`)')
+    assert 'menu.className = "rp-gmenu";' in js \
+        and 'menu.innerHTML = `<i>${head || "周期"}</i>` +' in js \
+        and gran_items in js
+    assert "if (old) { old.remove(); return; }" in js   # 再点 = 收起
+    # away 指针监听延一拍挂 (开菜单那一下 pointerdown 不算外点), capture 拦浮层外
+    away_pin = "setTimeout(() => document.addEventListener(\"pointerdown\", away, true), 0);"
+    assert away_pin in js \
+        and 'document.removeEventListener("pointerdown", away, true);' in js
+    # 定位: 锚钮下拉出, 左缘不出 pane, 右缘留 130px 菜宽
+    left_pin = ('menu.style.left = Math.max(8, Math.min(r.left - pr.left - 40, '
+                'pr.width - 130)) + "px";')
+    assert left_pin in js
+    # chips 接线: 更多槽点按开菜单, 选中切档
+    assert "function bindRepChips(pane, chipsEl, st, onChange)" in js \
+        and 'if (b.dataset.mode === "gran") {' in js \
+        and "openGranMenu(pane, b, g => {" in js \
+        and 'st.mode = "gran"; st.gran = g; st.shift = 0; onChange();' in js
+    # 第 4 槽标签: gran 档 = 粒度名 (季/周/日), 其余档 = 更多; 亮态 gran 档独占
+    gran_slot = ('if (b.dataset.mode === "gran") '
+                 'b.textContent = st.mode === "gran" ? granName : "更多";')
+    assert "function repChipsSync(chipsEl, st)" in js \
+        and 'const granName = (RP_GRAN.find(g => g[0] === st.gran) || ["", "更多"])[1];' in js \
+        and gran_slot in js \
+        and 'b.classList.toggle("on", st.mode === "gran" ? b.dataset.mode === "gran"' in js
+    # 类别趋势页品名胶囊复用同款 (大类/小类 维度切换)
+    assert "openGranMenu(pane, e.currentTarget, g => {" in js \
+        and '[["top", "大类"], ["sub", "小类"]], "维度");' in js
+    # 菜单浮层: pane 内 absolute + 高层压内容
+    assert ".push-pane .rp-gmenu {" in css and ".push-pane .rp-gmenu button" in css
+    # 防回魂: 旧粒度版面页 (gran-view 整页 + 大浮层) 退役
+    for gone in ("gran-view", "gran-btn", "boardCards", "gran-menu"):
+        assert gone not in js, f"旧粒度机器 {gone} 回魂了"
+    for gone in (".gran-view", ".gran-btn", ".gran-menu"):
+        assert gone not in css, f"旧粒度版面 {gone} 回魂了"
 
 
-def test_stats_gran_pager_retired():
-    """横滑分页退役: 分页器/步长/落位全拆; 触轴例外 — 10-17 断触根治反而
-    全层放行 pan-x (touch-action 只裁原生滚动, 放行后横拖无原生目标可
-    接管, 全归右划手势; 细钉在 swipe_gestures), stats 专属触轴规则随之退役。
-    筛选弹框里的两页横滑 (flt-pager) 不在此列, 那是弹框自己的。"""
+def test_range_calendar_and_seg_labels():
+    """全部档起/止日期钮 → 单月日历弹层 (‹ › 翻月 + 星期头 + 7 列网格 + 月前
+    补空格 + 选中日橘底), [取消|确定] 确定才回值; 段名文案: 选择器行 (步进器
+    中间) 与段头各自一副 — 年/月/日/周/季 各档措辞不同。"""
     js = _static("bookkeeping-stats.js")
     css = _static("css/bookkeeping-panes.css")
-    assert "gran-pager" not in js and ".gran-pager" not in css \
-        and ".gran-page" not in css \
-        and "const stride = () =>" not in js and "pager.scrollLeft" not in js \
-        and 'data-view="stats"] { touch-action' not in css \
-        and 'id="by-cat-sub"' not in js and 'id="by-cat-in-sub"' not in js
+    assert "function openRangeCal(pane, opts, onPick)" in js
+    # 弹层骨架: 翻月头 + 星期头 + 单月网格
+    assert '<div class="month-nav rp-cal-nav">' in js \
+        and '<span class="m-title rp-cal-title"></span>' in js \
+        and '<div class="bc-week">${WEEK.map(w => `<span>${w}</span>`).join("")}</div>' in js \
+        and '<div class="rp-cal-grid"></div>' in js
+    # 月前补空格 (blank 占格), 选中日 on 态跟 pick 走 (翻月不清 pick)
+    assert '<div class="rp-cal-day blank"></div>' in js \
+        and 'class="rp-cal-day${date === pick ? " on" : ""}" data-date="${date}"' in js
+    # 底栏 [取消|确定]: 确定才回值, 取消/蒙层/x 只收
+    assert '<button type="button" class="ghost" data-a="x">取消</button>' in js \
+        and '<button type="button" class="main" data-a="ok">确定</button>' in js \
+        and 'if (b.dataset.a === "ok") onPick(pick);' in js
+    # 翻月: rp-prev/rp-next ±1 月重铺
+    assert 'mon = monthAdd(mon, b.classList.contains("rp-prev") ? -1 : 1); draw();' in js
+    # 调用口: 全部档的起/止钮 (标题随端点换)
+    assert 'openRangeCal(pane, { title: d.dataset.end === "from" ? "起始日期" : "结束日期",' in js
+    # 段名两副: 选择器行 repSegLabel (短) / 段头 repSegText (长)
+    assert "function repSegLabel(st)" in js and "function repSegText(st)" in js
+    assert 'if (st.mode === "year") return `${new Date().getFullYear() - st.shift}年`;' in js
+    assert 'if (st.gran === "day") return `${from.replaceAll("-", "/")}`;' in js \
+        and 'if (st.gran === "week") return `${mdShort(from)}~${mdShort(to)}`;' in js
+    assert 'const q = Math.floor(pdate(from).getMonth() / 3) + 1;' in js \
+        and 'return `${pdate(from).getFullYear()}年第${q}季度`;' in js
+    # 日历网格 CSS: 7 列等分, 选中日橘底
+    grid = css.split(".push-pane .rp-cal-grid {")[1].split("}")[0]
+    assert "repeat(7, 1fr)" in grid
+    on = css.split(".push-pane .rp-cal-day.on {")[1].split("}")[0]
+    assert "background: var(--accent);" in on

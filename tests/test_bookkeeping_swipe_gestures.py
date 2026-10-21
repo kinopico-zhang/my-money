@@ -1,9 +1,9 @@
-"""横滑手势测试 (1.15.0, 10-10 用户点名「筛选的两个界面, 左右滑动要可以切换.
-另外, 所有的左滑右划, 包括日历, 所有的空间. 滑动一定要跟手, 并且可以通过
-手势取消」): 筛选两页并进原生滚动分页器 (scroll-snap — 跟手/弹回系统自带),
-日历改三网格轨道跟手拖拽 (影子月两翼候场, 过 1/3 或甩劲才换月, 拖回一半
-弹回, 封顶橡皮筋), 推入层返回本就是跟手拖拽 — 后者只作巡检钉。报表大类/
-小类的横滑分页 10-15 退役 (用户点名改卡题下拉菜单切换), 不在此列。"""
+"""横滑手势测试 (1.15.0 手势军令, 2.0 报表推倒重写后重整): 手势驱动的硬规矩
+不变 — 推入层返回 = 指针拖拽跟手 (过 1/4 或甩劲才收), 断触根治三件套 (pan-x
+放行/单向滚动器掐横向橡皮筋/触摸看门认领右向) 全数在岗; 1.15.0 的两处自研
+跟手件随版面退役 (防回魂钉): 筛选两页分页器 (flt-pager) → 弹层 + 选择页,
+报表日历三网格拖轨 (rc-track) → openRangeCal 单月弹层 ‹ › 翻月, 大月份水印
+(rc-month-bg) 一并退役。"""
 from pathlib import Path
 
 _BASE = Path(__file__).parent.parent / "app" / "bookkeeping" / "static"
@@ -13,74 +13,12 @@ def _static(name: str) -> str:
     return (_BASE / name).read_text(encoding="utf-8")
 
 
-def test_flt_pager_swipe_between_pages():
-    """筛选两页横滑: 类别/标签两页常驻一副分页器, 原生滚动 + scroll-snap —
-    跟手、松手没滑到位自动弹回 (手势可取消); 页签点了平滑滚过去, 滑到哪页
-    页签亮到哪页 — 状态唯一事实源是分页器位置; 两页纵向各自滚 (类别树翻得
-    深不带进标签页), 弹框身不再纵滚。"""
-    js = _static("bookkeeping-stats.js")
-    css = _static("css/bookkeeping-panes.css")
-    assert 'id="flt-pager"' in js and 'class="flt-page" id="flt-page-cat"' in js \
-        and 'class="flt-page" id="flt-page-tag"' in js
-    assert "const fltStride = () => Math.max(1, fltPager.children[1].offsetLeft" in js \
-        and "Math.round(fltPager.scrollLeft / fltStride())" in js   # 滑到哪页页签亮到哪页
-    assert 'behavior: "smooth"' in js          # 页签点了平滑滚过去
-    assert ".push-pane .flt-pager {" in css and ".push-pane .flt-page {" in css \
-        and "scroll-snap-type: x mandatory" in css \
-        and ".push-pane #flt-body { display: flex; flex-direction: column;" in css
-
-
-def test_calendar_drag_follows_finger():
-    """日历跟手划月: 三张月格并卧一条轨道 (当前月居中, 上/下月影子候场),
-    拖拽整条轨道横移 — 手就是动画; 锁定锥判过才接管 (短/斜不算划, 点日子
-    照旧), 锁定那刻才抓指针 (抓早了日期钮收不到 click); 松手过了 1/3 或带
-    甩劲才换月, 拖回弹回 = 手势取消; 本月封顶往左只给橡皮筋的份; 换月走
-    calJump(…, true) 拖拽已演完, 不再放滑入动画。"""
-    js = _static("bookkeeping-stats.js")
-    css = _static("css/bookkeeping-panes.css")
-    assert 'id="rc-track"' in js and 'id="rc-pm"' in js and 'id="rc-nm"' in js
-    assert "const gridOf = (y, m) =>" in js   # 单张月格拆出: 三张同款恒 6 行
-    assert 'q("#rc-pm").innerHTML = gridOf(' in js \
-        and 'q("#rc-nm").innerHTML = gridOf(' in js
-    assert "calTrack.setPointerCapture(ev.pointerId);" in js \
-        and 'calTrack.style.transition = "none";' in js   # 拖拽期间不吃过渡
-    assert "Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(dy) * 2" in js   # 锁定锥
-    assert 'calTrack.style.transform = `translateX(' in js   # 跟手: 手就是动画
-    assert "dx * 0.3" in js                   # 封顶橡皮筋 (跟手到头, 松手必弹回)
-    assert "const flick = performance.now() - d.t < 180 && Math.abs(dx) > 30;" in js
-    assert "Math.abs(dx) > w / 3 || flick" in js   # 过 1/3 或甩劲才换月
-    assert "calJump(t.getFullYear(), t.getMonth() + 1, true);" in js
-    assert "function calJump(y, m, still)" in js and "if (same || still) return;" in js
-    assert "calSwallow" in js and "calBusy" in js    # 吞尾随 click / 动画期不接新手势
-    assert ".push-pane .rc-clip {" in css and ".push-pane .rc-track {" in css \
-        and ".push-pane .rc-ghost {" in css and "will-change: transform;" in css
-    # 10-19 抖动修 (用户报「日历左右滑动, 结束的时候会抖动一下」, 无头浏览器
-    # 逐帧采样实锤): ① 落位值得是整串合法 transform — 早先 calSettle 光塞
-    # "357px" (裸长度), CSSOM 当非法声明整个拒收: transform 原地不动、过渡
-    # 根本不起, 轨道愣 250ms 后被换月钟一把拽回 0 = 松手先定住再猛跳一下;
-    # ② 换月落地改等 transitionend 真到站 — 定时器按点开火, 过渡要等下一帧
-    # 提交才起跑, 主线程一忙还能落后上百毫秒, 掐点换内容末尾又是一记瞬跳;
-    # 定时器降级当兜底 (框被关掉过渡被掐, 月也得照换 busy 也得照解)
-    assert "calTrack.style.transform = `translateX(${px}px)`;" in js   # 整串合法值
-    assert "calSettle(goNext ? -w : w)" in js and "calSettle(0)" in js
-    assert "calSettle(goNext ? `${-w}px` : `${w}px`)" not in js   # 裸长度 = 非法
-    assert 'calTrack.addEventListener("transitionend", onEnd);' in js \
-        and 'ev.target === calTrack && ev.propertyName === "transform"' in js \
-        and "calTrack.removeEventListener(\"transitionend\", onEnd);" in js \
-        and "setTimeout(land, 400)" in js and "let landed = false;" in js
-    assert "}, 250);" not in js   # 掐点换月的旧定时器退役 (只剩 transitionend + 兜底)
-
-
 def test_existing_swipes_stay_gesture_driven():
-    """大盘巡检: 筛选弹框两页 = 原生滚动 + snap (跟手/弹回天生就有);
-    推入层返回 = 指针拖拽跟手 (过 1/4 或甩劲才收) — 这两处已是手势驱动,
-    钉住别回退成「先划够数再放动画」的旧做法。报表大类/小类的横滑分页
-    10-15 退役 (切换收进卡题下拉菜单), 不再在此巡检。"""
-    js = _static("bookkeeping-stats.js")
+    """大盘巡检: 推入层返回 = 指针拖拽跟手 (锁定锥判过才接管, 过 1/4 或甩劲
+    才收, 否则弹回) — 已是手势驱动, 钉住别回退成「先划够数再放动画」的旧做
+    法; 账单日历翻月 = ‹ › 钮 + 方向滑入动画 (重放式 class, 拖轨退役)。"""
     push = _static("bookkeeping-push.js")
     css = _static("css/bookkeeping-panes.css")
-    assert "Math.round(fltPager.scrollLeft / fltStride())" in js \
-        and "scroll-snap-type: x mandatory" in css
     assert "setPointerCapture" in push and 'pane.style.transition = "none";' in push \
         and "dx <= width / 4 && !flick" in push
     # 断触根治 (2026-10-17 用户报「右划/边缘返回总被断触取消, my-music 没
@@ -89,15 +27,14 @@ def test_existing_swipes_stay_gesture_driven():
     # 拒掉横向平移, iOS 认出横移就地 pointercancel, 手势跟到一半被掐死;
     # ② 层内纵向滚动器全配 overflow-x: hidden — 只写 overflow-y 时 x 按
     # auto 算, iOS 给单向滚动器也配横向橡皮筋, 橡皮筋一接管横拖同样掐
-    # (版面身 gran-view/弹框身 bs-body/图标栅格 cm-icons/筛选两页
-    # flt-page); ③ 判横收 45° 一把尺 (10-09 的 63° 边缘锥是误诊 — 锥比
-    # 浏览器轴向锁宽, 抢到的斜划全被判回竖滚)。筛选器自己明写 pan-x
-    # pan-y (原生 snap 平移要链上放行), 图片禁拖影
+    # (层滚动本体/弹框身 bs-body/图标栅格 cm-icons); ③ 判横收 45° 一把尺
+    # (10-09 的 63° 边缘锥是误诊 — 锥比浏览器轴向锁宽, 抢到的斜划全被判回
+    # 竖滚)。图片禁拖影
     assert "touch-action: pan-x pan-y;" in css \
-        and "竖滚留给层内滚动器" not in css \
         and "horizontal = dx > 0 && Math.abs(dx) > Math.abs(dy);" in push \
         and "const edge = startX <= 28;" not in push
-    for blk in (".gran-view {", ".bk-sheet .bs-body {", ".cm-icons {", ".flt-page {"):
+    for blk in (".push-pane .pane-scroll {", ".push-pane .bk-sheet .bs-body {",
+                ".push-pane .cm-icons {"):
         body = css.split(blk, 1)[1].split("}", 1)[0]
         assert "overflow-x: hidden" in body, f"{blk} 没掐横向橡皮筋"
     assert ".push-pane img { -webkit-user-drag: none; }" in css \
@@ -112,22 +49,31 @@ def test_existing_swipes_stay_gesture_driven():
         and "if (guardRight) { event.preventDefault(); return; }" in push \
         and "guardRight = dx > 0 && Math.abs(dx) > Math.abs(dy);" in push \
         and "Math.abs(dx) < 6 && Math.abs(dy) < 6" in push \
-        and 'event.target.closest("#cat-modal, .bk-sheet")' in push
+        and 'event.target.closest("#cat-modal, .bk-sheet, .rp-gmenu")' in push
+    # 弹框/粒度菜单上起手不拖层: 2.0 的 rp-gmenu 也入列 (菜单浮层自己收)
 
 
-def test_calendar_month_watermark():
-    """大月份水印 (10-11 用户点名「当月的时间, 放大占满整个日历, 放在日期的
-    下面, 日期都是半透明的, 透过日期可以按到当前月份. 月份格式 yyyy/mm」):
-    每张月格自带一枚 yyyy/mm 水印垫在日期底下 — z-index: -1 沉底 (轨道
-    will-change 自成层叠上下文, 负一沉不穿卡面), 划月时跟着各自月份走;
-    日期半透明透出月份, 选中两头/今日留重一档; 小字年月行与两点流提示行
-    (选开始/结束日期) 一并退役。"""
+def test_retired_gesture_machinery_stays_gone():
+    """1.15.0 两处自研跟手件随 2.0 版面退役 (防回魂): 筛选两页 = 底部弹层
+    (类别/标签行点进选择页, 无横滑分页 — openFilterSheet); 报表日历 = 单月
+    弹层 openRangeCal (‹ › 翻月重铺, 无三网格拖轨/无跟手橡皮筋/无大月份水
+    印); 自研 scroll-snap/拖轨/换月钟机器全部退役 — 手势驱动只剩推入层返回
+    与行左滑删除两处 (都有专门测试)。"""
     js = _static("bookkeeping-stats.js")
     css = _static("css/bookkeeping-panes.css")
-    assert '<div class="rc-month-bg" aria-hidden="true">${y}/${pad(m)}</div>' in js
-    assert 'id="rc-month"' not in js and ".push-pane .rc-month {" not in css   # 小字年月行退役
-    assert "rc-hint" not in js and ".rc-hint" not in css and "选结束日期" not in js
-    assert "z-index: -1;" in css and "rgba(51,51,51,.08)" in css \
-        and "pointer-events: none;" in css      # 沉底 + 不挡点按 (按到的还是日期)
-    assert ".rc-d { opacity: .55; }" in css and "font-weight: 700; opacity: .85; }" in css \
-        and ".rc-d.today:not(.sel) { box-shadow: inset 0 0 0 1.5px var(--ink-3);" in css
+    # 筛选分页器 (flt-*) 退役
+    for gone in ("flt-pager", "flt-page", "fltStride", "scroll-snap"):
+        assert gone not in js, f"旧筛选分页器 {gone} 回魂了"
+    for gone in (".flt-pager", ".flt-page", "scroll-snap"):
+        assert gone not in css, f"旧筛选分页版面 {gone} 回魂了"
+    # 报表日历拖轨 (rc-*) 退役: 三网格轨道/影子月/水印全拆
+    for gone in ("rc-track", "rc-pm", "rc-nm", "rc-ghost", "rc-clip",
+                 "rc-month-bg", "calJump", "calSettle", "calSwallow", "calBusy",
+                 "gridOf"):
+        assert gone not in js, f"旧日历拖轨机器 {gone} 回魂了"
+    for gone in (".rc-track", ".rc-ghost", ".rc-clip", ".rc-month-bg", ".rc-d"):
+        assert gone not in css, f"旧日历拖轨版面 {gone} 回魂了"
+    # 2.0 报表日历的替代件在岗 (钉在 gran_menu 的 openRangeCal): 单月网格 +
+    # ‹ › 翻月, 无拖轨; 翻月滑入动画只在账单日历 (bc-grid, 钉在 ledger)
+    assert "function openRangeCal(pane, opts, onPick)" in js \
+        and "cal-in-l" not in js

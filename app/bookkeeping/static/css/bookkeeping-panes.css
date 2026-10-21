@@ -1,9 +1,10 @@
-/* bookkeeping-panes — 记账页推入层 (设置/统计/类别管理/更新日志)。1.8.0 起
-   四张子页不再是独立网页, 改照 my-music 二级页的样式住进层里: 从右滑入盖住
-   主页, 右划 (触屏) / 右拖 (键鼠) / Esc 返回; 规则一律收在 .push-pane 下 —
-   主页自己的类名不进层 (amount-pad 的 .k / sync-strip 的 .dot), 层里的
-   类名也不漏出去 (四张子页的样式拆并于此, 那四份随页面退役)。
-   tokens 同源 bookkeeping-page.css (同一文档装着, 不再各带一份)。 */
+/* bookkeeping-panes — 记账页推入层 (报表族/明细/我的/类别管理/标签/周期账/
+   更新日志)。子页照 my-music 二级页的样式住进层里: 从右滑入盖住主页, 右划
+   (触屏) / 右拖 (键鼠) / Esc 返回; 规则一律收在 .push-pane 下 — 主页自己
+   的类名不进层 (amount-pad 的 .k / sync-strip 的 .dot), 层里的类名也不漏
+   出去。tokens 同源 bookkeeping-page.css (同一文档装着, 不再各带一份)。
+   2.0 批次 4: 报表族 (rp-*) 与明细层 (lg-*) 的头部件/弹框/批量行两边共用,
+   规则不钉视图 — 同一个类名在哪层都长一样。 */
 
 /* ---------- 层壳 (my-music music-push-panes.css 同一副) ---------- */
 #push-stack { position: fixed; inset: 0; z-index: 65; pointer-events: none; }
@@ -52,24 +53,21 @@
   padding: calc(env(safe-area-inset-top, 0px) + 14px) 16px
            calc(env(safe-area-inset-bottom) + var(--tab-h) + 24px);
 }
-/* tab 根层 (报表/我的) 内容上沿 (1.15.0): 钉 --content-top — 与
-   my-music/my-tesla 根页同一条线 (安全区+36 / 独立模式磨砂带底沿);
-   层级层照旧 env+14, 那是页顶大标题的顶衬, 根层没标题, 沿用它会让
-   内容钻进模糊带 (2026-10-08 用户报)。2.0 设置根层改名 mine (批次 4 重排)。
-   明细/账单日历 (批次 3) 虽是层级层, 顶上没大标题 (chips 行/月头步进器
-   就是控件) — 同样钉 --content-top, 独立模式别让控件钻带 */
+/* 顶上没大标题的层 (2.0 报表族全员 + 明细/账单日历): 内容上沿钉
+   --content-top (浏览器 = 安全区+36 / 独立模式 = 带底沿) — chips 行/
+   步进器/日期标题就是页面第一件, 别让它钻进模糊带 (2.0 报表推倒重写后
+   顶部长条随页滚, 不再钉顶); 有 .pane-title 的层 (选择页/回收站/类别
+   管理/更新日志) 照旧 env+14 + 标题自衬 22 — 落的是同一条线 */
 .push-pane[data-view="stats"] .pane-scroll,
 .push-pane[data-view="mine"] .pane-scroll,
 .push-pane[data-view="ledger"] .pane-scroll,
-.push-pane[data-view="bill-cal"] .pane-scroll {
+.push-pane[data-view="bill-cal"] .pane-scroll,
+.push-pane[data-view="cat-trend"] .pane-scroll,
+.push-pane[data-view="flow-month"] .pane-scroll,
+.push-pane[data-view="cat-bill"] .pane-scroll,
+.push-pane[data-view="day-bill"] .pane-scroll {
   padding-top: var(--content-top);
 }
-/* 报表页顶大标题 (10-19 用户点名「标题放在最上面, 不要进浏览器的模糊区
-   域」): 根层内容上沿本就钉在 --content-top (浏览器 = 安全区+36 / 独立
-   模式 = 80 带底沿, 10-19 标定尺实测后从 96 收上来), 大标题自带的 22px 顶衬清零 — 文字直接落在这条
-   线上, 与层级层大标题 (env+14 + 自衬 22) 同一条线, 怎么换形态也不越带;
-   标题随层壳钉住 (版面身才滚), 最上面永远有它 */
-.push-pane[data-view="stats"] .pane-title { padding-top: 0; }
 /* 页顶大标题 (my-music .pane-title 同款, iOS 设置式): 随内容一起滚走;
    1.14.0 起左边让出 46px 给常驻返回钮 (每层左上角一枚) */
 .push-pane .pane-title {
@@ -80,9 +78,9 @@
    全局右划收回 (键鼠 Esc) — 怎么来怎么回去, 左上角那枚钮连样式一起拆干净 */
 
 /* ---------- 通用件: 卡片行 / 加载态 / 重试 ---------- */
-.push-pane .card { background: var(--surface); border: 1px solid var(--hairline);
-                   border-radius: 14px; overflow: hidden; margin-bottom: 14px; }
-                   /* 平贴黑底的卡不投影, 发丝线描边 (my-music 全仓规矩) */
+.push-pane .card { background: var(--surface); border-radius: 14px;
+                     overflow: hidden; margin-bottom: 14px; }
+                     /* 白卡平贴灰底: 不投影不加边 (挖财口径, 亮色令牌定案) */
 .push-pane .row { display: flex; align-items: center; gap: 10px;
                   padding: 14px; font-size: 15px; color: var(--ink-1); }
 .push-pane .row + .row { border-top: 1px solid var(--hairline); }
@@ -111,8 +109,8 @@
 }
 
 /* ---------- 更新日志 (层内视图; 版本卡与退役前同款) ---------- */
-.push-pane .cl-entries { background: var(--surface); border: 1px solid var(--hairline);
-                         border-radius: 14px; overflow: hidden; margin-bottom: 14px; }
+.push-pane .cl-entries { background: var(--surface); border-radius: 14px;
+                           overflow: hidden; margin-bottom: 14px; }
 .push-pane .cl-entries .ver { padding: 12px 14px; }
 .push-pane .cl-entries .ver + .ver { border-top: 1px solid var(--hairline); }
 .push-pane .cl-entries .v-head { display: flex; align-items: baseline;
@@ -140,27 +138,18 @@
 .push-pane .cl-entries .k-fix { color: #1E9E58; background: rgba(50,181,114,.16); }
 .push-pane .cl-entries .t { flex: 1; min-width: 0; }
 
-/* ---------- 统计 (1.14.0 大改: 时间范围/筛选/大小类两档/圆环+条形榜) ---------- */
-.push-pane .card-t { padding: 13px 14px 4px; font-size: 17px;
-                     font-weight: 650; color: var(--ink-1); }
+/* ---------- 报表族 (2.0 批次 4a, 挖财报表页/类别趋势/类别账单/当日账单/
+   逐月流向/选择页/回收站): 顶部长条随页滚 — chips [全部|年|月|更多] +
+   选择器行 (全部 = 起止双日期钮, 其余 = ‹ 段 › 步进) + 右缘高级筛选钮 +
+   维度 tab; 段纵叠 = 白卡 (段头两行 + 方块钮 + 图 + 排行)。rp-* 不钉在
+   .rp-head 下 — 明细层 (批次 4b) 在 .lg-head 里复用同一副头部件 ---------- */
 .push-pane .empty { padding: 22px 14px 26px; text-align: center;
                     color: var(--bg-ink); font-size: 13px; }
-.push-pane .src-note { text-align: center; color: var(--bg-ink); font-size: 11.5px;
-                       padding: 2px 0 6px; }
-/* 时间快捷段: flex-wrap 换行, 不做横向滚动 — 横滚区与层的右划返回手势打架
-   (层上起手就是横向, 一滚一划分不了家) */
-/* 顶上控件 (2026-10-09 用户点名「全部/年/季…都收到子菜单里」): 范围六枚
-   收进时间范围弹层 (与日历同框), 顶上只剩一行 — 标题导航 (点时间标题弹
-   时间范围, 恒报起止日期) 靠左, 漏斗守右上角 (2026-10-10 用户点名); 标题
-   长短随档走, 靠左钉住不晃。箭头是 svg — 文字 ‹ › 的字形重心天生偏上,
-   svg 块化后 flex 居中就是真居中 */
-.push-pane .stats-tools .flt-btn { flex: none; }
-.push-pane .stats-tools { display: flex; align-items: center; gap: 10px;
-                          margin-bottom: 12px; }
+                    /* 空态 (标签/周期账清单) */
+/* ‹ 段 › 步进器 (报表/明细的口径段 + 类别趋势/流向/日历选日的月段): 两枚
+   圆钮夹段标签; 步数只往过去 — 最新段 › 禁用 (未来没账) */
 .push-pane .month-nav { display: flex; align-items: center;
                         justify-content: center; gap: 18px; }
-.push-pane .stats-tools .month-nav { flex: 1; justify-content: flex-start; }
-                                        /* 标题靠左, 行尾留给漏斗 */
 .push-pane .month-nav button {
   width: 34px; height: 34px; border-radius: 50%;
   background: var(--surface-2); color: var(--ink-1);
@@ -168,169 +157,298 @@
 }
 .push-pane .month-nav button svg { width: 16px; height: 16px; display: block; }
 .push-pane .month-nav button:active { background: var(--press); }
-.push-pane .month-nav button:disabled { opacity: .35; }  /* 封顶现在 (未来没账) */
+.push-pane .month-nav button:disabled { opacity: .35; }
 .push-pane .m-title { min-width: 96px; text-align: center; font-size: 17px;
                       font-weight: 650; font-variant-numeric: tabular-nums;
                       overflow: hidden; text-overflow: ellipsis;
                       white-space: nowrap; }
-/* 时间标题钮 (2026-10-09): 点开时间范围弹层 — 光杆文字 + 小尖角, 不做
-   圆底 (与两侧的翻段圆钮分得出谁是标题谁是钮) */
-.push-pane .month-nav .m-btn {
-  width: auto; height: auto; min-width: 96px; padding: 6px 10px;
-  border-radius: 12px; background: none;
-  display: flex; align-items: center; justify-content: center; gap: 3px;
-}
-.push-pane .month-nav .m-btn:active { background: var(--press); }
-.push-pane .month-nav .m-btn .m-car { width: 13px; height: 13px;
-                                      color: var(--ink-3); display: block; }
-/* 筛选钮: 光杆漏斗 + 徽记 (选中的条件数, 0 个不亮), 行尾常驻 (relative
-   只为托住徽记) */
-.push-pane .flt-btn {
-  position: relative;
+.push-pane .rp-head { margin-bottom: 4px; }
+.push-pane .rp-bar { display: flex; align-items: center; gap: 10px;
+                     margin-bottom: 10px; }
+.push-pane .rp-sel { display: flex; align-items: center; gap: 10px; }
+.push-pane .rp-sel-in { flex: 1; min-width: 0; }
+.push-pane .rp-step { justify-content: flex-start; }   /* 头里的步进器靠左 */
+/* 全部档 = 起止两枚日期钮 (点开日历选), 中间 ~ 分隔 */
+.push-pane .rp-dates { display: flex; align-items: center; gap: 6px;
+                       font-size: 15px; color: var(--ink-3);
+                       font-variant-numeric: tabular-nums; }
+.push-pane .rp-date { padding: 6px 9px; border-radius: 10px; font-size: 15px;
+                      font-weight: 600; color: var(--ink-1); }
+.push-pane .rp-date:active { background: var(--press); }
+/* 高级筛选钮: 光杆漏斗 + 角标 (活着的筛选项数, 无筛选不亮) */
+.push-pane .rp-flt {
+  position: relative; flex: none;
   width: 34px; height: 34px; border-radius: 50%;
   background: var(--surface-2); color: var(--ink-1);
   display: flex; align-items: center; justify-content: center;
 }
-.push-pane .flt-btn:active { background: var(--press); }
-.push-pane .flt-btn svg { width: 14px; height: 14px; display: block; }
-.push-pane .flt-btn .flt-n {
+.push-pane .rp-flt:active { background: var(--press); }
+.push-pane .rp-flt svg { width: 15px; height: 15px; display: block; }
+.push-pane .rp-flt-n {
   position: absolute; top: -4px; right: -4px;
   min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px;
   background: var(--accent); color: var(--accent-ink);
-  font-size: 10.5px; font-weight: 700;
+  font-size: 10.5px; font-weight: 700; font-style: normal;
   display: flex; align-items: center; justify-content: center;
   font-variant-numeric: tabular-nums;
 }
-/* 药丸分段器 (iOS 式) — 时间范围弹层里的档位行 */
-.push-pane .seg { display: flex; width: max-content; margin: 0 auto 14px;
-                  background: var(--surface-2); border-radius: 999px; padding: 3px; }
-.push-pane .seg button { padding: 6px 24px; border-radius: 999px;
-                         font-size: 13.5px; color: var(--ink-2); }
-.push-pane .seg button.on { background: var(--surface-3); color: var(--ink-1);
-                            font-weight: 600; }
-/* 时间范围五枚 (2026-10-09 收进时间范围弹层, 与日历同框; 10-10 收口成
-   全部/年/季/月/周): 弹层身里五等分一排; 快捷档静态高亮 (草稿在框里攒
-   着, 确定 才生效) */
-.push-pane .bk-sheet .rg-seg { width: 100%; margin: 12px 0 4px; }
-.push-pane .bk-sheet .rg-seg button { flex: 1; padding: 6px 0; }
-/* 筛选两页签 (10-10 用户点名: 类别/标签分两页): 与范围弹层的档位行同一副
-   药丸长相 — 弹层身里两等分一排 */
-.push-pane .bk-sheet .flt-seg { width: 100%; margin: 12px 0 4px; }
-.push-pane .bk-sheet .flt-seg button { flex: 1; padding: 6px 0; }
-/* 大类/小类切换 (1.15.0): 10-10 药丸开关试了一天又撤, 10-15 横滑分页也退
-   役 (用户点名「左上角的标题可点, 展开下拉菜单选视图」) — 版面单页常驻,
-   切视图只换内容不换容器 */
-/* 报表层列布局 (1.15.0): 层身不再纵滚, 头两行钉住; 版面身吃满余下高度自己
-   滚 — 翻范围/改筛选只填卡片内容, 版面身的 scrollTop 原样保留 */
-.push-pane[data-view="stats"] .pane-scroll {
-  display: flex; flex-direction: column; overflow: hidden;
-  /* 底衬退役 (2026-10-09 用户报「下面有一个黑边」): 版面身钉在层身里,
-     80px 底衬常露一条黑带 — 清 tab 栏的垫底挪进版面身 (滚到尾才见) */
-  padding-bottom: 10px;
+/* 维度 tab (趋势/大类/小类/标签): 等分文字 tab, 激活 = 深字 + 橘杠压线 */
+.push-pane .rp-tabs { display: flex; border-bottom: 1px solid var(--hairline);
+                      margin-bottom: 12px; }
+.push-pane .rp-tabs button {
+  flex: 1; position: relative; padding: 7px 0 9px;
+  font-size: 14px; color: var(--ink-2);
 }
-.push-pane .gran-view {
-  flex: 1; min-height: 0;              /* 吃满层余高, 自己滚 */
-  overflow-y: auto; -webkit-overflow-scrolling: touch;
-  overflow-x: hidden;                  /* 只写 overflow-y 时 x 按 auto 算 — iOS
-                                          给单向滚动器也配横向橡皮筋, 橡皮筋一
-                                          接管横拖就 pointercancel (断触第二元凶) */
-  overscroll-behavior: contain;        /* 页内回弹, 不牵层外 */
-  padding-bottom: calc(env(safe-area-inset-bottom) + var(--tab-h) + 18px);
+.push-pane .rp-tabs button.on { color: var(--ink-1); font-weight: 600; }
+.push-pane .rp-tabs button.on::after {
+  content: ""; position: absolute; left: 22%; right: 22%; bottom: -1px;
+  height: 2.5px; border-radius: 2px; background: var(--accent);
 }
-/* 版面卡: 头行 (标题钮 + 笔数) + 圆环 + 条形榜; 卡题钮化 (10-15) — 光杆
-   文字 + 小尖角 (时间标题 m-btn 同款语感), 两张卡的标题都是同一状态的
-   把手; relative 托住垂下的菜单 */
-.push-pane .board-h { display: flex; align-items: baseline;
-                      justify-content: space-between; padding: 13px 14px 2px;
-                      position: relative; }
-.push-pane .gran-btn { display: inline-flex; align-items: center; gap: 3px;
-                       /* 卡题 padding 从 .card-t 清零, 换成指尖余量: 上下
-                          4px 外扩 + 等量负 margin 抵回 — 基线与行高一寸不动,
-                          点按面却大一圈 (按压提亮也照着大面走) */
-                       padding: 4px 9px 4px 0; margin: -4px 0;
-                       border-radius: 8px; }
-.push-pane .gran-btn:active { background: var(--press); }
-.push-pane .gran-btn .gran-car { width: 13px; height: 13px; color: var(--ink-3);
-                                 display: block;
-                                 transition: transform .22s cubic-bezier(.32,.72,.35,1); }
-.push-pane .gran-btn.on .gran-car { transform: rotate(180deg); }
-.push-pane .board-n { font-size: 11.5px; color: var(--ink-3);
-                      font-variant-numeric: tabular-nums; }
-/* 下拉菜单 (10-15): 从被点那张卡的卡头垂下 (menu 一枚, 开时挪进 board-h);
-   悬浮件破例带投影 — 平贴黑底的卡不投影是卡的规矩, 菜单压在卡上得有深度;
-   当前视图亮蓝 */
-.push-pane .gran-menu {
-  position: absolute; left: 14px; top: calc(100% + 4px); z-index: 30;
-  min-width: 132px; border-radius: 12px; overflow: hidden;
+/* 段卡: 白卡平贴灰底 (挖财口径: 不投影不发丝) */
+.push-pane .rp-sec { background: var(--surface); border-radius: 14px;
+                     overflow: hidden; margin-bottom: 14px; }
+.push-pane .rp-sh { display: flex; align-items: flex-start;
+                    justify-content: space-between; gap: 10px;
+                    padding: 13px 14px 4px; }
+.push-pane .rp-t b { display: block; font-size: 15.5px; font-weight: 650;
+                     color: var(--ink-1); }
+.push-pane .rp-sub { display: block; margin-top: 4px; font-size: 11.5px;
+                     line-height: 1.55; color: var(--ink-3);
+                     font-variant-numeric: tabular-nums; }
+/* 段头方块钮 (40 方井, 挖财 44 方同款): 图表切换/明细/分享 */
+.push-pane .rp-sq { flex: none; display: flex; gap: 6px; padding: 8px 12px 0 0; }
+.push-pane .rp-sq button {
+  width: 40px; height: 40px; border-radius: 12px;
+  background: var(--surface-2); color: var(--ink-2);
+  display: flex; align-items: center; justify-content: center;
+}
+.push-pane .rp-sq button:active { background: var(--press); }
+.push-pane .rp-sq button svg { width: 19px; height: 19px; display: block; }
+/* 「逐月流向」文字钮 (流向段): 与方块钮同一行高 */
+.push-pane .rp-fbtn {
+  flex: none; height: 40px; padding: 0 14px; border-radius: 12px;
+  background: var(--surface-2); color: var(--ink-2);
+  font-size: 12.5px; font-weight: 500;
+}
+.push-pane .rp-fbtn:active { background: var(--press); }
+/* 趋势图 + 游标浮标 (点按落在最近数据点; 拖拽不跟手 — 只认单点) */
+.push-pane .rp-chart { position: relative; padding: 2px 6px 0; }
+.push-pane .rp-chart svg { display: block; width: 100%; }
+.push-pane .rp-tip {
+  position: absolute; top: 4px; left: 0; z-index: 2;
+  max-width: 60%; padding: 3px 9px; border-radius: 8px;
+  background: var(--surface-2); text-align: center; pointer-events: none;
+}
+.push-pane .rp-tip i { display: block; font-style: normal; font-size: 10px;
+                       color: var(--ink-2); }
+.push-pane .rp-tip b { display: block; font-size: 12.5px; font-weight: 650;
+                       color: var(--ink-1); font-variant-numeric: tabular-nums; }
+/* 饼图 (静态, 挖财饼无交互): 环带白缝 + 环心两行 (pc-l/pc-v 是 svg text) */
+.push-pane .rp-pie svg { display: block; width: min(78%, 300px); margin: 0 auto; }
+.push-pane .pc-l { fill: var(--ink-2); font-size: 11px; }
+.push-pane .pc-v { fill: var(--ink-1); font-size: 17px; font-weight: 650;
+                   font-variant-numeric: tabular-nums; }
+/* 轴标 (trendSvg 的 y 刻度/x 刻度) */
+.push-pane .ax { fill: var(--ink-2); font-size: 9.5px;
+                 font-variant-numeric: tabular-nums; }
+/* 双流向箱 (桑基式): 两箱并排 (窄屏叠) — 箱内文字按 340 视宽配的号,
+   minmax 170 保窄屏单列不缩字 */
+.push-pane .rp-flows { display: grid; gap: 10px; padding: 8px 12px 12px;
+                       grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+.push-pane .rp-fbox { background: var(--surface-2); border-radius: 12px;
+                      padding: 8px 6px 2px; min-width: 0; }
+.push-pane .rp-fbox-t { padding: 0 8px 4px; font-size: 11.5px; color: var(--ink-2); }
+.push-pane .rp-fbox svg { display: block; width: 100%; }
+.push-pane .rp-fbox-empty { padding: 34px 0 40px; text-align: center;
+                            font-size: 12px; color: var(--ink-3); }
+.push-pane .fb-n { fill: var(--ink-1); font-size: 9.5px; }
+.push-pane .fb-v { fill: var(--ink-2); font-size: 9px;
+                   font-variant-numeric: tabular-nums; }
+/* 排行 (裹在 .rp-ranks 里 — 展开器就地重铺按它摸排行区): 默认 3 行 +
+   点击展开/收起 (rp-xp), ≤3 行无折叠器; 行 = 名|金额|笔数|占比 */
+.push-pane .rp-ranks { padding: 2px 0 6px; }
+.push-pane .rp-ranks-e { padding: 20px 14px; text-align: center;
+                         font-size: 12.5px; color: var(--bg-ink); }
+.push-pane .rp-rank { display: flex; align-items: baseline; gap: 8px;
+                      width: 100%; padding: 9px 14px; text-align: left; }
+.push-pane .rp-rank:active { background: var(--press); }
+.push-pane .rk-nm { flex: 1; min-width: 0; font-size: 13.5px; color: var(--ink-1);
+                    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.push-pane .rk-a { flex: none; font-size: 13.5px; font-weight: 600;
+                   color: var(--ink-1); font-variant-numeric: tabular-nums; }
+.push-pane .rk-a.neg { color: var(--red); }
+.push-pane .rk-m { flex: none; font-size: 11.5px; color: var(--ink-3);
+                   font-variant-numeric: tabular-nums; }
+.push-pane .rk-p { flex: none; min-width: 46px; text-align: right;
+                   font-size: 11.5px; color: var(--ink-3);
+                   font-variant-numeric: tabular-nums; }
+.push-pane .rp-xp { display: block; width: 100%; padding: 9px 0 11px;
+                    text-align: center; font-size: 12px; color: var(--ink-3); }
+.push-pane .rp-xp:active { color: var(--ink-1); }
+/* 更多粒度菜单 (chips 第 4 槽 / 流向页维度胶囊): 内容区浮出小菜单 */
+.push-pane .rp-gmenu {
+  position: absolute; z-index: 40; min-width: 104px;
+  border-radius: 12px; overflow: hidden;
   background: var(--surface-2); border: 1px solid var(--hairline);
-  box-shadow: 0 8px 24px rgba(0,0,0,.16);
+  box-shadow: 0 8px 24px rgba(0,0,0,.14);
 }
-.push-pane .gran-menu button { display: block; width: 100%; text-align: left;
-                               padding: 9px 16px; font-size: 14px;
+.push-pane .rp-gmenu i { display: block; padding: 8px 14px 4px;
+                         font-style: normal; font-size: 11px; color: var(--ink-3); }
+.push-pane .rp-gmenu button { display: block; width: 100%; text-align: left;
+                              padding: 9px 14px; font-size: 14px; color: var(--ink-2); }
+.push-pane .rp-gmenu button:active { background: var(--press); }
+.push-pane .rp-gmenu button.on { color: var(--accent); font-weight: 600; }
+/* 日历选日 (全部档起止钮): 单月网格 + ‹› 翻月, 单选高亮 */
+.push-pane .rp-cal-nav { padding: 2px 0 4px; }
+.push-pane .rp-cal-grid { display: grid; grid-template-columns: repeat(7, 1fr);
+                          gap: 3px; padding: 2px 0 4px; }
+.push-pane .rp-cal-day { aspect-ratio: 1 / 1; display: flex; align-items: center;
+                         justify-content: center; font-size: 14px; color: var(--ink-1);
+                         border-radius: 10px; font-variant-numeric: tabular-nums; }
+.push-pane .rp-cal-day:active { background: var(--press); }
+.push-pane .rp-cal-day.on { background: var(--accent); color: var(--accent-ink);
+                            font-weight: 700; }
+/* 高级筛选面板行: 类别/标签 (→选择页) + 来源 chips */
+.push-pane .rp-frows { padding: 4px 0; }
+.push-pane .rp-frow { display: flex; align-items: center; gap: 8px;
+                      width: 100%; padding: 11px 2px; text-align: left; }
+.push-pane .rp-frow:active { background: var(--press); }
+.push-pane .rp-frow span { flex: 1; font-size: 14.5px; color: var(--ink-1); }
+.push-pane .rp-frow b { flex: none; font-weight: 400; font-size: 13px;
+                        color: var(--ink-3); }
+.push-pane .rp-frow svg { flex: none; width: 13px; height: 13px; color: var(--ink-3); }
+.push-pane .rp-fsrc { display: flex; align-items: center; gap: 10px;
+                      padding: 8px 2px 6px; }
+.push-pane .rp-fsrc i { flex: 1; font-style: normal; font-size: 14.5px;
+                        color: var(--ink-1); }
+.push-pane .rp-fchips { display: flex; gap: 8px; }
+.push-pane .rp-fchips button { padding: 6px 14px; border-radius: 999px;
+                               background: var(--surface-2); font-size: 12.5px;
                                color: var(--ink-2); }
-.push-pane .gran-menu button:active { background: var(--press); }
-.push-pane .gran-menu button.on { color: var(--accent); font-weight: 600; }
-/* 1.15.0 圆环顶留呼吸 (10-11 用户点名「并状图被标题挡住」): 引标顺着梯子
-   顶到画布上沿, 只隔 4px 贴着卡头 — 顶垫 20px, 引标最高的那行跟标题分得开 */
-.push-pane .donut-box { padding: 20px 0 2px; }
-/* 1.15.0 圆环画布放大 (用户点名「半径太小、宽度也小」): 吃满卡面封顶 440
-   (原 370) — 环本体也加大了 (见 stats.js 双层几何), 宽屏壳 640 不会摊大饼 */
-.push-pane .donut-box svg { display: block; width: min(100%, 440px); margin: 0 auto; }
-.push-pane .dn-total { fill: var(--ink-1); font-size: 17px; font-weight: 650;
+.push-pane .rp-fchips button.on { background: var(--accent); color: var(--accent-ink);
+                                  font-weight: 600; }
+/* 动作面板 (排行行点按) / 确认面板 (批量删除): 无头无脚的动作卡列 */
+.push-pane .rp-act-sheet .bs-panel {
+  background: none; border-top: 0; box-shadow: none;
+  max-width: 420px; padding: 0 12px calc(env(safe-area-inset-bottom) + 8px);
+}
+.push-pane .rp-act-sheet .bs-body { padding: 0; }
+.push-pane .rp-act-t { background: var(--surface); border-radius: 14px;
+                       padding: 14px 10px; text-align: center; font-size: 14.5px;
+                       color: var(--ink-1); margin-bottom: 8px; }
+.push-pane .rp-act { display: block; width: 100%; padding: 13px 0;
+                     text-align: center; font-size: 15.5px; color: var(--ink-1);
+                     background: var(--surface); border-radius: 14px;
+                     margin-bottom: 8px; }
+.push-pane .rp-act:active { background: var(--press); }
+.push-pane .rp-act-x { font-size: 15px; color: var(--ink-3); }
+.push-pane .rp-act-del { color: var(--red); font-weight: 650; }
+/* 分享面板: 隐藏金额 iOS 开关 */
+.push-pane .rp-share-tg { display: flex; align-items: center;
+                          justify-content: space-between; padding: 14px 2px;
+                          font-size: 15px; color: var(--ink-1); }
+.push-pane .rp-sw { position: relative; width: 46px; height: 28px;
+                    border-radius: 999px; background: var(--surface-3);
+                    transition: background .2s; }
+.push-pane .rp-sw i { position: absolute; top: 2px; left: 2px; width: 24px;
+                      height: 24px; border-radius: 50%; background: #fff;
+                      box-shadow: 0 2px 6px rgba(0,0,0,.2);
+                      transition: transform .2s; }
+.push-pane .rp-sw.on { background: var(--accent); }
+.push-pane .rp-sw.on i { transform: translateX(18px); }
+/* 品名胶囊 (类别趋势/逐月流向): 类别选择器, 选后页面原地换装 */
+.push-pane .rp-pill { padding: 8px 18px; border-radius: 999px;
+                      background: var(--surface-2); font-size: 14px;
+                      font-weight: 600; color: var(--ink-1); }
+.push-pane .rp-pill:active { background: var(--press); }
+/* 类别趋势/流向页: 月步进在上让位, 胶囊行 (胶囊左, 方块钮右) 在下 */
+.push-pane .ct-step, .push-pane .fm-step { margin-bottom: 6px; }
+.push-pane .ct-row { display: flex; align-items: center;
+                     justify-content: space-between; gap: 10px;
+                     padding: 6px 0 10px; }
+/* 类别账单页: 大标题 + 副题 + 平铺账目卡 */
+.push-pane .cb-title { font-size: 21px; font-weight: 700; color: var(--ink-1); }
+.push-pane .cb-sub { margin-top: 5px; font-size: 12px; color: var(--ink-3);
+                     font-variant-numeric: tabular-nums; padding-bottom: 4px; }
+.push-pane .cb-list { background: var(--surface); border-radius: 14px;
+                      overflow: hidden; margin-bottom: 14px; }
+.push-pane .cb-empty { text-align: center; color: var(--bg-ink); font-size: 13px;
+                       padding: 40px 0; }
+/* 当日账单页: 日期标题 + 批量管理头 ([全选|批量管理|完成]) */
+.push-pane .db-title { font-size: 21px; font-weight: 700; color: var(--ink-1);
                        font-variant-numeric: tabular-nums; }
-/* 1.15.0 金额给足位数 (不缩万) 后环心可能很长: 按位数降档, 不撑出环心 */
-.push-pane .dn-total.sm { font-size: 13px; }    /* 8~10 字 (¥1234.56 级) */
-.push-pane .dn-total.xs { font-size: 10.5px; }  /* 11 字以上 (¥1234567.89 级) */
-.push-pane .dn-label { fill: var(--ink-3); font-size: 10.5px; }
-/* 1.15.0 折线引标: 线色跟段走 (行内 stroke), 字穿字色不穿段色 */
-.push-pane .dn-lead { fill: none; stroke-width: 1; }
-.push-pane .dn-lbl { fill: var(--ink-2); font-size: 11px; }
-/* 1.15.0 换档进场动画 (用户点名「切换时间要有动画」): 圆环从零扫开、条子
-   从零长出 (行内 animation-delay 按榜位错峰)、折线/标签/合计晚一拍淡入 —
-   renderBoard 每次整片重建, 换一档自动重放一遍。keyframe 只写 from, 落点
-   就是行内/属性的本值 (宽是 inline width, 弧长是 dasharray 属性) */
-@keyframes dn-arc-in { from { stroke-dasharray: 0 100; } }
-@keyframes bar-in { from { width: 0; } }
-@keyframes dn-fade-in { from { opacity: 0; } }
-.push-pane .dn-arc { animation: dn-arc-in .55s cubic-bezier(.25, .1, .25, 1) both; }
-.push-pane .cat-row .bar i { animation: bar-in .5s cubic-bezier(.25, .1, .25, 1) both; }
-.push-pane .dn-lead, .push-pane .dn-lbl, .push-pane .dn-total,
-.push-pane .dn-label { animation: dn-fade-in .35s ease-out .25s both; }
-/* 分类榜: 每行 [图标][三行两列主区], 大类小类同一副行式 (1.15.0 小类页
-   去大类分组 — 平铺, 无组头无缩进) */
-.push-pane .cat-row { display: flex; align-items: center; gap: 11px; padding: 8px 14px;
-                      cursor: pointer; }   /* 1.15.0 行可点: 下钻小类/具体明细 */
-.push-pane .cat-row:active { background: var(--press); }
-.push-pane .cat-ic { flex: none; width: 34px; height: 34px; }
-.push-pane .cat-ic .ci { width: 100%; height: 100%; display: block; color: var(--cc); }
-.push-pane .cat-main { flex: 1; min-width: 0; }
-/* 1.15.0 行内三行两列: 上 类别…金额 / 中 整条分类色条 / 下 笔数…占比。
-   色跟实体走 — 条子吃圆环同色 (行内 inline: 前 7 名槽色, 榜外灰「其他」,
-   收入支出同规), 方向红绿与行首色点都退役 (颜色进了条子) */
-.push-pane .cat-top { display: flex; align-items: baseline; gap: 8px;
-                      margin-bottom: 5px; }
-.push-pane .cat-nm { flex: 1; min-width: 0; font-size: 13.5px; color: var(--ink-1);
-                     overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.push-pane .cat-amt { flex: none; font-size: 13px; font-weight: 600;
-                      color: var(--ink-2); font-variant-numeric: tabular-nums; }
-.push-pane .bar { display: block; height: 6px; border-radius: 3px;
-                  background: var(--surface-2); overflow: hidden; }
-.push-pane .bar i { display: block; height: 100%; border-radius: 3px;
-                    transition: width .3s ease; }   /* 颜色行内 inline: 圆环同色 */
-.push-pane .cat-bot { display: flex; align-items: baseline;
-                      justify-content: space-between; margin-top: 4px; }
-.push-pane .cat-n { flex: none; font-size: 11.5px; font-weight: 400;
-                    color: var(--ink-3); font-variant-numeric: tabular-nums; }
-.push-pane .pct { flex: none; font-size: 11.5px; color: var(--ink-3);
-                  font-variant-numeric: tabular-nums; }
-/* 下钻层 (1.15.0): 标题下的一行小计 (N笔 · ¥合计 + 归属说明) */
-.push-pane .dr-sum { display: flex; align-items: baseline; gap: 8px;
-                     padding: 2px 2px 12px; font-size: 13px; font-weight: 600;
-                     color: var(--ink-2); font-variant-numeric: tabular-nums; }
-.push-pane .dr-sum span { font-size: 11.5px; font-weight: 400; color: var(--ink-3); }
+.push-pane .db-title i { font-style: normal; font-size: 12px; font-weight: 400;
+                         color: var(--ink-3); margin-left: 8px; }
+.push-pane .db-tools { display: flex; align-items: center; gap: 8px;
+                       padding: 8px 0 12px; }
+.push-pane .db-tools > span { flex: 1; text-align: center; font-size: 15px;
+                              font-weight: 600; color: var(--ink-1); }
+.push-pane .db-all, .push-pane .db-done { flex: none; font-size: 14px;
+                                          color: var(--accent); }
+.push-pane .db-batch { margin-left: auto; font-size: 14px; color: var(--accent); }
+/* 批量行 (当日账单/明细层共用): 行首复选框 + 行身 — 不带 .entry (滑删/
+   点改手势不绑, 点行身也不进编辑) */
+.push-pane .db-row { display: flex; align-items: center;
+                     border-bottom: 1px solid var(--hairline); }
+.push-pane .db-row:last-child { border-bottom: 0; }
+/* 行身与 .entry .sw-body 同副内排版 (点/图标/金额横排) — .db-row 不带
+   .entry, 泛用 .sw-body 不够, 这里补全 */
+.push-pane .db-row .sw-body { display: flex; align-items: center; gap: 10px;
+                              padding: 12px 14px; flex: 1; min-width: 0; }
+.push-pane .db-chk { flex: none; width: 24px; height: 24px; margin-left: 12px;
+                     color: var(--ink-3); display: flex; align-items: center;
+                     justify-content: center; }
+.push-pane .db-chk svg { width: 21px; height: 21px; display: block; }
+.push-pane .db-chk.on { color: var(--accent); }
+/* 批量态底栏: 整栏一枚红删除钮 (常态 [日历|记一笔]/[回收站|趋势|记一笔]
+   是 .lg-bar 的图标列, 批量态换副面孔) */
+.push-pane .lg-bar .db-del {
+  flex: 1; display: block; margin: 6px 14px; padding: 11px 0;
+  border-radius: 12px; background: var(--red); color: #fff;
+  font-size: 15px; font-weight: 600;
+}
+.push-pane .lg-bar .db-del:disabled { opacity: .4; }
+/* 选择类别/标签页: 复选行 + 底部 [全选|重置|确定] 自带栏 (own-bar) */
+.push-pane .pk-h { padding: 12px 4px 6px; font-size: 12.5px; color: var(--ink-3); }
+.push-pane .pk-row { display: flex; align-items: center; gap: 10px; width: 100%;
+                     padding: 11px 14px; text-align: left; }
+.push-pane .pk-row:active { background: var(--press); }
+.push-pane .pk-row.pk-sub { padding-left: 46px; }
+.push-pane .pk-chk { flex: none; width: 22px; height: 22px; color: var(--ink-3);
+                     display: flex; align-items: center; justify-content: center; }
+.push-pane .pk-chk svg { width: 20px; height: 20px; display: block; }
+.push-pane .pk-chk.on { color: var(--accent); }
+.push-pane .pk-nm { flex: 1; min-width: 0; font-size: 14.5px; color: var(--ink-1);
+                    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.push-pane .pk-list { padding: 2px 0 calc(env(safe-area-inset-bottom) + 96px); }
+                       /* 底部自带栏 (pk-foot) 是浮层 — 清单垫出栏高的底, 末行别钻栏底 */
+.push-pane .pk-empty { padding: 40px 14px; text-align: center; font-size: 13px;
+                       color: var(--bg-ink); }
+.push-pane .pk-foot {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 3;
+  display: flex; gap: 10px; max-width: 640px; margin: 0 auto;
+  background: var(--surface); border-top: 1px solid var(--hairline);
+  padding: 10px 14px calc(env(safe-area-inset-bottom) + 10px);
+}
+.push-pane .pk-foot button { flex: 1; padding: 10px 0; border-radius: 12px;
+                             font-size: 14px; font-weight: 600; }
+.push-pane .pk-foot .ghost { background: var(--surface-2); color: var(--ink-1); }
+.push-pane .pk-foot .main { background: var(--accent); color: var(--accent-ink); }
+/* 回收站: 墓碑行 + 恢复钮 (行件 .cat-dot/.mid/.l1/.l2/.amt 是明细行共用,
+   规则在明细层段 — 不钉 .entry) */
+.push-pane .rc-list { background: var(--surface); border-radius: 14px;
+                      overflow: hidden; margin-bottom: 14px; }
+.push-pane .rc-row { display: flex; align-items: center; gap: 10px;
+                     padding: 12px 14px; border-bottom: 1px solid var(--hairline); }
+.push-pane .rc-row:last-child { border-bottom: 0; }
+.push-pane .rc-undo { flex: none; padding: 5px 13px; border-radius: 999px;
+                      background: var(--surface-2); color: var(--ink-2);
+                      font-size: 12.5px; }
+.push-pane .rc-undo:active { background: var(--press); }
 
-/* ---------- 层内弹框 (统计的筛选/日历, 1.14.0): 底部上滑卡, 同 #cat-modal
-   的机制 — 层有 transform, fixed 会退化成认层, 不如明写 absolute ---------- */
+/* ---------- 层内弹框 (2.0 报表族的五副: 范围日历/高级筛选/动作面板/分享/
+   确认): 底部上滑卡, 同 #cat-modal 的机制 — 层有 transform, fixed 会退化成
+   认层, 不如明写 absolute; 动作/确认面板不铺头 (rp-act-sheet 段) ---------- */
 .push-pane .bk-sheet { position: absolute; inset: 0; z-index: 5; }
 .push-pane .bk-sheet .bs-mask {
   position: absolute; inset: 0; background: rgba(0,0,0,.55);
@@ -354,7 +472,7 @@
   padding: 8px 0 10px; border-bottom: 1px solid var(--hairline);
 }
 .push-pane .bk-sheet .bs-body { flex: 1; min-height: 0; overflow-y: auto;
-                                overflow-x: hidden;   /* 同 gran-view: 掐横向橡皮筋 */
+                                overflow-x: hidden;   /* 掐横向橡皮筋 (竖滚动器不许横蹭) */
                                 overscroll-behavior-y: contain; padding: 2px 0 8px; }
 .push-pane .bk-sheet .bs-foot { flex: none; display: flex; gap: 10px;
                                 padding-top: 10px; }
@@ -366,80 +484,6 @@
 .push-pane .bk-sheet .bs-foot .main { background: var(--accent);
                                       color: var(--accent-ink); }
 .push-pane .bk-sheet .bs-foot .main:disabled { opacity: .4; }
-/* 筛选两页 (10-10 用户点名): 类别一页 (树) + 标签一页 (复选行), 页签在
-   .flt-seg; bs-sec 只管页身的呼吸边 (10-10 成员节/芯片排随成员维度退役) */
-.push-pane .bs-sec { padding: 12px 0 4px; }
-/* 类别树 (1.15.0 用户点名): 一行 = 复选框 + 图标 + 名字 (+ 行尾展开钮);
-   收入支出同树, 图标颜色分方向; 小类行缩进、默认折叠 */
-.push-pane .ft-row { display: flex; align-items: center; gap: 10px;
-                     padding: 6px 2px; }
-.push-pane .ft-row.sub { padding-left: 32px; }
-.push-pane .ft-chk { flex: none; width: 22px; height: 22px; border-radius: 7px;
-                     background: var(--surface-2); color: transparent;
-                     display: flex; align-items: center; justify-content: center; }
-.push-pane .ft-chk.on { background: var(--accent); color: var(--accent-ink); }
-/* 半选 (部分小类在选): 同选中色, 横杠代勾 — 摘大类里单颗小类后大类落这态,
-   点它一键勾满整类 (2026-10-15 大类勾子类自动勾上配套) */
-.push-pane .ft-chk.some { background: var(--accent); color: var(--accent-ink); }
-.push-pane .ft-chk svg { width: 13px; height: 13px; display: block; }
-.push-pane .ft-ic { flex: none; width: 23px; height: 23px; }
-.push-pane .ft-ic svg { width: 100%; height: 100%; display: block; }
-.push-pane .ft-nm { flex: 1; min-width: 0; font-size: 14.5px; color: var(--ink-1);
-                    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.push-pane .ft-exp { flex: none; width: 28px; height: 28px; border-radius: 50%;
-                     color: var(--ink-3); display: flex; align-items: center;
-                     justify-content: center; }
-.push-pane .ft-exp svg { width: 14px; height: 14px; display: block;
-                         transition: transform .2s; }
-.push-pane .ft-exp.open svg { transform: rotate(90deg); }   /* 摊开: 箭头转正向下 */
-/* 日历: ‹范围› 步进器与范围显示合一 (10-10 定案) — 复用 .month-nav, 当中
-   m-title 恒报段起止 (两头全到年月日), ‹› 按档平移整段 (全部收起, 自定义
-   兼职翻月); 周头 + 7 列格子 (可左右划翻月, 下头一行报年月); 两点选区间;
-   格子恒 6 行 (月尾垫空格) — 换月面板不忽高忽低 (10-10 用户点名) */
-.push-pane .rs-nav { padding: 2px 0; }
-.push-pane .rs-nav .m-title { min-width: 0; font-size: 15px; }   /* 范围字串偏长, 收一号 */
-.push-pane .rc-week { display: grid; grid-template-columns: repeat(7, 1fr);
-                      text-align: center; font-size: 11px; color: var(--ink-3);
-                      padding: 6px 0; }
-.push-pane .rc-grid { display: grid; grid-template-columns: repeat(7, 1fr); position: relative;
-                      gap: 2px; touch-action: pan-y; }   /* 横划翻月归 JS (竖划不拦);
-                                                relative 锚住自家的大月份水印 */
-/* 大月份水印 (10-11 用户点名「当月的时间, 放大占满整个日历, 放在日期的下
-   面, 日期都是半透明的, 透过日期可以按到当前月份. 月份格式 yyyy/mm」): 每
-   张月格一枚, gridOf 里自带 (划月跟着各自的月走)。z-index: -1 沉到日期底
-   下 — 轨道 (will-change) 自成层叠上下文, 负一沉不穿卡面; pointer-events:
-   none, 点按全落在日期上 */
-.push-pane .rc-month-bg {
-  position: absolute; inset: 0; z-index: -1;
-  display: flex; align-items: center; justify-content: center;
-  font-size: 92px; font-weight: 700; letter-spacing: -2px;
-  color: rgba(51,51,51,.08); pointer-events: none;
-  font-variant-numeric: tabular-nums;
-}
-/* 换月滑入 (2026-10-10 用户点名「切换要有动画」): 点档联动/‹› 步进/自定义
-   翻月都走 calJump 挂类 — 往后翻从右进, 往回翻从左进; 只动格子区,
-   步进器/周头不跟 */
-@keyframes cal-in-l { from { transform: translateX(-26px); opacity: 0; } }
-@keyframes cal-in-r { from { transform: translateX(26px); opacity: 0; } }
-.push-pane .rc-grid.cal-l { animation: cal-in-l .26s ease; }
-.push-pane .rc-grid.cal-r { animation: cal-in-r .26s ease; }
-.push-pane .rc-blank { aspect-ratio: 1 / 1; }
-.push-pane .rc-d {
-  aspect-ratio: 1 / 1; display: flex; align-items: center; justify-content: center;
-  font-size: 14px; color: var(--ink-1); border-radius: 10px;
-  font-variant-numeric: tabular-nums;
-}
-.push-pane .rc-d:active { background: var(--press); }
-/* 日期半透明 (10-11 用户点名): 月份水印从底下透出来 — 普通日子 .55, 选中
-   两头/今日留重一档, 选区还一眼认得出; 未来日整枚 .3 (opacity 不叠加) */
-.push-pane .rc-d { opacity: .55; }
-.push-pane .rc-d.fut { opacity: .3; }               /* 未来不可选 (账还没记) */
-.push-pane .rc-d.inr { background: var(--surface-2); }   /* 区间内 */
-.push-pane .rc-d.sel { background: var(--accent); color: var(--accent-ink);
-                       font-weight: 700; opacity: .85; }
-.push-pane .rc-d.today:not(.sel) { box-shadow: inset 0 0 0 1.5px var(--ink-3);
-                                   opacity: .72; }
-
 /* ---------- 类别管理 ---------- */
 .push-pane .msg { padding: 10px 14px; border-radius: 12px; font-size: 13.5px;
                   margin-bottom: 14px; background: rgba(229,72,77,.12); color: var(--red); }
@@ -585,7 +629,7 @@
 /* 图标栅格 (1.11.0 分节): .cm-icons 只是滚动一层, 装若干 .cm-group (小标 +
    自己的栅格) — 550 枚按意义分 19 组, 不分节翻不动 */
 .push-pane .cm-icons { flex: 1; min-height: 120px; overflow-y: auto;
-                       overflow-x: hidden;    /* 同 gran-view: 掐横向橡皮筋 */
+                       overflow-x: hidden;    /* 掐横向橡皮筋 (竖滚动器不许横蹭) */
                        overscroll-behavior-y: contain; padding: 2px; }
 .push-pane .cm-glabel { padding: 12px 2px 6px; font-size: 11.5px;
                         color: var(--ink-3); }
@@ -678,56 +722,14 @@
 .push-pane .cy-sub-line { margin-top: 3px; font-size: 12px; color: var(--ink-3);
                           font-variant-numeric: tabular-nums; }
 
-/* ---------- 报表截图 (10-10 用户点名「报表保存截图, 下载到手机相册」): 海
-   报画在 canvas 里 (bookkeeping-report-shot.js), 预览框与筛选/日历同一副
-   bk-sheet — 图居中满宽 (bs-body 自带左右呼吸边)。长按存图那条小字提示
-   10-11 撤下 (用户点名「长按图片保存去掉」) ---------- */
-.push-pane .shot-img { display: block; width: 100%; border-radius: 12px;
-                       border: 1px solid var(--hairline); }
-
-/* ---------- 筛选两页横滑 (10-10 用户点名「左右滑动要可以切换」): 两页常驻,
-   原生滚动 + scroll-snap: 跟手、松手没滑到位自动弹回 = 手势可取消; 页签钉
-   在顶上不跟滑; 两页纵向各自滚 (类别树翻得深不带进标签页), 弹框身不再纵滚
-   (报表的 gran 横滑分页 10-15 退役后, 这副是仓里仅存的横滑分页器) ---------- */
-.push-pane .flt-pager {
-  flex: 1; min-height: 0;              /* 吃满弹框余高, 页在器里各自滚 */
-  display: flex; gap: 10px;
-  overflow-x: auto; overflow-y: hidden;
-  scroll-snap-type: x mandatory; overscroll-behavior-x: contain;
-  touch-action: pan-x pan-y;           /* 原生 snap 平移要链上放行 pan-x
-                                          (touch-action 是链式约束, 祖辈掐了
-                                          子孙放行也没用 — my-music 分页器
-                                          同款明写) */
-  -webkit-overflow-scrolling: touch;
-}
-.push-pane .flt-page {
-  flex: 0 0 100%; width: 100%; scroll-snap-align: start;
-  overflow-y: auto; -webkit-overflow-scrolling: touch;
-  overflow-x: hidden;                  /* 页只纵滚, 横向归器 (别自己橡皮筋) */
-  overscroll-behavior: contain;        /* 页内回弹, 不牵层外 */
-}
-.push-pane #flt-body { display: flex; flex-direction: column; overflow: hidden; }
-
-/* ---------- 日历跟手划月 (10-10 用户点名「滑动一定要跟手, 并且可以通过手
-   势取消」): 三张月格并卧一条轨道 — 当前月居中, 上/下月两翼影子候场; 划动
-   整条轨道横移 (JS 拖 transform, 手就是动画), 松手过了 1/3 或带甩劲才换月,
-   拖回来弹回 = 手势取消; clip 拦住轨道横溢 (弹框身才能安心纵滚) ---------- */
-.push-pane .rc-clip { overflow: hidden; }
-.push-pane .rc-track { position: relative; touch-action: pan-y; will-change: transform; }
-.push-pane .rc-ghost { position: absolute; top: 0; left: -100%; width: 100%; }
-.push-pane .rc-ghost.next { left: 100%; }
-
-/* ---------- 明细层 (2.0 批次 3): 账目瀑布流从主页整条搬进层里 ----------
-   挖财账单明细版式: chips [全部|年|月] + ‹ › 步进器 + 三统计块 + 月汇总卡
-   + 日组头 (收·支) + 账目行 (行样式从 bookkeeping-page.css 原样迁来, 收进
-   .push-pane 下 — 主页不再有列表); 懒加载只剩往下展开 (单向窗口)。
+/* ---------- 明细层 (2.0 批次 3 → 4b 挖财明细页全量) ----------
+   顶条与报表页同一副共用件 (chips/选择器行/筛选钮 — 规则在报表族段), 三统
+   计块 + 迷你趋势图 (可收起) + 「账单明细」节标 (分组方式/批量管理/组内排
+   序) + 分组列表 (平铺 = 整列一张卡 / 逐日 = 月卡+日组 / 逐月·类别·标签 =
+   组卡); 懒加载只剩往下展开 (单向窗口)。
    底部 [日历|记一笔] 是层自带的栏 (几何贴 #tab-bar), 主栏挂 .own-bar 让位
-   (bookkeeping-push.js updateTabs) */
-.push-pane .lg-tools {
-  display: flex; align-items: center; justify-content: space-between;
-  gap: 10px; margin-bottom: 12px;
-}
-.push-pane .lg-chips {            /* 分段 chips: 页底灰上白卡容器, 选中段白底浮起 */
+   (bookkeeping-push.js updateTabs); 批量态整栏换红删除钮 (.db-del) */
+.push-pane .lg-chips {            /* 分段 chips [全部|年|月|更多]: 页底灰当容器, 选中段白底浮起 (报表页同一副) */
   display: flex; background: var(--surface-3);
   border-radius: 999px; padding: 3px;
 }
@@ -739,7 +741,50 @@
   background: var(--surface); color: var(--ink-1); font-weight: 600;
   box-shadow: 0 2px 6px rgba(0,0,0,.08);   /* 选中段从容器里浮起一线 */
 }
-/* ‹ › 步进器复用 .month-nav (报表范围同款); 全部档没有段可步进, JS 整块收起 */
+/* 头容器: chips 行 + 选择器行 (rp-bar/rp-sel 在报表族段, 两页共用一副) */
+.push-pane .lg-head { margin-bottom: 12px; }
+/* 迷你趋势图 (= 支出折线): 白卡 + 右上收起/展开钮 (收起后卡留一条钮位) */
+.push-pane .lg-mini { position: relative; min-height: 46px;
+                      background: var(--surface); border-radius: 14px;
+                      margin-bottom: 14px; padding: 6px 8px 8px; }
+.push-pane .lg-mini-tg { position: absolute; top: 5px; right: 7px;
+                         width: 34px; height: 34px; border-radius: 10px;
+                         color: var(--ink-3); display: flex; align-items: center;
+                         justify-content: center; }
+.push-pane .lg-mini-tg:active { background: var(--press); }
+.push-pane .lg-mini-tg svg { width: 17px; height: 17px; display: block; }
+.push-pane .lg-mini-ch svg { display: block; width: 100%; }
+/* 节标: 「账单明细」+ 右侧 3 图标; 批量态 = [全选|批量管理|完成] */
+.push-pane .lg-sec { display: flex; align-items: center; gap: 8px;
+                     padding: 2px 4px 10px; }
+.push-pane .lg-sec > b { font-size: 15px; font-weight: 650; color: var(--ink-1); }
+.push-pane .lg-icons { display: flex; gap: 4px; }
+.push-pane .lg-icons button { width: 36px; height: 36px; border-radius: 10px;
+                              color: var(--ink-2); display: flex;
+                              align-items: center; justify-content: center; }
+.push-pane .lg-icons button:active { background: var(--press); }
+.push-pane .lg-icons button svg { width: 18px; height: 18px; display: block; }
+.push-pane .lg-sec-bt { flex: 1; text-align: center; font-size: 15px;
+                        font-weight: 600; color: var(--ink-1); }
+/* 分组卡 (逐月/大类/小类/标签): 组头 (名|净额|收 x 支 y) + 组内条目;
+   组按 |净额| 降序铺 (挖财口径) */
+.push-pane .lg-ghead { display: flex; align-items: baseline; gap: 8px;
+                       padding: 11px 14px 8px; }
+.push-pane .lg-ghead b { flex: 1; min-width: 0; font-size: 14.5px;
+                         font-weight: 650; color: var(--ink-1);
+                         overflow: hidden; text-overflow: ellipsis;
+                         white-space: nowrap; }
+.push-pane .lg-ghead .tot { flex: none; font-size: 14px; font-weight: 600;
+                            font-variant-numeric: tabular-nums; }
+.push-pane .lg-ghead .tot.e { color: var(--red); }
+.push-pane .lg-ghead .tot.i { color: var(--green); }
+.push-pane .lg-ghead .sub { flex: none; font-size: 11.5px; color: var(--ink-3);
+                            font-variant-numeric: tabular-nums; }
+.push-pane .lg-grp { background: var(--surface); border-radius: 14px;
+                     overflow: hidden; margin-bottom: 12px; }
+.push-pane .lg-list.flat-list { background: var(--surface); border-radius: 14px;
+                                overflow: hidden; }
+                                /* 平铺态整列一张卡 (懒加载的分批续在同一卡里, 无缝) */
 .push-pane .lg-stats {             /* 三统计块: 白卡三等分, 发丝线隔开 */
   display: flex; background: var(--surface); border-radius: 14px;
   padding: 12px 0; margin-bottom: 14px;
@@ -764,7 +809,9 @@
 .push-pane .lg-mon .sums { margin-left: auto; display: flex; gap: 12px; }
 .push-pane .lg-mon .e { color: var(--red); }
 .push-pane .lg-mon .i { color: var(--green); }
-/* 日组 + 账目行 (自 bookkeeping-page.css 迁来, 原样收进层里) */
+/* 日组 + 账目行 (批次 3 自 bookkeeping-page.css 迁来): 行件 (.cat-dot/.mid/
+   .l1/.l2/.amt) 不钉在 .entry 下 — 批量行 (.db-row) 与回收站行 (.rc-row)
+   也是同一副行身, 规则共用 */
 .push-pane .day-group { margin-bottom: 14px; }
 .push-pane .day-head {
   display: flex; justify-content: space-between;
@@ -789,27 +836,27 @@
 }
 .push-pane .entry.dragging .sw-body { transition: none; }   /* 拖动中实时跟手 */
 .push-pane .entry:not(.dragging) .sw-body:active::after { opacity: 1; }   /* 按下压暗 (压暗层吃通用 ::after) */
-.push-pane .entry .cat-dot {       /* 类别井: 只管占位与排布 (34 方) — 圆底在 svg 里 */
+.push-pane .cat-dot {            /* 类别井: 只管占位与排布 (34 方) — 圆底在 svg 里 */
   flex: none; width: 34px; height: 34px;
 }
-.push-pane .entry .cat-dot .ci { width: 100%; height: 100%; display: block; }
-.push-pane .entry .mid { flex: 1; min-width: 0; }
-.push-pane .entry .l1 {
+.push-pane .cat-dot .ci { width: 100%; height: 100%; display: block; }
+.push-pane .mid { flex: 1; min-width: 0; }
+.push-pane .l1 {
   font-size: 15px; font-weight: 600; height: 19px; line-height: 19px;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.push-pane .entry .l1 .sub {       /* 备注和标签跟在类别后面: 灰字小一号同一行排完 */
+.push-pane .l1 .sub {            /* 备注和标签跟在类别后面: 灰字小一号同一行排完 */
   font-size: 11.5px; font-weight: 400; color: var(--ink-3);
 }
-.push-pane .entry .l2 {
+.push-pane .l2 {
   font-size: 10.5px; color: var(--ink-3); height: 13px; line-height: 13px; margin-top: 2px;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.push-pane .entry .amt {
+.push-pane .amt {
   flex: none; font-size: 16px; font-weight: 650; font-variant-numeric: tabular-nums;
   color: var(--red);               /* 支出红; 收入 .in 盖绿 */
 }
-.push-pane .entry .amt.in { color: var(--green); }
+.push-pane .amt.in { color: var(--green); }
 .push-pane .lg-more { height: 44px; }   /* 懒加载哨兵: 滚进视野就再展开一段 (观察器盯它) */
 .push-pane .lg-end { text-align: center; color: var(--bg-ink); font-size: 12px; padding: 18px 0 8px; }
 .push-pane .lg-empty { text-align: center; color: var(--bg-ink); font-size: 13px; padding: 44px 0; }
@@ -866,8 +913,11 @@
 }
 .push-pane .bc-day.blank { min-height: 0; }
 .push-pane .bc-day.after { color: var(--ink-3); justify-content: flex-start; }
-.push-pane .bc-grid.cal-l { animation: cal-in-l .26s ease; }   /* 翻月滑入: 报表日历
-                                        (rc-grid) 同一副方向约定与帧律 */
+/* 翻月滑入 (原报表日历 10-10 配方, 报表日历退役后本层独用): 往后翻从右进,
+   往回翻从左进; 只动格子区, 步进器/周头不跟 */
+@keyframes cal-in-l { from { transform: translateX(-26px); opacity: 0; } }
+@keyframes cal-in-r { from { transform: translateX(26px); opacity: 0; } }
+.push-pane .bc-grid.cal-l { animation: cal-in-l .26s ease; }
 .push-pane .bc-grid.cal-r { animation: cal-in-r .26s ease; }
 .push-pane .bc-foot {             /* 总结余/日均结余: 与明细三统计块同一副白卡两分 */
   display: flex; background: var(--surface); border-radius: 14px;
@@ -885,3 +935,44 @@
 .push-pane[data-view="bill-cal"][data-from="ledger"] .pane-scroll {
   padding-bottom: calc(env(safe-area-inset-bottom) + 24px);
 }
+
+
+/* ---------- 我的页 (2.0 批次 4c, 挖财我的): 暗色用户横幅 + 快捷行四格 +
+   列表卡 (.card/.row 在通用件段) ---------- */
+.push-pane .mn-banner {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 14px; padding: 22px 18px; border-radius: 16px;
+  background: linear-gradient(140deg, #4A4D5B, #33353F); color: #fff;
+}
+.push-pane .mn-me b { display: block; font-size: 18px; font-weight: 700; }
+.push-pane .mn-me span { display: block; margin-top: 6px; font-size: 12.5px;
+                         color: rgba(255,255,255,.62); }
+.push-pane .mn-avatar {    /* 头像位 = 账号名首字圆 (无头像数据, 橘圆白字) */
+  flex: none; width: 56px; height: 56px; border-radius: 50%;
+  background: var(--accent); color: #fff; font-style: normal;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 22px; font-weight: 650;
+}
+.push-pane .mn-quick {     /* 快捷行: 明细/导入/导出/周期账 (挖财同款四格) */
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  background: var(--surface); border-radius: 14px; padding: 14px 0;
+  margin: 14px 0;
+}
+.push-pane .mn-quick button {
+  display: flex; flex-direction: column; align-items: center; gap: 7px;
+  font-size: 11.5px; color: var(--ink-1);
+}
+.push-pane .mn-quick button svg {
+  width: 24px; height: 24px; display: block; color: var(--ink-2);
+  transition: transform .15s ease;
+}
+.push-pane .mn-quick button:active svg { transform: scale(.88); }
+.push-pane .mn-io-note {   /* 导入/导出的结果条 (绿面提示, 用完即隐) */
+  margin-bottom: 14px; padding: 10px 14px; border-radius: 12px;
+  background: rgba(50,181,114,.12); color: var(--green); font-size: 13px;
+}
+.push-pane .mn-budget {    /* 月预算输入: 16px 起 — iOS 聚焦不触发页面缩放 */
+  width: 110px; min-width: 0; border: 0; outline: 0; background: none;
+  text-align: right; font-size: 16px; color: var(--ink-1);
+}
+.push-pane .mn-budget::placeholder { color: var(--ink-3); }

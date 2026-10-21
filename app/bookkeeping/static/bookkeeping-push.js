@@ -19,22 +19,36 @@
 // 态 morph 成「首页」跳回 — 栏上 .at-home 翻两副面孔 (CSS 管)。
 // 2.0 (批次 3): 明细 (ledger) 与账单日历 (bill-cal) 归首页 tab 的层级层
 // (右划/Esc 收, 明细还带自己的底栏 — updateTabs 的 own-bar 让主栏让位)。
+// 2.0 (批次 4): 报表族六层 (类别趋势/类别账单/当日账单/逐月流向/选择页/
+// 回收站) 归报表 tab; 旧下钻两层 cat-subs/cat-entries 随 stats 重写退役。
+// 自带底栏的层 (明细/类别账单/当日账单/选择页) 挂 own-bar 让主栏让位;
+// Esc 查弹框只看栈顶层 — 筛选面板上再压选择页时, Esc 先收选择页, 不该
+// 把底下还开着的面板顺手收了。
 "use strict";
 /* global renderCategoriesView, renderChangelogView, renderSettingsView,
-          renderStatsView, renderCatSubsView, renderCatEntriesView,
-          renderTagsView, renderCycView, renderLedgerView, renderBillCalView */
+          renderStatsView, renderTagsView, renderCycView,
+          renderLedgerView, renderBillCalView,
+          renderCatTrendView, renderCatBillView, renderDayBillView,
+          renderFlowMonthView, renderPickView, renderRecycleView */
 /* exported closePushStack, pushView */
 
 const pushStack = [];   // [{view, pane}] — 设置→类别管理会叠两层
 
 // 视图 → 所属主 tab (2.0): 类别管理/更新日志/标签/周期账是我的页里再推的
-// 层, 高亮归我的; 下钻两层 (大类→小类→明细) 是报表页里再推的层, 高亮归报表;
-// 明细/账单日历是首页里再推的层, 高亮归首页 (栈非空时中央槽已不是 ⊕)
+// 层, 高亮归我的; 报表族 (下钻/趋势/账单/流向/选择/回收站) 是报表页里再
+// 推的层, 高亮归报表; 明细/账单日历是首页里再推的层, 高亮归首页 (栈非空
+// 时中央槽已不是 ⊕)
 const TAB_OF = { stats: "stats", mine: "mine",
                  categories: "mine", changelog: "mine",
                  tags: "mine", cyc: "mine",
-                 "cat-subs": "stats", "cat-entries": "stats",
+                 "cat-trend": "stats", "cat-bill": "stats",
+                 "day-bill": "stats", "flow-month": "stats",
+                 pick: "stats", recycle: "stats",
                  ledger: "home", "bill-cal": "home" };
+
+// 自带底栏的层: 主栏整栏让位 (lg-bar / pk-foot 各自的栏顶着 pane 底沿,
+// 主栏 z69 压层 65 不藏会两副底栏叠着)
+const OWN_BAR = { ledger: 1, "cat-bill": 1, "day-bill": 1, pick: 1 };
 
 /** 按页铺内容 (渲染函数在各视图文件, 全局名字引用 — 加载序上它们都在本文件前)。 */
 function renderView(view, target) {
@@ -45,8 +59,12 @@ function renderView(view, target) {
   else if (view === "categories") renderCategoriesView(target);
   else if (view === "tags") renderTagsView(target);
   else if (view === "cyc") renderCycView(target);
-  else if (view === "cat-subs") renderCatSubsView(target);
-  else if (view === "cat-entries") renderCatEntriesView(target);
+  else if (view === "cat-trend") renderCatTrendView(target);
+  else if (view === "cat-bill") renderCatBillView(target);
+  else if (view === "day-bill") renderDayBillView(target);
+  else if (view === "flow-month") renderFlowMonthView(target);
+  else if (view === "pick") renderPickView(target);
+  else if (view === "recycle") renderRecycleView(target);
   else renderChangelogView(target);
 }
 
@@ -114,7 +132,7 @@ function updateTabs() {
   const cur = topTab();
   const bar = document.getElementById("tab-bar");
   bar.classList.toggle("at-home", cur === "home");
-  bar.classList.toggle("own-bar", pushStack.some(it => it.view === "ledger"));
+  bar.classList.toggle("own-bar", pushStack.some(it => OWN_BAR[it.view]));
   bar.querySelectorAll("button[data-tab]").forEach(
     b => b.classList.toggle("on", b.dataset.tab === cur));
 }
@@ -157,7 +175,7 @@ function bindPaneSwipe(pane) {
   pane.addEventListener("touchstart", (event) => {
     if (event.touches.length !== 1 ||
         (event.target instanceof Element &&
-         event.target.closest("#cat-modal, .bk-sheet"))) { guardId = null; return; }
+         event.target.closest("#cat-modal, .bk-sheet, .rp-gmenu"))) { guardId = null; return; }
     guardId = event.touches[0].identifier;
     guardStartX = event.touches[0].clientX;
     guardStartY = event.touches[0].clientY;
@@ -187,7 +205,7 @@ function bindPaneSwipe(pane) {
     // 层 — 旧全局右划的「弹框开着不返回」同款, 框要收点遮罩/取消钮, 别把
     // 整层带跑
     if (event.target instanceof Element &&
-        event.target.closest("#cat-modal, .bk-sheet")) return;
+        event.target.closest("#cat-modal, .bk-sheet, .rp-gmenu")) return;
     const startX = event.clientX;
     const startY = event.clientY;
     // 判横只认 45° 一档 (10-17 定案, my-music 同款): 10-09 报「边缘右划
@@ -265,15 +283,16 @@ document.getElementById("tab-bar").addEventListener("click", (ev) => {
 });
 
 // Esc 收顶层 (键鼠路) — 层里的弹框开着时先收框 (框是层里最顶上的东西,
-// 与拖动让框同一套礼数); tab 根层 (报表/设置) 不归 Esc 收 — 切换走底部
-// tab 栏; 层级层 (类别管理/更新日志) 照旧 Esc 回上层
+// 与拖动让框同一套礼数; 只查栈顶层 — 底下层还开着的面板不归这一下, 先
+// 把顶上这层收了才轮到它); tab 根层 (报表/设置) 不归 Esc 收 — 切换走底部
+// tab 栏; 层级层 (类别管理/更新日志/报表族) 照旧 Esc 回上层
 document.addEventListener("keydown", (ev) => {
   if (ev.key !== "Escape" || !pushStack.length) return;
-  const mask = document.querySelector(
-    '#push-stack #cat-modal:not([hidden]) .cm-mask, ' +
-    '#push-stack .bk-sheet:not([hidden]) .bs-mask');
-  if (mask) { mask.click(); return; }   // 走遮罩那一下 = 弹框自己的收框路
   const top = pushStack[pushStack.length - 1];
+  const mask = top.pane.querySelector(
+    '#cat-modal:not([hidden]) .cm-mask, ' +
+    '.bk-sheet:not([hidden]) .bs-mask');
+  if (mask) { mask.click(); return; }   // 走遮罩那一下 = 弹框自己的收框路
   if (TAB_OF[top.view] === top.view) return;   // 根层: 无「收层」一说
   closePushStack(pushStack.length - 1);
 });

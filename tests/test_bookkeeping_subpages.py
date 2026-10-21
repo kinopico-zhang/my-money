@@ -1,7 +1,7 @@
-"""记账推入层测试 (1.8.0): 设置/统计/类别管理/更新日志从独立网页并进记账页,
-从右滑入盖住主页 (my-music 二级页同款)。钉三块: 主页入口接线 (data-push)、
-层机制 (滑入/滑出/右划返回)、视图的渲染函数 (骨架先弹, 数据后拉 — 统计视图
-1.15.0 满员分家到 test_bookkeeping_stats_view.py)。"""
+"""记账推入层测试 (1.8.0 起, 2.0 报表族满员): 设置/统计/类别管理/更新日志从
+独立网页并进记账页, 从右滑入盖住主页 (my-music 二级页同款)。钉三块: 主页入口
+接线 (data-push)、层机制 (滑入/滑出/右划返回)、视图的渲染函数 (骨架先弹, 数据
+后拉 — 统计视图 2.0 推倒重写后满员分家到 test_bookkeeping_stats_view.py 等)。"""
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -34,12 +34,12 @@ def test_tab_bar_push_layers():
         and '<div id="push-stack"></div>' in html   # fab 退役 (⊕ 进中央槽), 层挂点在骨架
     assert 'href="/bookkeeping/stats' not in html and \
         'href="/bookkeeping/settings' not in html   # 跳页入口退役
-    for src in ("css/bookkeeping-panes.css?v=38",
+    for src in ("css/bookkeeping-panes.css?v=39",
                 "bookkeeping-recurring.js?v=2",
-                "bookkeeping-settings.js?v=9", "bookkeeping-stats.js?v=33",
-                "bookkeeping-report-shot.js?v=4", "bookkeeping-categories.js?v=11",
-                "bookkeeping-tags.js?v=2", "bookkeeping-ledger.js?v=2",
-                "bookkeeping-push.js?v=14", "bookkeeping-boot.js?v=10"):
+                "bookkeeping-settings.js?v=10", "bookkeeping-stats.js?v=35",
+                "bookkeeping-report-shot.js?v=5", "bookkeeping-categories.js?v=11",
+                "bookkeeping-tags.js?v=2", "bookkeeping-ledger.js?v=3",
+                "bookkeeping-push.js?v=15", "bookkeeping-boot.js?v=10"):
         assert f'src="/bookkeeping/static/{src}"' in html or \
             f'href="/bookkeeping/static/{src}"' in html, f"主页没装 {src}"
     boot = _static("bookkeeping-boot.js")
@@ -60,21 +60,23 @@ def test_tab_bar_push_layers():
     assert "z-index: 65;" in z   # 层让位 tab 栏 (69): 层开着也能切 tab、记一笔
     scroll = panes.split(".push-pane .pane-scroll {")[1].split("}")[0]
     assert "var(--tab-h) + 24px" in scroll   # 层内容尾垫出 tab 栏高, 尾行不被盖
-    # 2026-10-09 用户报「报表页面下面有一个黑边」: 报表层改列布局后, 80px 底
-    # 衬常露一条黑带 — stats 层底衬收成 10px (分页器探到 tab 栏底下, 栏不透
-    # 明盖住), 清栏高的垫底挪进页身 (.gran-view 自己的滚动垫, 滚到尾才见)
-    assert "padding-bottom: 10px;" in panes \
-        and "padding-bottom: calc(env(safe-area-inset-bottom) + var(--tab-h) + 18px);" in panes
-    # 1.15.0 根层 (报表/我的) 内容上沿 = 全局上边界同线 (安全区+36 / 独立模式
-    # 80 磨砂带底沿, my-tesla 同款 --content-top): 层级层大标题的 env+14 线
-    # 不归根层用 — 标题退役后内容顶头就上, 会钻进模糊带 (2026-10-08 用户报);
-    # 2.0 mine 根层 + 批次 3 明细/账单日历 (顶上无大标题, 控件就是第一行)
-    # 同钉 --content-top — env+14 会让 chips 行/月头步进器钻带
+    # 2026-10-09「报表页黑边」的两条垫底特例 (stats 层 10px 底衬 + gran-view
+    # 18px 垫底) 随 2.0 报表推倒重写退役 — 统一走 .pane-scroll 的 tab-h+24
+    # 垫底, 旧值防回魂
+    assert "padding-bottom: 10px;" not in panes \
+        and "var(--tab-h) + 18px" not in panes
+    # 2.0 顶上没大标题的层 (报表族全员 + 明细/账单日历): 内容上沿 = 全局上边界
+    # 同线 (安全区+36 / 独立模式 80 磨砂带底沿, my-tesla 同款 --content-top) —
+    # chips 行/月头步进器就是页面第一件, env+14 会钻进模糊带
     assert "--content-top: max(calc(env(safe-area-inset-top, 0px) + 36px)," in css
     assert ('.push-pane[data-view="stats"] .pane-scroll,\n'
             '.push-pane[data-view="mine"] .pane-scroll,\n'
             '.push-pane[data-view="ledger"] .pane-scroll,\n'
-            '.push-pane[data-view="bill-cal"] .pane-scroll {\n'
+            '.push-pane[data-view="bill-cal"] .pane-scroll,\n'
+            '.push-pane[data-view="cat-trend"] .pane-scroll,\n'
+            '.push-pane[data-view="flow-month"] .pane-scroll,\n'
+            '.push-pane[data-view="cat-bill"] .pane-scroll,\n'
+            '.push-pane[data-view="day-bill"] .pane-scroll {\n'
             '  padding-top: var(--content-top);') in panes
 
 
@@ -111,7 +113,7 @@ def test_push_layer_mechanics():
     assert "data-push" in js and "document.addEventListener(\"click\"" in js
     assert "closePushStack" in js and "pushView" in js
     assert "swallowClick" in js               # 拖层松手吞尾随 click (键鼠不误触行)
-    assert 'closest("#cat-modal, .bk-sheet")' in js   # 弹框上起手不拖层 (两副框都算)
+    assert 'closest("#cat-modal, .bk-sheet, .rp-gmenu")' in js   # 弹框/粒度菜单上起手不拖层
     # 1.14.0 返回圆钮, 1.15.0 退役 (用户定案「怎么来怎么回去」): 子界面统一
     # 从右滑入, 回头路统一是全局右划收回 (键鼠另有 Esc); 层里只剩滚动本体,
     # 没有钉在层顶的钮了
@@ -123,13 +125,15 @@ def test_push_layer_mechanics():
     # 类别管理行左滑与层右划分家: 行的右向让给层 (层任意位置起手都是返回)
     cats = _static("bookkeeping-categories.js")
     assert "if (dx > 12) { sw = null; return; }" in cats
-    # 1.15.0 tab 栏驱动: 类别管理/更新日志/标签/周期账归我的 tab; 下钻两层
-    # (大类→小类→明细) 归报表 tab; 目标层在栈里就收到它露头 (顶上还压着
-    # 嵌套层也一并收走, 层壳与滚动位置原样保住), 不在栈里先清场再推; tab 间
-    # 平级跳转一律即切 — 不放「从右进入」的滑入 (那是层级语义), 滑出留给收
-    # 嵌套层与手势
+    # 1.15.0 tab 栏驱动 → 2.0 报表族满员: 类别管理/更新日志/标签/周期账归
+    # 我的 tab; 报表下钻族 (类别趋势/类别账单/当日账单/逐月流向/选择页/
+    # 回收站) 归报表 tab; 明细/账单日历归首页 tab; 目标层在栈里就收到它露头
+    # (顶上还压着嵌套层也一并收走, 层壳与滚动位置原样保住), 不在栈里先清场
+    # 再推; tab 间平级跳转一律即切 — 不放「从右进入」的滑入 (那是层级语义),
+    # 滑出留给收嵌套层与手势
     assert "const TAB_OF = {" in js and 'categories: "mine"' in js \
-        and '"cat-subs": "stats"' in js
+        and '"cat-trend": "stats"' in js and '"flow-month": "stats"' in js \
+        and 'recycle: "stats"' in js
     # 批次 3: 明细/账单日历归首页 tab 的层级层, own-bar 让位主栏 — 钉在
     # test_bookkeeping_ledger (那是明细层的接线家)
     assert "function topTab()" in js and "function updateTabs()" in js

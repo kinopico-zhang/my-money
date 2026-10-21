@@ -153,7 +153,8 @@ def test_recurring_js_wiring():
     结束 (结束空 = 不限, 拨轮借 when-pick 的 date/time 两副面孔); 完成 =
     存账 + submitCycle 规则上服务端 (断网排队 bk-cyc-queue, 同步成功
     flushCycleQueue 补交); 开层回零挂 openSheet、关层收面板挂 closeSheet;
-    设置页「周期账」清单 data-push="cyc" → push.js 注册 renderCycView。"""
+    我的页快捷行「周期账」(data-q="cyc" → pushView("cyc")) → push.js 注册
+    renderCycView。"""
     html = (_BASE / "bookkeeping.html").read_text(encoding="utf-8")
     sheet = (_BASE / "bookkeeping-entry-sheet.js").read_text(encoding="utf-8")
     rec_js = (_BASE / "bookkeeping-recurring.js").read_text(encoding="utf-8")
@@ -184,8 +185,8 @@ def test_recurring_js_wiring():
     assert '"bk-cyc-queue"' in rec_js and "function flushCycleQueue()" in rec_js
     # 存账/同步挂点
     assert "submitCycle(entry);" in pad and "flushCycleQueue();" in sync_js
-    # 设置入口 + 层注册 + 清单样式
-    assert 'data-push="cyc"' in settings_js
+    # 我的页快捷入口 (2.0 批次 4c: data-q 快捷行, 不再走 data-push 委托) + 层注册
+    assert 'data-q="cyc"' in settings_js and 'pushView("cyc")' in settings_js
     assert 'cyc: "mine"' in push_js \
         and 'view === "cyc") renderCycView(target)' in push_js
     assert "cy-rules-row" in rec_js and ".push-pane .cy-rules-row" in panes
