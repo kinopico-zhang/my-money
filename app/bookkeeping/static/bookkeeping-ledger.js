@@ -2,7 +2,7 @@
 // 明细层 = 挖财明细页全量形态 (批次 4b 补齐):
 //   顶条 = chips [全部|年|月|更多] + 选择器行 + 右缘高级筛选 — 与报表页同一副
 //   机器 (stats.js 的共用件: 全部 = 起止双日期钮, 更多 = 季/周/日粒度菜单,
-//   ‹ › 步进只往过去; 报表「明细」方块经 LG_HANDOFF 携口径进来)。
+//   ‹ › 步进只往过去; 报表侧「明细」方块随七轮退役, 入口只剩我的页快捷行)。
 //   统计区恒三块 (结余/支出(N)/收入(M) — 笔数各数各的不合笔, 挖财实测) +
 //   迷你趋势图 (= 支出折线, 右上 44px 钮收起/展开) + 「账单明细」节标 +
 //   右侧 3 图标: 分组统计方式 (平铺/逐月/逐日/大类/小类/标签, 默认逐日) /
@@ -100,11 +100,6 @@ function renderLedgerView(target) {   // target = .pane-scroll (层里的滚动�
   if (st.sort !== "amount") st.sort = "time";
   st.shift = Math.max(0, Number(st.shift) || 0);
   const save = () => saveLS("bk-ledger-v2", st);
-  if (window.LG_HANDOFF) {          // 报表「明细」方块携口径进来 (顶掉当前口径)
-    Object.assign(st, window.LG_HANDOFF);
-    window.LG_HANDOFF = null;
-    save();
-  }
   let list = [];         // 口径+筛选下的账目 (新→旧; refresh 重算)
   let units = [];        // 渲染单元序列 (分组方式决定; 懒加载按单元画)
   let drawn = 0;         // 已画的单元数 (单向窗口: 从最新的组往下画)

@@ -1,7 +1,7 @@
 """报表页测试 (renderStatsView, 2.0 批次 4a 推倒重写): 旧机器 (五档范围弹层/
 筛选树/圆环引标/自创下钻, 1.15.0 三家分文件的钉) 全部退役, 本文件按挖财
 v13.1.6 同构新版面重立 — 头部长条 (chips/选择器/筛选钮/维度 tab) + 段纵叠
-(构成按维度而异) + 排行折叠 + 动作面板两跳 + 游标 + 分享。图表几何专钉在
+(构成按维度而异) + 排行折叠 + 直落账单 + 游标 + 分享。图表几何专钉在
 test_bookkeeping_stats_charts.py, 粒度菜单/日历选日在 gran_menu, 筛选面板在
 stats_filter。"""
 from pathlib import Path
@@ -71,9 +71,10 @@ def test_stats_view_head_and_scope():
 def test_stats_view_sections_and_actions():
     """段纵叠: 构成按维度而异 (趋势 = 支/收/结余趋势; 大类/小类 = 支/收/流向;
     标签 = 支/收/结余 — 流向在挖财是会员墙); 段卡 = 段头两行 + 方块钮 + 图 +
-    排行 (默认 3 行 + 点击展开/收起); 排行行 → 动作面板 [趋势统计|账单明细]
-    两跳 (类别趋势/类别账单), 趋势日行 → 当日账单 (月桶不跳); 游标点按落
-    最近数据点; 分享面板带隐藏金额开关 (海报金额全遮 ***)。"""
+    排行 (默认 3 行 + 点击展开/收起, 列对齐 = 金额后格子定宽右齐); 维度
+    排行行 → 直落类别账单 (动作面板七轮退役, 类别趋势从账单页底栏「趋势」
+    钮进), 趋势日行 → 当日账单 (月桶不跳); 游标点按落最近数据点; 分享面板
+    带隐藏金额开关 (海报金额全遮 ***)。"""
     js = _static("bookkeeping-stats.js")
     css = _static("css/bookkeeping-panes.css")
     assert 'const RP_SECS = {' in js
@@ -97,10 +98,9 @@ def test_stats_view_sections_and_actions():
     assert 'class="rp-chart" data-sk="${sec.k}"' in js \
         and '<div class="rp-tip" hidden></div>' in js
     assert 'ranks = `<div class="rp-ranks">${ranksHtml(rows, secOpen[sec.k])}</div>`;' in js
-    # 趋势段头文案: 支/收报笔数与总额, 结余无笔数; 结余日行尾注带收/支拆分
-    bal_tail = ('tail: sec.k === "balance"\n'
-                '                     ? `收 ${lgAmt(b.inc)} 支 ${lgAmt(b.exp)}` : `${b.n}笔`')
-    assert "总结余${v(\"balance\") < 0 ? \"-\" : \"\"}" in js and bal_tail in js
+    # 趋势段头文案: 支/收报笔数与总额, 结余无笔数; 结余日行收/支拆两格 (rk-m.w)
+    assert "总结余${v(\"balance\") < 0 ? \"-\" : \"\"}" in js \
+        and '? { inc: b.inc, exp: b.exp } : { tail: `${b.n}笔` }) };' in js
     # 流向段: 双箱 + 逐月流向钮 + 分享
     assert 'class="rp-fbtn" data-act="flowmon">逐月流向' in js \
         and '<div class="rp-flows">' in js
@@ -111,20 +111,31 @@ def test_stats_view_sections_and_actions():
     assert 'const xp = e.target.closest("button.rp-xp");' in js \
         and "secOpen[sec.dataset.sk] = !secOpen[sec.dataset.sk];" in js \
         and 'const box = sec.querySelector(".rp-ranks");' in js
-    # 动作面板: 排行行点按 → [趋势统计|账单明细|取消] → CT/CB 口径交接
-    assert "function openActSheet(pane, title, actions, onPick)" in js \
-        and '[["trend", "趋势统计"], ["bill", "账单明细"]]' in js
-    assert "window.CT = { ...handoff," in js and 'pushView("cat-trend");' in js \
-        and "window.CB = { ...handoff," in js and 'pushView("cat-bill");' in js
+    # 维度排行行 → 直落类别账单 (七轮, 用户令「点击一个类型, 就直接展开账单
+    # 明细」): 动作面板退役; 类别趋势从账单页底栏「趋势」钮进 (CT 写者)
+    assert 'st.dim === "tag" ? { tag: name, cat: null } : { cat: name, tag: null };' in js \
+        and 'window.CB = { ...handoff, kind: sd.kind === "flow" ? "expense" : sd.kind,' in js \
+        and 'pushView("cat-bill");' in js
+    assert 'window.CT = { cat: cb.cat, tag: cb.tag, kind: cb.kind,' in js \
+        and 'pushView("cat-trend");' in js
+    # 报表侧「明细」方块七轮全退役 (ledger 入口只剩我的页快捷行); 动作面板
+    # 本体留着 — 搜索/明细层还在用
+    assert "function openActSheet(pane, title, actions, onPick)" in js
+    for gone in ('data-act="detail"', "RP_ICON_LIST", "LG_HANDOFF"):
+        assert gone not in js, f"报表侧明细方块 {gone} 回魂了"
     # 类别账单副题: 区间·笔数·总额 — 标签 (支出/收入) 已表意, 求和取绝对值不叠负号
     assert '`${kindLabel(cb.kind)}${lgAmt(Math.abs(out.reduce(' in js
     # 趋势日行 → 当日账单 (月桶粒度不跳 — 明细层看整月)
     day_bill = 'if (!sd.monthly) { window.DB = { date: row.dataset.rk }; pushView("day-bill"); }'
     assert day_bill in js
-    # 图表切换/明细/分享方块: 切换即存盘重铺, 明细携口径 (LG_HANDOFF), 分享开面板
+    # 图表切换/分享方块 (明细方块退役): 趋势段两枚 [切换|分享], 维度/流向段
+    # 只剩分享一枚; 列对齐 — 金额后格子 CSS 定宽右齐, 结余行收/支拆两格
     assert 'st.chart[sk] = st.chart[sk] === "line" ? "bar" : "line";' in js
-    assert "window.LG_HANDOFF = { mode: st.mode, gran: st.gran, shift: st.shift," in js \
-        and 'pushView("ledger");' in js
+    assert '<span class="rk-m w">收 ${lgAmt(r.inc)}</span>' in js \
+        and '<span class="rk-m w">支 ${lgAmt(r.exp)}</span>' in js
+    assert ".push-pane .rk-m { flex: none; width: 48px; text-align: right;" in css \
+        and ".push-pane .rk-m.w { width: 84px; }" in css \
+        and ".push-pane .rk-p { flex: none; width: 48px; text-align: right;" in css
     assert "function openShareSheet(pane, posterFn)" in js \
         and '<div class="rp-share-tg"><span>隐藏金额</span>' in js \
         and 'class="rp-sw" ' in js

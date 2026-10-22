@@ -31,8 +31,8 @@
 // 2.0 (导航重排批, 同日续): 底栏三槽 [明细|报表|我的] — 计划页整个退役
 // (用户令「计划一页不需要」, bookkeeping-plan.js 随之拆除), 中央 morph 槽
 // 退役 (+ 号改全局悬浮 fab, 接线在 entry-sheet); 明细 = 首页 (首页即明细),
-// 明细推入层 (ledger) 只作报表「明细」方块的下钻层活着 (LG_HANDOFF 携口径),
-// 高亮归报表 tab; 账单日历/搜索仍归首页 tab。
+// 明细推入层 (ledger) 只作我的页快捷行「明细」的下钻层活着 (报表侧「明细」
+// 方块随七轮退役), 高亮归我的 tab; 账单日历/搜索仍归首页 tab。
 // 搜索 (顶栏放大镜) 是首页 tab 的层级层。账单详情中间层同批退役 (用户令
 // 「明细点击就直接进入编辑界面」): 行点按直开记一笔编辑层, 不再推层 —
 // 编辑/复制/删除全并进编辑层 (entry-sheet)。
@@ -49,14 +49,15 @@ const pushStack = [];   // [{view, pane}] — 设置→类别管理会叠两层
 
 // 视图 → 所属主 tab (2.0 导航重排批): 类别管理/更新日志/标签/周期账是我的页
 // 里再推的层, 高亮归我的; 报表族 (下钻/趋势/账单/流向/选择/回收站) 是报表
-// 页里再推的层, 高亮归报表; 明细层 (ledger) 是报表「明细」方块的下钻层,
-// 高亮归报表 (首页的账单列表并进首页本体, 不再推层); 账单日历/搜索归首页
+// 页里再推的层, 高亮归报表; 明细层 (ledger) 是我的页快捷行的下钻层 (七轮
+// 起唯一入口, 自带底栏让主栏让位 — 归口只在收层回我的时显形), 高亮归我的;
+// 账单日历/搜索归首页 (首页的账单列表并进首页本体, 不再推层)
 const TAB_OF = { stats: "stats", mine: "mine",
                  categories: "mine", changelog: "mine",
                  tags: "mine", cyc: "mine",
                  "cat-trend": "stats", "cat-bill": "stats",
                  "day-bill": "stats", "flow-month": "stats",
-                 pick: "stats", recycle: "stats", ledger: "stats",
+                 pick: "stats", recycle: "stats", ledger: "mine",
                  "bill-cal": "home", search: "home" };
 
 // 自带底栏的层: 主栏整栏让位 (lg-bar / pk-foot 各自的栏顶着

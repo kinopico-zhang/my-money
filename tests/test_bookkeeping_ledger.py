@@ -17,8 +17,8 @@ def _static(name: str) -> str:
 def test_ledger_head_scope_and_shared_machinery():
     """顶条 = 报表同一副共用件: chips [全部|年|月|更多] (更多 = 季/周/日粒度
     菜单) + 选择器行 + 右缘高级筛选 (类别/标签/来源, 与报表共用 bk-filter-v1);
-    口径/分组/排序/迷你图开合存 bk-ledger-v2, 脏档兜底; 报表「明细」方块经
-    LG_HANDOFF 携口径进来顶掉当前口径。"""
+    口径/分组/排序/迷你图开合存 bk-ledger-v2, 脏档兜底; 入口七轮起只剩我的
+    页快捷行「明细」(报表侧方块退役, LG_HANDOFF 口径交接死路)。"""
     js = _static("bookkeeping-ledger.js")
     assert "function renderLedgerView(target)" in js
     for pin in ('data-mode="all">全部', 'data-mode="year">年',
@@ -35,10 +35,9 @@ def test_ledger_head_scope_and_shared_machinery():
         and 'if (st.sort !== "amount") st.sort = "time";' in js \
         and "st.shift = Math.max(0, Number(st.shift) || 0);" in js
     assert 'const save = () => saveLS("bk-ledger-v2", st);' in js
-    # 报表「明细」方块携口径进来: 顶掉当前口径 (用完即清, 重进层不带)
-    assert "if (window.LG_HANDOFF) {" in js \
-        and "Object.assign(st, window.LG_HANDOFF);" in js \
-        and "window.LG_HANDOFF = null;" in js
+    # 七轮: 报表侧「明细」方块退役, LG_HANDOFF 读块拆除 — 入口只剩我的页
+    # 快捷行 (settings.js 的 data-q="ledger"), 进层不带口径
+    assert "LG_HANDOFF" not in js
     # 骨架: 头 (chips 行 + 选择器行 + 筛选钮带角标) + 统计块 + 迷你图 + 节标 +
     # 列表 + 懒加载哨兵 + 空态 + 到底
     assert '<div class="lg-head">' in js \
@@ -183,7 +182,7 @@ def test_ledger_batch_live_and_own_bar():
     push = _static("bookkeeping-push.js")
     assert 'const OWN_BAR = { ledger: 1, "cat-bill": 1, "day-bill": 1, pick: 1,' in push \
         and 'bar.classList.toggle("own-bar", pushStack.some(it => OWN_BAR[it.view]));' in push \
-        and 'recycle: "stats", ledger: "stats",' in push \
+        and 'recycle: "stats", ledger: "mine",' in push \
         and '"bill-cal": "home", search: "home" };' in push \
         and 'view === "ledger") renderLedgerView(target)' in push \
         and 'view === "bill-cal") renderBillCalView(target)' in push

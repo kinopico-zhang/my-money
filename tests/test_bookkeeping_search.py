@@ -100,22 +100,22 @@ def test_row_click_direct_edit():
     # 版本钉: 整批升号 (2.0 导航重排批)
     assert 'bookkeeping-entry-sheet.js?v=39' in html \
         and 'bookkeeping-search.js?v=2' in html \
-        and 'bookkeeping-push.js?v=20' in html \
-        and 'bookkeeping-ledger.js?v=6' in html \
+        and 'bookkeeping-push.js?v=21' in html \
+        and 'bookkeeping-ledger.js?v=7' in html \
         and 'bookkeeping-boot.js?v=14' in html
 
 
 def test_push_wiring_search_and_tabs():
     """push.js 接线 (2.0 导航重排批): 搜索归首页 tab 的层级层; 明细层
-    (ledger) 只作报表「明细」方块的下钻层活着 (LG_HANDOFF 携口径进来),
-    高亮归报表 tab — 首页的账单列表并进首页本体, 不再推层; 计划页整个
+    (ledger) 只作我的页快捷行「明细」的下钻层活着 (报表侧方块七轮退役),
+    高亮归我的 tab — 首页的账单列表并进首页本体, 不再推层; 计划页整个
     退役 (bookkeeping-plan.js 拆除, TAB_OF/renderView/装载序全无 plan);
     自带底栏的层挂 own-bar 让主栏让位。"""
     push = _static("bookkeeping-push.js")
     # TAB_OF: 三槽根 + 归口 (plan/accounts 已删, 别回魂)
     assert 'stats: "stats", mine: "mine",' in push \
         and 'plan: "plan"' not in push and 'accounts: "accounts"' not in push
-    assert 'pick: "stats", recycle: "stats", ledger: "stats",' in push
+    assert 'pick: "stats", recycle: "stats", ledger: "mine",' in push
     assert '"bill-cal": "home", search: "home" };' in push
     # own-bar: 搜索入列
     assert 'const OWN_BAR = { ledger: 1, "cat-bill": 1, "day-bill": 1, pick: 1,' in push \

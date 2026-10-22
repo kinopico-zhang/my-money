@@ -268,7 +268,11 @@
 .push-pane .fb-v { fill: var(--ink-2); font-size: 9px;
                    font-variant-numeric: tabular-nums; }
 /* 排行 (裹在 .rp-ranks 里 — 展开器就地重铺按它摸排行区): 默认 3 行 +
-   点击展开/收起 (rp-xp), ≤3 行无折叠器; 行 = 名|金额|笔数|占比 */
+   点击展开/收起 (rp-xp), ≤3 行无折叠器; 行 = 名|金额|笔数|占比。
+   列对齐 (2026-10-22 用户令「每一列都要对齐」): 金额后的格子全定宽右齐
+   (笔数 48 / 收支 84 / 占比 48) — 金额右缘被后面的定格钉住, 名字左齐 +
+   金额右缘 + 尾列右缘三条线逐行恒定; 结余行收/支拆两格 (rk-m.w), 子列
+   也各右齐。定宽别改 min-width: 内容宽各行漂移, 列线就散了 */
 .push-pane .rp-ranks { padding: 2px 0 6px; }
 .push-pane .rp-ranks-e { padding: 20px 14px; text-align: center;
                          font-size: 12.5px; color: var(--bg-ink); }
@@ -280,9 +284,11 @@
 .push-pane .rk-a { flex: none; font-size: 13.5px; font-weight: 600;
                    color: var(--ink-1); font-variant-numeric: tabular-nums; }
 .push-pane .rk-a.neg { color: var(--red); }
-.push-pane .rk-m { flex: none; font-size: 11.5px; color: var(--ink-3);
+.push-pane .rk-m { flex: none; width: 48px; text-align: right;
+                   font-size: 11.5px; color: var(--ink-3);
                    font-variant-numeric: tabular-nums; }
-.push-pane .rk-p { flex: none; min-width: 46px; text-align: right;
+.push-pane .rk-m.w { width: 84px; }   /* 结余行收/支格: 一行两格宽一档 */
+.push-pane .rk-p { flex: none; width: 48px; text-align: right;
                    font-size: 11.5px; color: var(--ink-3);
                    font-variant-numeric: tabular-nums; }
 .push-pane .rp-xp { display: block; width: 100%; padding: 9px 0 11px;
