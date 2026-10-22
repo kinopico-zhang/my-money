@@ -90,6 +90,10 @@ def test_home_cal_dock_overlay():
         and "const grid = calGridHtml(homeMonth());" in render \
         and '$("#dock-title").innerHTML = title;' in render \
         and '$("#dock-grid").innerHTML = grid;' in render
+    # 展开层月头不带小箭头 (2026-10-22 用户令「日历展开后的月份右边展开箭头
+    # 去掉」): 同一副生成器只分脸 — 纯 CSS 收, 不 fork 生成器; 流内卡保留
+    assert "#dock-title .cal-caret { display: none; }" in _static("css/bookkeeping-page.css") \
+        and 'class="cal-caret"' in render
     # 开合: 一个类管两件 (层滑入 + 遮罩显形)
     assert "let calOpen = false;" in render \
         and 'document.documentElement.classList.add("cal-open");' in render \

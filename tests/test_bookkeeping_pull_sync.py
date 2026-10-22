@@ -49,7 +49,7 @@ def test_sync_strip_quiet_unless_pulled():
     assert 'addEventListener("online", () => syncNow());' in js  # 联网恢复静默
     html = _static("bookkeeping.html")
     assert "bookkeeping-sync.js?v=8" in html and "bookkeeping-boot.js?v=14" in html \
-        and "css/bookkeeping-page.css?v=74" in html
+        and "css/bookkeeping-page.css?v=75" in html
 
 
 def test_pull_to_sync_gesture():

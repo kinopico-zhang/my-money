@@ -219,6 +219,10 @@ main {
   width: 13px; height: 13px; color: var(--ink-2);
   vertical-align: -1.5px; margin-left: 2px;
 }
+#dock-title .cal-caret { display: none; }   /* 展开层月头不带小箭头 (2026-10-22
+  用户令「日历展开后的月份右边展开箭头去掉」): 日历都展开了再给展开箭头反而
+  误导; 流内卡保留 (那才是账单日历入口的可点提示) — 同一副生成器只分脸,
+  内容零分叉, 纯 CSS 收 */
 /* 跟手轨道的裁剪窗: 双页轨道 (.cal-track) 在里面横移, 窗外不许露头;
    月头与格子的页距归窗管 (格子自身不带距, 轨道页与活页同一副) */
 .cal-view { overflow: hidden; margin-top: 6px; }
