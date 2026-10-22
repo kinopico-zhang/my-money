@@ -83,7 +83,7 @@ def test_row_click_direct_edit():
     assert '$("#sheet-del").hidden = !editingId;' in sheet
     # 删除照旧两道闸 (dc-ok 确认); 空栈收层保险仍在 (push 侧)
     assert "keep = Math.max(keep, 0);" in push
-    # 紧凑版整层不滚: flex 竖排, 类别格 4×6 常显摊满 (行高 1fr, 溢出阀
+    # 紧凑版整层不滚: flex 竖排, 类别格 6×4 常显摊满 (行高 1fr, 溢出阀
     # 退役 — 24 枚封顶) — 下拽关层手势全程有效 (solid() 看门随格子不滚退役)
     tiles = sheet_css.split(".cat-tiles {")[1].split("}")[0]
     assert "display: flex; flex-direction: column;" in sheet_css \
@@ -91,12 +91,14 @@ def test_row_click_direct_edit():
         and "overflow-y" not in tiles
     assert "const solid" not in sheet and 'axis = "y";' in sheet
     assert "position: sticky" not in _static("css/bookkeeping-amount-pad.css")
-    # 备注从独占一行收成胶囊挤进字段行 (.note-line 退役)
+    # 备注独占一行 (四轮, 用户令「备注要在日期和标签上面」— 挪到日期/标签
+    # 行上面满宽; 旧 .note-line 名不复用, 新行 = .row-note)
     assert "note-line" not in html and ".note-line" not in sheet_css \
+        and 'class="row-note"' in html \
         and 'class="field note" id="note-btn"' in html \
         and ".field.note { flex: 1 1 auto; }" in sheet_css
     # 版本钉: 整批升号 (2.0 导航重排批)
-    assert 'bookkeeping-entry-sheet.js?v=38' in html \
+    assert 'bookkeeping-entry-sheet.js?v=39' in html \
         and 'bookkeeping-search.js?v=2' in html \
         and 'bookkeeping-push.js?v=20' in html \
         and 'bookkeeping-ledger.js?v=6' in html \

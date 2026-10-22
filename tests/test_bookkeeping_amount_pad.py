@@ -1,9 +1,9 @@
 """记一笔 2.0 挖财层: 全屏滑升 + 深色键盘版式与行为链 —
 test_bookkeeping_page_and_categories 顶 200 行硬上限的拆新文件。
-键盘: 数字区 3 列 + 右列 ⌫/再记/保存 (保存双高橘), 四则运算立在数字区左
-列 (用户令「加减乘除放在数字侧边」— 原上方细条改立侧栏, 挖财键盘没有运算
-键, 计算器功能不丢); 再记 = 存盘+金额清零+层保持
-开着 (挖财实测 — 连记同一天/同类别不用回头), 保存 = 存盘+收层。"""
+键盘: 数字区 3 列 + 运算列 ÷×−＋ 立数字区右侧 (用户令「加减乘除要放在数字
+键盘的右边」— 一轮收进上方细条/三轮立过左列, 四轮挪右; 挖财键盘没有运算
+键, 计算器功能不丢) + 最右列 ⌫/再记/保存 (保存双高橘); 再记 = 存盘+金额
+清零+层保持开着 (挖财实测 — 连记同一天/同类别不用回头), 保存 = 存盘+收层。"""
 from pathlib import Path
 
 _STATIC = Path(__file__).parent.parent / "app" / "bookkeeping" / "static"
@@ -15,17 +15,22 @@ _PAD_JS = (_STATIC / "bookkeeping-amount-pad.js").read_text(encoding="utf-8")
 
 
 def test_amount_pad_wacai_layout():
-    """键盘版式 (2.0): 运算左列 (÷×−＋ 沉一档立在数字区左侧, 每行一枚) +
-    数字 3 列 + 右列 ⌫/再记/保存 — 保存双高橘 (挖财 jz_theme_red), 0 双宽;
+    """键盘版式 (2.0): 运算列 (÷×−＋ 沉一档立数字区右侧, 每行一枚) +
+    数字 3 列 + 最右列 ⌫/再记/保存 — 保存双高橘 (挖财 jz_theme_red), 0 双宽;
     深蓝灰键面压白字, 键缝底更深一档衬 1px 缝。原上方细条 (calc-strip)
-    三轮退役。"""
+    三轮退役, 三轮左列四轮挪右。"""
     assert "calc-strip" not in _HTML and ".calc-strip" not in _PAD_CSS
+    for k in ("back", "done", "7", "8", "9", "/", "4", "5",
+              "6", "*", "1", "2", "3", "-", "0", ".", "+"):
+        assert f'data-k="{k}"' in _HTML, f"键盘缺键 {k}"
+    assert 'data-k="again"' in _HTML           # 再记回来 (2.0 挖财右列: 存盘+清零+层保持)
+    assert 'data-k="clear"' not in _HTML       # 清空改长按 ⌫ (键位清单随三轮从 page_and_categories 迁来)
     for op, label in (("/", "÷"), ("*", "×"), ("-", "−"), ("+", "＋")):
         assert f'<button type="button" class="k op" data-k="{op}">{label}</button>' in _HTML
     assert '<div class="pad-keys">' in _HTML
-    assert "grid-template-columns: repeat(5, 1fr); gap: 1px;" in _PAD_CSS   # 左运算+3数字+右功能
+    assert "grid-template-columns: repeat(5, 1fr); gap: 1px;" in _PAD_CSS   # 3数字+运算+右功能
     assert "grid-column: span 2;" in _PAD_CSS   # 0 双宽 (数字区 3 列铺满 4 格)
-    assert ".amt-pad .k.op { grid-column: 1;" in _PAD_CSS    # 运算列钉死第一列, 行自动随行序
+    assert ".amt-pad .k.op { grid-column: 4;" in _PAD_CSS    # 运算列钉第四列 (数字区右侧), 行自动随行序
     assert ".amt-pad .k.util { grid-column: 5; grid-row: 1;" in _PAD_CSS    # ⌫ 右列头
     assert ".amt-pad .k.again { grid-column: 5; grid-row: 2;" in _PAD_CSS   # 再记右列中
     assert ".amt-pad .k.done { grid-column: 5; grid-row: 3 / span 2; height: auto;" in _PAD_CSS
@@ -33,14 +38,14 @@ def test_amount_pad_wacai_layout():
     assert "background: var(--accent); color: var(--accent-ink);" in _PAD_CSS \
         and "background: var(--steel-3);" in _PAD_CSS     # 保存橘 / ⌫再记沉档
     assert "background: var(--steel-2); color: rgba(255,255,255,.8);" in _PAD_CSS
-        # ↑ 运算左列沉一档 (细条时代的矮键 32px/15px 随细条退役, 全高键 20px)
+        # ↑ 运算列沉一档 (细条时代的矮键 32px/15px 随细条退役, 全高键 20px)
 
 
 def test_entry_sheet_fullscreen_geometry():
     """记一笔 = 全屏层 (2.0): 底部滑升盖满屏 / 关 = 滑降 (推入层同款曲线);
     白底一路铺到 y=0 — iOS 顶带成「深色状态栏」观感 (亮色绕带总策略), 内容
     (把手) 钉在 --top-clear 之下; 底部浮层的圆角顶盖/软影/高度上限退役。
-    类别格同批 4×6 常显 (2.0 三轮: 不滚, 就在页面上显示)。"""
+    类别格同批 6×4 常显 (2.0 四轮: 不滚, 就在页面上显示)。"""
     blk = _SHEET_CSS.split("#sheet {")[1].split("}")[0]    # #sheet 规则块本体
     assert "position: fixed; top: 0; bottom: 0; left: 0; right: 0;" in blk
     assert "transform: translateY(102%);" in blk \
@@ -50,17 +55,18 @@ def test_entry_sheet_fullscreen_geometry():
     assert "padding: calc(var(--top-clear) + 4px) 0 2px;" in _SHEET_CSS
     #    ↑ 把手顶衬钉在带下 (全屏层自己填带, 内容不进带); 下滑关闭的把手
     tiles = _SHEET_CSS.split(".cat-tiles {")[1].split("}")[0]   # 类别格规则块本体
-    assert "grid-template-columns: repeat(4, 1fr); gap: 6px 4px;" in tiles
+    assert "grid-template-columns: repeat(6, 1fr); gap: 6px 4px;" in tiles
     # 紧凑批 (2.0, 用户令「排布紧凑, 不要上下滚动的元素」): 整层 flex 竖排
-    # 不再整层滚; 三轮类别格 4×6 常显 (行高 1fr 摊满剩余高, 溢出阀退役),
+    # 不再整层滚; 四轮类别格 6×4 常显 (行高 1fr 摊满剩余高, 溢出阀退役),
     # 键盘 sticky 吸底退役 (flex 列末位天然坐底)
     assert "display: flex; flex-direction: column;" in _SHEET_CSS \
         and "grid-auto-rows: 1fr; flex: 1; min-height: 0;" in tiles \
         and "overflow-y" not in tiles
-    # 三轮 4×6: 六行摊薄 + 真机上下安全区再吃一截 — 图标跟行高自适应
-    # (container 立在格上, 100cqh = 行高 减 名字行 13 + 井名间距 5; 40 兜底
-    # 给不认 cqh 的老浏览器), 名字行高钉死 13 缩水算式才对得上账
-    adapt = "width: min(40px, calc(100cqh - 18px)); height: min(40px, calc(100cqh - 18px));"
+    # 四轮 6×4: 六列收窄 + 真机上下安全区再吃一截 — 图标跟列宽/行高自适应
+    # (container 立在格上, 100cqw - 8 = 列宽剩边 / 100cqh - 18 = 行高减
+    # 名字行 13 + 井名间距 5; 40 兜底给不认 cqh 的老浏览器), 名字行高钉死
+    # 13 缩水算式才对得上账
+    adapt = "width: min(40px, calc(100cqw - 8px), calc(100cqh - 18px));"
     assert "container-type: size;" in _SHEET_CSS and adapt in _SHEET_CSS \
         and ".cat-tiles .tn { font-size: 11px; line-height: 13px;" in _SHEET_CSS \
         and "flex: none; z-index: 5;" in _PAD_CSS \
