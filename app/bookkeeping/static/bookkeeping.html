@@ -16,7 +16,7 @@
 <link rel="apple-touch-icon" href="/bookkeeping/static/apple-touch-icon.png?v=3">
   <link rel="manifest" href="/bookkeeping/static/manifest.json">
   <title>My Money</title>
-<link rel="stylesheet" href="/bookkeeping/static/css/bookkeeping-page.css?v=72">
+<link rel="stylesheet" href="/bookkeeping/static/css/bookkeeping-page.css?v=73">
 <link rel="stylesheet" href="/bookkeeping/static/css/bookkeeping-entry-sheet.css?v=47">
 <link rel="stylesheet" href="/bookkeeping/static/css/bookkeeping-amount-pad.css?v=13">
 <link rel="stylesheet" href="/bookkeeping/static/css/bookkeeping-panes.css?v=43">
@@ -37,6 +37,17 @@
     <svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.3 15.3L20.5 20.5"/></g></svg>
   </button>
 </header>
+
+<!-- 折叠日历条 (跟手批后追批 2026-10-22, 用户令「日历被顶出时缩成固定顶栏,
+     点击展开成完整日历, 再拖下面的 items 又收起, 动画丝滑」): 日历卡滚出
+     视口时钉在顶栏下的月度摘要 — 所选月 + 收支; 显隐纯几何 (日历底沿露在
+     顶栏下的余量过了阈值 (带滞回) 就钉住), 滑进滑出都从顶栏背后走 (z 59 < 60);
+     点条 = 平滑滚回顶展开。内容铺排与滚动监听住 render.js (点日跳组的落点
+     在 page.css 的 scroll-margin 里恒让开这条) -->
+<button type="button" class="cal-peek" id="cal-peek" aria-label="展开日历">
+  <span class="cp-mon" id="cp-mon"></span>
+  <span class="cp-nums" id="cp-nums"></span>
+</button>
 
 <main>
   <!-- 日历卡 (2.0 导航重排批; 跟手批 2026-10-22 收口): 首页即明细 — 日历就是
@@ -198,7 +209,7 @@
 <script src="/bookkeeping/static/bookkeeping-categorizer.js?v=1"></script>
 <script src="/bookkeeping/static/bookkeeping-state.js?v=5"></script>
 <script src="/bookkeeping/static/category-icons.js?v=21"></script>
-<script src="/bookkeeping/static/bookkeeping-render.js?v=53"></script>
+<script src="/bookkeeping/static/bookkeeping-render.js?v=54"></script>
 <script src="/bookkeeping/static/bookkeeping-sync.js?v=8"></script>
 <script src="/bookkeeping/static/bookkeeping-recurring.js?v=2"></script>
 <script src="/bookkeeping/static/bookkeeping-entry-sheet.js?v=37"></script>

@@ -129,6 +129,39 @@ button, a, summary { touch-action: manipulation; }
 .home-top .ht-search:active { background: var(--press); }
 .home-top .ht-search svg { width: 21px; height: 21px; display: block; }
 
+/* ---------- 折叠日历条 (跟手批后追批 2026-10-22, 用户令「日历被顶出时缩成
+   固定顶栏, 点击展开, 再拖 items 又收起」): 日历卡滚出视口时, 所选月+收支
+   缩成钉在顶栏下的摘要条 — 滑进滑出都从顶栏背后走 (z 59 < 60 藏身后,
+   只露顶栏下沿以下的部分); 显隐几何住 render.js 滚动监听 (rAF 合帧),
+   动效只动 transform 一条 (合成器路, 丝滑 — 条高恒 44, 收起也走滑出动画,
+   高度不参与). 宽屏跟 main 同宽居中 ---------- */
+.cal-peek {
+  position: fixed; top: calc(var(--top-clear) + 46px); left: 0; right: 0;
+  z-index: 59;
+  display: flex; align-items: center; justify-content: space-between;
+  max-width: 560px; margin: 0 auto;
+  height: 44px; padding: 0 16px;
+  background: var(--surface); border-bottom: 1px solid var(--hairline);
+  color: var(--ink-1);
+  transform: translateY(-103%);   /* 收起: 整条滑进顶栏背后 (103% 连发丝线一起带走) */
+  transition: transform .32s cubic-bezier(.32,.72,.35,1);
+}
+.cal-peek.on { transform: translateY(0); }
+.cal-peek:active { background: var(--press); }
+.cal-peek .cp-mon {        /* 月头: 跟日历卡月头同一副脸 (年月 + 上箭头提示展开) */
+  display: flex; align-items: center; gap: 2px;
+  font-size: 15px; font-weight: 700;
+}
+.cal-peek .cp-caret {      /* 上箭头: 点条展开完整日历 (SVG 几何居中, 同 cal-caret 考量) */
+  width: 13px; height: 13px; color: var(--ink-2);
+}
+.cal-peek .cp-nums {       /* 收支摘要: 支红收绿, 与统计三块同一份口径 */
+  font-size: 12px; color: var(--ink-2); font-variant-numeric: tabular-nums;
+}
+.cal-peek .cp-nums b { font-weight: 600; }
+.cal-peek .cp-nums b.e { color: var(--red); }
+.cal-peek .cp-nums b.i { color: var(--green); }
+
 /* (月统计钉条 2.0 导航重排批退役: 蓝封面版面整个拆掉 — 日历卡就是月选择器
    (‹ ›/左右滑切月), 当月汇总常驻统计三块, 深滚换月的钉条没有存在的前提;
    hf-monbar/hm-row/hm-monmark 机器 (render.js updateMonbar + boot 滚动听)
@@ -279,9 +312,12 @@ main {
 .home-feed { margin: 0 -16px; }
 .home-feed .day-head { padding: 0 16px 6px; }
 .home-feed .entries { border-radius: 0; }   /* 满屏宽白条不收圆角 (挖财口径) */
-.home-feed .day-group { scroll-margin-top: calc(var(--top-clear) + 54px); }
-              /* 点日跳组 (跟手批): scrollIntoView 的落点让开钉顶顶栏
-                 (栏底沿 = top-clear+46) 再垫 8px 透气, 组头别贴着发丝线 */
+.home-feed .day-group { scroll-margin-top: calc(var(--top-clear) + 46px + 44px + 8px); }
+              /* 点日跳组 (跟手批): 落点让开钉顶顶栏 (栏底沿 = top-clear+46)
+                 再垫 8px 透气; 折叠条的高恒算进去 — 跳组的目的地日历必已
+                 滚出视口 (组顶离日历卡底隔着统计块, 任何真跳滚都把日历顶出
+                 → 条必钉住), 现读态会拿点击瞬间 (条还没钉) 算出矮落点, 滚到
+                 半路条钉住组就落进条后面 (探针 A10 咬出) */
 .home-feed .day-group:last-child { margin-bottom: 0; }
 .hf-empty { text-align: center; color: var(--bg-ink); font-size: 13px; padding: 44px 0; }
 

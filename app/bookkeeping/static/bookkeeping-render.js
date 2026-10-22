@@ -1,9 +1,11 @@
 // bookkeeping-render — My Money 主页 (2.0 导航重排批 2026-10-21: 首页即明细;
-// 跟手批 2026-10-22 收口)。版面 = 钉顶顶栏 (账本名+搜索, 常驻白底) → 日历卡
-// (月选择器: 整卡左右滑跟手切月 — 手滑多少页面挪多少, ‹ › 钮随跟手滑动退役,
-// 用户令「月份右侧的按钮删除」+「滑动要跟手」; 想要大日历走月头进账单日历
-// 推入层) → 当月统计三块 (结余/支出(N)/收入(M), 跟着所选月走) → 当月账单
-// (日组头 + 账目行, 只铺所选月; 月内组数 ≤31 直铺, 不设懒加载窗口)。
+// 跟手批 2026-10-22 收口 + 折叠日历条追批)。版面 = 钉顶顶栏 (账本名+搜索,
+// 常驻白底) → 日历卡 (月选择器: 整卡左右滑跟手切月 — 手滑多少页面挪多少,
+// ‹ › 钮随跟手滑动退役, 用户令「月份右侧的按钮删除」+「滑动要跟手」; 想要
+// 大日历走月头进账单日历推入层; 滚出视口时缩成钉在顶栏下的折叠日历条 =
+// 所选月+收支, 点条滚回顶展开, 再划列表又收起 — 用户令「缩成固定顶栏」)
+// → 当月统计三块 (结余/支出(N)/收入(M), 跟着所选月走) → 当月账单 (日组头 +
+// 账目行, 只铺所选月; 月内组数 ≤31 直铺, 不设懒加载窗口)。
 // 点日 = 下面列表跳到那天 (用户令「点击日历就下面列表要跟着跳转」; 记一笔
 // 预填该日的入口收到账单日历推入层)。蓝封面/快捷行/月统计钉条全数退役
 // (导航重排批用户令)。
@@ -58,11 +60,12 @@ let homeMon = "";                    // 选中的月 ("2026-10"); 空 = 当前�
 
 function homeMonth() { return homeMon || curMonth(); }
 
-// 跟手批: 切月只剩滑动一条路 (‹ › 钮退役) — 落月的三件重铺 (日历/统计/列表);
-// 未来不放的闸在立轨道那 (monthAdd 出来过当前月就不立轨道走橡皮筋)
+// 跟手批: 切月只剩滑动一条路 (‹ › 钮退役) — 落月的四件重铺 (日历/折叠条/
+// 统计/列表); 未来不放的闸在立轨道那 (monthAdd 出来过当前月就不立轨道走橡皮筋)
 function applyHomeMon(mon) {
   homeMon = mon;
   renderCalendar();
+  renderCalPeek();
   renderHomeStats();
   renderHomeList();
 }
@@ -109,9 +112,10 @@ function renderHomeList() {
 }
 
 function render() {
-  const sig = feedSignature();  // 数据没变: 只刷日历/统计/状态
+  const sig = feedSignature();  // 数据没变: 只刷日历/折叠条/统计/状态
   if (sig !== feedSig) { feedSig = sig; buildFeed(); }
   renderCalendar();
+  renderCalPeek();
   renderHomeStats();
   renderHomeList();
   renderSyncStrip();
@@ -174,6 +178,19 @@ function calGridHtml(mon) {     // 月份格 (42 格恒高 — 月初补空 / �
 function renderCalendar() {
   $("#cal-title").innerHTML = calTitleHtml();
   $("#cal-grid").innerHTML = calGridHtml(homeMonth());
+}
+
+// 折叠日历条的内容 (日历被顶出视口时钉在顶栏下的那张脸): 所选月 + 收支 —
+// 与统计三块同一份口径 (feedMonths); 条的显隐住底下那个滚动监听 (纯几何)
+function renderCalPeek() {
+  const [y, m] = homeMonth().split("-");
+  const st = feedMonths.get(homeMonth()) || { expense: 0, income: 0 };
+  $("#cp-mon").innerHTML = `${y}年${+m}月` +
+    '<svg class="cp-caret" viewBox="0 0 24 24" aria-hidden="true">' +
+    '<path d="M5.5 15L12 9L18.5 15" fill="none" stroke="currentColor" stroke-width="2.2" ' +
+    'stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  $("#cp-nums").innerHTML =
+    `支 <b class="e">${lgAmt(st.expense)}</b> 收 <b class="i">${lgAmt(st.income)}</b>`;
 }
 
 $("#cal-title").addEventListener("click", () => pushView("bill-cal"));
@@ -320,6 +337,41 @@ $("#cal-grid").addEventListener("click", e => {
     swallow = false;                             //  这半秒窗兜的是鼠标/合成的晚到 click)
     if (e.timeStamp - endT < 500) { e.stopPropagation(); e.preventDefault(); }
   }, true);
+})();
+
+// 折叠日历条 (用户令「日历被顶出时缩成固定顶栏, 点击展开成完整日历, 再拖
+// 下面的 items 又收起, 动画丝滑」): 显隐纯几何 — 日历底沿还露在顶栏下的余量
+// 过了阈值就钉住/松开, 滑进滑出都从顶栏背后走 (z 59 < 60, CSS 管; 收起也走
+// transform 滑出动画 — 条高恒定不参与动效)。阈值带滞回 (钉住侧 = 条高+6,
+// 松开侧 = 6): 带内双稳, 微滚不抖; 松开侧收紧到 6 = 余量将尽才钉, 露的那截
+// 正好被条盖住切换无缝。滚动/resize 走 rAF 合帧, 一帧一次布局读。点条 =
+// 平滑滚回顶 — 完整日历跟着滚回来 (展开), 再划列表日历又被顶出 → 又缩回条:
+// 展开与收起是同一套几何, 双向天然一致
+(() => {
+  const peek = $("#cal-peek");
+  const card = $("#cal-card");
+  let ticking = false, docked = null, dockLine = -1;
+  function update() {
+    ticking = false;
+    const dock = Math.round($("#home-top").getBoundingClientRect().bottom);
+    if (dock !== dockLine) {          // 钉线跟顶栏真底沿 (栏高随字体/安全区变),
+      dockLine = dock;                // 真变了才写 — 平时零布局写; CSS 的
+      peek.style.top = dock + "px";   // top-clear+46 只是装车前的落位兜底
+    }
+    const on = card.getBoundingClientRect().bottom - dock <= (docked ? peek.offsetHeight + 6 : 6);
+    if (on === docked) return;                   // 状态没变不碰 class (transition 不重触发)
+    docked = on;
+    peek.classList.toggle("on", on);
+  }
+  function wake() {
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(update);
+  }
+  addEventListener("scroll", wake, { passive: true });
+  addEventListener("resize", wake);
+  peek.addEventListener("click", () => scrollTo({ top: 0, behavior: "smooth" }));
+  update();
 })();
 
 // 当月账单行机器的接线不在这 (装车序: bindEntryList 住 entry-sheet, 比

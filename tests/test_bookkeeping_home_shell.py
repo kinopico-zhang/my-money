@@ -48,8 +48,11 @@ def test_home_detail_skeleton():
     assert "margin: 0 -16px;" in css.split(".home-feed {")[1].split("}")[0]
     assert ".home-feed .entries { border-radius: 0; }" in css
     assert ".home-feed .day-head { padding: 0 16px 6px; }" in css
-    # 点日跳组的落点让开钉顶顶栏 (栏底沿 = top-clear+46 再垫 8 透气)
-    assert ".home-feed .day-group { scroll-margin-top: calc(var(--top-clear) + 54px); }" in css
+    # 点日跳组的落点让开钉顶顶栏 (栏底沿 = top-clear+46 再垫 8 透气);
+    # 折叠条的高恒算进去 — 跳组的目的地日历必已滚出 (条必钉住), 现读态
+    # 会拿点击瞬间算矮落点, 滚到半路条钉住组就落进条后面
+    assert (".home-feed .day-group { scroll-margin-top: "
+            "calc(var(--top-clear) + 46px + 44px + 8px); }") in css
 
 
 def test_home_top_bar_solid_and_tabs():
@@ -85,7 +88,7 @@ def test_home_top_bar_solid_and_tabs():
 
 def test_home_month_switching_drag():
     """选月机器 (render.js, 跟手批): 日历就是月选择器 — homeMon 状态 +
-    applyHomeMon 落月三件重铺 (日历/统计/列表); 切月只剩整卡滑动一条路
+    applyHomeMon 落月四件重铺 (日历/折叠条/统计/列表); 切月只剩整卡滑动一条路
     (‹ › 钮退役) — 双页轨道 (.cal-track) 1:1 跟手 (手滑多少页面挪多少),
     松手过 1/4 页宽或带甩劲 (flick) 落月, 否则弹回; 未来不放 (不立轨道,
     当前月那页橡皮筋打三折跟手); 半路反向拆轨重立; 落月状态先落 (活格子
@@ -95,14 +98,14 @@ def test_home_month_switching_drag():
     css = _static("css/bookkeeping-page.css")
     assert 'let homeMon = "";' in render \
         and "function homeMonth() { return homeMon || curMonth(); }" in render
-    # 落月三件重铺 (applyHomeMon), 月由调用方给 (跟手轨道要铺目标月的页)
+    # 落月四件重铺 (applyHomeMon), 月由调用方给 (跟手轨道要铺目标月的页)
+    four = "renderCalendar();\n  renderCalPeek();\n  renderHomeStats();\n  renderHomeList();"
     assert "function applyHomeMon(mon) {" in render \
         and "monthAdd(homeMonth(), trackDir)" in render
     assert "function calGridHtml(mon) {" in render \
         and "calGridHtml(homeMonth())" in render
     assert "function renderHomeStats() {" in render \
-        and "function renderHomeList() {" in render \
-        and "renderCalendar();\n  renderHomeStats();\n  renderHomeList();" in render
+        and "function renderHomeList() {" in render and four in render
     assert "feedMonths.get(mon) || { expense: 0, income: 0 }" in render
     # 笔数各数各的 (收一支不合笔, 挖财实测 — 与明细层同一副面孔)
     assert 'for (const e of items) e.kind === "income" ? nIn++ : nOut++;' in render \
