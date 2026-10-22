@@ -70,8 +70,9 @@ def test_stats_view_head_and_scope():
 
 def test_stats_view_sections_and_actions():
     """段纵叠: 构成按维度而异 (趋势 = 支/收/结余趋势; 大类/小类 = 支/收/流向;
-    标签 = 支/收/结余 — 流向在挖财是会员墙); 段卡 = 段头两行 + 方块钮 + 图 +
-    排行 (默认 3 行 + 点击展开/收起, 列对齐 = 金额后格子定宽右齐); 维度
+    标签 = 支/收 — 结余段八轮退役, 流向在挖财是会员墙); 段卡 = 段头两行 + 方块钮
+    + 图 + 排行 (默认 3 行 + 点击展开/收起, 列对齐 = 金额后格子定宽右齐; 趋势
+    日行行名 = 日号徽记 + 完整日期, 结余日行收/支落第二行); 维度
     排行行 → 直落类别账单 (动作面板七轮退役, 类别趋势从账单页底栏「趋势」
     钮进), 趋势日行 → 当日账单 (月桶不跳); 游标点按落最近数据点; 分享面板
     带隐藏金额开关 (海报金额全遮 ***)。"""
@@ -85,8 +86,7 @@ def test_stats_view_sections_and_actions():
          '{ k: "flow", t: "大类流向" }]'),
         ('sub: [{ k: "expense", t: "小类支出" }, { k: "income", t: "小类收入" }, '
          '{ k: "flow", t: "小类流向" }]'),
-        ('tag: [{ k: "expense", t: "标签支出" }, { k: "income", t: "标签收入" }, '
-         '{ k: "balance", t: "标签结余" }]'),
+        ('tag: [{ k: "expense", t: "标签支出" }, { k: "income", t: "标签收入" }]'),
     ]
     for pin in rp_secs:
         assert pin in js, f"RP_SECS 缺 {pin.split(':', maxsplit=1)[0]} 段"
@@ -150,13 +150,25 @@ def test_stats_view_sections_and_actions():
     assert "function bindScrub(container, buckets, kind)" in js \
         and "let best = 0, bd = 1e9;" in js and "scrub.setAttribute(\"opacity\", \"1\");" in js \
         and "tip.innerHTML = `<i>${esc(b.full)}</i><b>" in js
-    # 标签结余段: 净额行; 标签维度只排真标签 (2026-10-22 用户令「标签支出
-    # 不显示无标签」): 无标签伪行全退役 (支出/收入/结余同口径), 下钻交接与
-    # 口径匹配的空标签特判一并拆净 — 明细层自己的标签分组不受影响 (那边
-    # 要看见全部账目, 钉在 ledger 测试)
-    assert "function tagNets(list)" in js and 'add("无标签", e);' not in js \
-        and "Math.abs(b.net) - Math.abs(a.net)" in js \
-        and '{ tag: name, cat: null }' in js and 'tag === ""' not in js
+    # 八轮 (2026-10-22): 标签结余段退役 (用户令「标签结余panel删掉吧」) —
+    # 标签维度只剩支/收两段, 标签净额行机器整个拆净; 标签维度只排真标签
+    # (六轮用户令「标签支出不显示无标签」) 的口径不受影响 — 无标签伪行与
+    # 空标签特判仍不得回魂, 明细层自己的标签分组不受影响 (钉在 ledger 测试)
+    assert '{ k: "balance", t: "标签结余" }' not in js and "function tagNets" not in js
+    assert 'add("无标签", e);' not in js and 'tag === ""' not in js \
+        and '{ tag: name, cat: null }' in js
+    # 八轮: 趋势日行行名 = 日号徽记 + 完整日期 (挖财日排行 20|2026年10月20日|
+    # 5.00|2笔; 之前只挂了图表 x 轴的日号裸数字 — 用户问「为啥第一列都是数字」);
+    # 月桶 (全部档跨月) 无日号只挂「2026年10月」; 类别趋势页日行同款;
+    # 结余日行收/支落第二行 (挖财结余日行本就是两行行高)
+    assert '<b class="rk-d">${esc(r.day)}</b> ' in js \
+        and 'name: b.full, day: monthly ? null : b.label, amt: val, key: b.key,' in js \
+        and 'name: x.full, day: x.label, amt: bucketVal(x, ct.kind), key: x.key,' in js
+    assert '<span class="rk-w2"><span class="rk-m w">收 ${lgAmt(r.inc)}</span>' in js \
+        and '<span class="rk-m w">支 ${lgAmt(r.exp)}</span>' in js
+    assert ".push-pane .rk-d { font-weight: 600; margin-right: 5px; }" in css \
+        and ".push-pane .rk-w2 { flex: 1 1 100%; display: flex; justify-content: flex-end;" in css
+    assert ".push-pane .rp-rank { display: flex; flex-wrap: wrap; align-items: baseline;" in css
     # CSS: 段卡白卡平贴 (挖财口径不加边不投影), 排行行/方块钮/展开器/tab 橘杠
     assert ".push-pane .rp-sec {" in css and ".push-pane .rp-sh {" in css \
         and ".push-pane .rp-sq button {" in css and ".push-pane .rp-rank {" in css \

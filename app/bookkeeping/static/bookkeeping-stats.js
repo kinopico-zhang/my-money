@@ -7,8 +7,8 @@
 //   高级筛选钮; ‹ › 步进只往过去, 最新段 › 禁。
 //   维度 tab 4 枚 (趋势/大类/小类/标签): 每 tab 段纵叠, 构成按维度而异 —
 //   趋势 = 支出/收入/结余趋势 (折线/柱状 + 日排行); 大类/小类 = 支出/收入/
-//   流向 (饼图 + 排行 + 双流向箱); 标签 = 支出/收入/结余 (流向在挖财是会
-//   员墙, 给结余)。
+//   流向 (饼图 + 排行 + 双流向箱); 标签 = 支出/收入 (结余段 2026-10-22 用户
+//   令退役; 挖财原版标签有结余段, 流向是会员墙)。
 //   排行默认 3 行 + 点击展开/收起, 列对齐 (金额后格子定宽右齐, 结余行收/
 //   支拆两格); 维度排行行点按 → 直落类别账单页 (动作面板七轮退役, 底栏
 //   [回收站|趋势|记一笔], 「趋势」钮进类别趋势页 — 品名胶囊 = 类别选择器,
@@ -688,21 +688,26 @@ function flowBoxSvg(rows, total, dir, headLabel) {
 
 // ---------- 排行行 (默认 3 行 + 点击展开/收起; ≤3 行无折叠器) ----------
 
-// rows: [{name, amt, n, pct, tail}] — tail = 结余行的「收 x 支 y」/趋势日行的笔数
+// rows: [{name, day?, amt, n, pct, tail}] — tail = 结余行的「收 x 支 y」/趋势日行的笔数;
+// day = 日行 (日号徽记) — 挖财日排行行名是「日号 + 完整日期」(20 | 2026年
+// 10月20日 | 5.00 | 2笔), 八轮前只挂了图表 x 轴的日号裸数字 (用户问「为啥
+// 第一列都是数字」), 八轮补全: 日号徽记 + b.full 全日期; 月桶 (全部档跨月)
+// 无日号只挂「2026年10月」
 function ranksHtml(rows, open) {
   // 列对齐 (2026-10-22 用户令「每一列都要对齐」): 金额后的格子全部定宽右齐
   // (.rk-m 笔数格 48 / .rk-m.w 收支格 84 / .rk-p 百分比格 48, panes.css) —
   // 金额右缘被后面的定格钉住, 名字左齐 + 金额右缘 + 尾列右缘三条线恒定;
-  // 结余行收/支拆两格, 子列也各右齐 (行数据带 inc/exp 而非拼好的 tail 串)
+  // 结余行收/支拆两格落第二行 (.rk-w2, 挖财结余日行本就是两行行高), 子列也各右齐
   const shown = open ? rows : rows.slice(0, 3);
   let html = rows.length ? "" : '<div class="rp-ranks-e">暂无数据</div>';
   for (const r of shown) {
     const neg = r.amt < 0;
     html += `<button type="button" class="rp-rank" data-rk="${esc(r.key || r.name)}">` +
-      `<span class="rk-nm">${esc(r.name)}</span>` +
+      `<span class="rk-nm">${r.day ? `<b class="rk-d">${esc(r.day)}</b> ` : ""}${esc(r.name)}</span>` +
       `<b class="rk-a${neg ? " neg" : ""}">${neg ? "-" : ""}${lgAmt(Math.abs(r.amt))}</b>` +
       (r.inc != null
-        ? `<span class="rk-m w">收 ${lgAmt(r.inc)}</span><span class="rk-m w">支 ${lgAmt(r.exp)}</span>`
+        ? `<span class="rk-w2"><span class="rk-m w">收 ${lgAmt(r.inc)}</span>` +
+          `<span class="rk-m w">支 ${lgAmt(r.exp)}</span></span>`
         : `<span class="rk-m">${esc(r.tail ?? r.n + "笔")}</span>`) +
       (r.pct != null ? `<span class="rk-p">${r.pct}</span>` : "") +
       "</button>";
@@ -795,11 +800,12 @@ function repFltBadge(btn) {    // 筛选钮角标: 活着的筛选项数 (类别
 
 const RP_LIVE = [];          // 开着的报表族层 (bk-render 跟着重铺; 拆了摘)
 const RP_TABS = [["trend", "趋势"], ["top", "大类"], ["sub", "小类"], ["tag", "标签"]];
-const RP_SECS = {   // 每 tab 的段纵叠 (构成按维度而异 — 挖财终版核实)
+const RP_SECS = {   // 每 tab 的段纵叠 (构成按维度而异 — 挖财终版核实;
+                    // 标签结余段 2026-10-22 用户令「标签结余panel删掉吧」退役)
   trend: [{ k: "expense", t: "支出趋势" }, { k: "income", t: "收入趋势" }, { k: "balance", t: "结余趋势" }],
   top: [{ k: "expense", t: "大类支出" }, { k: "income", t: "大类收入" }, { k: "flow", t: "大类流向" }],
   sub: [{ k: "expense", t: "小类支出" }, { k: "income", t: "小类收入" }, { k: "flow", t: "小类流向" }],
-  tag: [{ k: "expense", t: "标签支出" }, { k: "income", t: "标签收入" }, { k: "balance", t: "标签结余" }],
+  tag: [{ k: "expense", t: "标签支出" }, { k: "income", t: "标签收入" }],
 };
 
 function renderStatsView(target) {
@@ -850,17 +856,19 @@ function renderStatsView(target) {
         `<button type="button" data-act="share" aria-label="分享">${RP_ICON_SHARE}</button>`;
       chart = `<div class="rp-chart" data-sk="${sec.k}">${trendSvg(bm, sec.k, st.chart[sec.k])}` +
         `<div class="rp-tip" hidden></div></div>`;
+      // 日行行名 = 日号徽记 + 完整日期 (八轮, 见 ranksHtml 头注); 月桶
+      // (全部档跨月) 只挂「2026年10月」整月名
+      const monthly = Math.round((pdate(to) - pdate(from)) / 86400000) > 70;
       const rows = bm.filter(b => bucketVal(b, sec.k) !== 0)
         .sort((a, b) => Math.abs(bucketVal(b, sec.k)) - Math.abs(bucketVal(a, sec.k)))
         .map(b => {
           const val = bucketVal(b, sec.k);
-          return { name: b.label, amt: val, key: b.key,
+          return { name: b.full, day: monthly ? null : b.label, amt: val, key: b.key,
                    ...(sec.k === "balance"
                      ? { inc: b.inc, exp: b.exp } : { tail: `${b.n}笔` }) };
         });
       ranks = `<div class="rp-ranks">${ranksHtml(rows, secOpen[sec.k])}</div>`;
-      secData.push({ kind: sec.k, buckets: bm, rows,
-                     monthly: Math.round((pdate(to) - pdate(from)) / 86400000) > 70 });
+      secData.push({ kind: sec.k, buckets: bm, rows, monthly });
     } else if (sec.k === "flow") {
       const inc = repDimRows(list, st.dim, "income"), exp = repDimRows(list, st.dim, "expense");
       sub = `收入 ${lgAmt(inc.reduce((s, r) => s + r.amt, 0))}<br>支出 ${lgAmt(exp.reduce((s, r) => s + r.amt, 0))}`;
@@ -870,22 +878,15 @@ function renderStatsView(target) {
         `${flowBoxSvg(exp, exp.reduce((s, r) => s + r.amt, 0), "out", "支出")}</div>`;
       secData.push({ kind: "flow" });
     } else {
+      // 支出/收入段 (饼图 + 排行); 标签结余段八轮退役 — 该维度没有 balance
+      // 段了, 标签净额行机器一并拆除
       const rows = repDimRows(list, st.dim, sec.k);
       const total = rows.reduce((s, r) => s + r.amt, 0);
-      let disp;               // 排行行的展示态 (展开/收起重铺直接用它)
-      if (sec.k === "balance") {
-        const nets = tagNets(list);
-        sub = `${seg}，总结余${nets.total < 0 ? "-" : ""}${lgAmt(Math.abs(nets.total))}`;
-        chart = "";
-        disp = nets.rows.map(r => ({ name: r.name, amt: r.net, key: r.name,
-          inc: r.inc, exp: r.exp }));      // 收/支拆两格 (列对齐, ranksHtml 分支)
-      } else {
-        sub = `${seg}，${sec.k === "expense" ? "支出" : "收入"}共计${rows.reduce((s, r) => s + r.n, 0)}笔，` +
-          `总${sec.k === "expense" ? "支出" : "收入"}${lgAmt(total)}`;
-        chart = `<div class="rp-pie">${pieSvg(rows, sec.k, total)}</div>`;
-        disp = rows.map(r => ({ name: r.name, amt: r.amt, n: r.n,
-          key: r.name, pct: total ? (r.amt / total * 100).toFixed(2) + "%" : "" }));
-      }
+      const disp = rows.map(r => ({ name: r.name, amt: r.amt, n: r.n,
+        key: r.name, pct: total ? (r.amt / total * 100).toFixed(2) + "%" : "" }));
+      sub = `${seg}，${sec.k === "expense" ? "支出" : "收入"}共计${rows.reduce((s, r) => s + r.n, 0)}笔，` +
+        `总${sec.k === "expense" ? "支出" : "收入"}${lgAmt(total)}`;
+      chart = `<div class="rp-pie">${pieSvg(rows, sec.k, total)}</div>`;
       ranks = `<div class="rp-ranks">${ranksHtml(disp, secOpen[sec.k])}</div>`;
       squares = `<button type="button" data-act="share" aria-label="分享">${RP_ICON_SHARE}</button>`;
       secData.push({ kind: sec.k, rows: disp });
@@ -893,22 +894,6 @@ function renderStatsView(target) {
     return `<section class="rp-sec" data-sk="${sec.k}">` +
       `<div class="rp-sh"><div class="rp-t"><b>${sec.t}</b><span class="rp-sub">${sub}</span></div>` +
       `<div class="rp-sq">${squares}</div></div>${chart}${ranks}${extra}</section>`;
-  }
-
-  // 标签结余行 (标签维度第三段): 名 | 净额 | 收 x 支 y
-  function tagNets(list) {
-    const m = new Map();
-    const add = (name, e) => {
-      let r = m.get(name);
-      if (!r) { r = { name, net: 0, inc: 0, exp: 0 }; m.set(name, r); }
-      if (e.kind === "income") { r.inc += e.amount; r.net += e.amount; }
-      else { r.exp += e.amount; r.net -= e.amount; }
-    };
-    for (const e of list) {          // 无标签不入结余 (同 repDimRows 口径)
-      if (e.tags && e.tags.length) for (const t of e.tags) add(t, e);
-    }
-    const rows = [...m.values()].sort((a, b) => Math.abs(b.net) - Math.abs(a.net));
-    return { rows, total: rows.reduce((s, r) => s + r.net, 0) };
   }
 
   function bodyHtml() {       // 当前维度 → 段纵叠
@@ -988,11 +973,11 @@ function renderStatsView(target) {
     pushView("cat-bill");
   });
 
-  // 趋势日行的展示态 (分享海报也用它)
+  // 趋势日行的展示态 (分享海报也用它) — 行名 = 完整日期 (八轮, 同 ranksHtml)
   function dayRowsOf(sd) {
     return sd.buckets.filter(b => bucketVal(b, sd.kind) !== 0)
       .sort((a, b) => Math.abs(bucketVal(b, sd.kind)) - Math.abs(bucketVal(a, sd.kind)))
-      .map(b => ({ name: b.label, amt: bucketVal(b, sd.kind), key: b.key,
+      .map(b => ({ name: b.full, amt: bucketVal(b, sd.kind), key: b.key,
                    tail: sd.kind === "balance" ? `收 ${lgAmt(b.inc)} 支 ${lgAmt(b.exp)}` : `${b.n}笔` }));
   }
 
@@ -1141,7 +1126,7 @@ function renderCatTrendView(target) {
       : bm.reduce((s, x) => s + x.inc - x.exp, 0);
     const rows = bm.filter(x => bucketVal(x, ct.kind) !== 0)
       .sort((x, y2) => Math.abs(bucketVal(y2, ct.kind)) - Math.abs(bucketVal(x, ct.kind)))
-      .map(x => ({ name: x.label, amt: bucketVal(x, ct.kind), key: x.key,
+      .map(x => ({ name: x.full, day: x.label, amt: bucketVal(x, ct.kind), key: x.key,
                    ...(ct.kind === "balance"
                      ? { inc: x.inc, exp: x.exp } : { tail: `${x.n}笔` }) }));
     q(".rp-body").innerHTML =
