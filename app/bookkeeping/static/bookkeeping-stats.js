@@ -495,8 +495,9 @@ function bucketVal(b, kind) {
   return kind === "income" ? b.inc : kind === "expense" ? b.exp : b.inc - b.exp;
 }
 
-// 维度分组: top = 大类 / sub = 全路径 / tag = 标签 (无标签也一组, 多标签
-// 笔在各标签各记一次 — 挖财标签维度同口径)
+// 维度分组: top = 大类 / sub = 全路径 / tag = 标签 (多标签笔在各标签各记
+// 一次); 无标签伪行退役 (2026-10-22 用户令「标签支出不显示无标签」) —
+// 标签维度只排真标签, 无标签笔不掺进任何段 (支出/收入/结余同口径)
 function repDimRows(list, dim, kind) {
   const want = kind === "income" ? "income" : "expense";
   const rows = [];           // [{name, amt, n, inc, exp}]
@@ -512,7 +513,6 @@ function repDimRows(list, dim, kind) {
     if (e.kind !== want) continue;
     if (dim === "tag") {
       if (e.tags && e.tags.length) for (const t of e.tags) add(t, e);
-      else add("无标签", e);
     } else if (dim === "top") add(String(e.category || "其他").split("/")[0], e);
     else add(String(e.category || "其他"), e);
   }
@@ -800,11 +800,13 @@ const RP_SECS = {   // 每 tab 的段纵叠 (构成按维度而异 — 挖财终
 function renderStatsView(target) {
   const pane = target.parentElement;
   const q = s => target.querySelector(s);
-  const saved = loadLS("bk-report-v2", null) || {};
+  // 趋势默认柱状 (2026-10-22 用户令「报表的趋势改成柱状图」), 折线留方块钮
+  // 手切; 落盘键 v2→v3 — save 是全量落盘, 老键存过 line 默认会盖住新默认
+  const saved = loadLS("bk-report-v3", null) || {};
   const st = { mode: "month", gran: "day", shift: 0, from: "", to: "",
                dim: "trend", ...saved,
-               chart: { expense: "line", income: "line", balance: "line", ...(saved.chart || {}) } };
-  const save = () => saveLS("bk-report-v2", st);
+               chart: { expense: "bar", income: "bar", balance: "bar", ...(saved.chart || {}) } };
+  const save = () => saveLS("bk-report-v3", st);
   const secOpen = { expense: false, income: false, balance: false, flow: false };
   let secData = [];           // 段数据缓存 (行点按 → 动作面板要回查类别/桶)
 
@@ -899,9 +901,8 @@ function renderStatsView(target) {
       if (e.kind === "income") { r.inc += e.amount; r.net += e.amount; }
       else { r.exp += e.amount; r.net -= e.amount; }
     };
-    for (const e of list) {
+    for (const e of list) {          // 无标签不入结余 (同 repDimRows 口径)
       if (e.tags && e.tags.length) for (const t of e.tags) add(t, e);
-      else add("无标签", e);
     }
     const rows = [...m.values()].sort((a, b) => Math.abs(b.net) - Math.abs(a.net));
     return { rows, total: rows.reduce((s, r) => s + r.net, 0) };
@@ -982,8 +983,7 @@ function renderStatsView(target) {
     // 维度排行行 → 动作面板 [趋势统计|账单明细]
     const name = row.dataset.rk;
     openActSheet(pane, name, [["trend", "趋势统计"], ["bill", "账单明细"]], pick => {
-      const handoff = st.dim === "tag" ? { tag: name === "无标签" ? "" : name, cat: null }
-                                        : { cat: name, tag: null };
+      const handoff = st.dim === "tag" ? { tag: name, cat: null } : { cat: name, tag: null };
       if (pick === "trend") {
         window.CT = { ...handoff, kind: sd.kind === "flow" ? "expense" : sd.kind,
                       dim: st.dim, scope: { ...st } };
@@ -1056,17 +1056,16 @@ document.addEventListener("bk-render", () => {
 });
 
 // 类别/标签口径匹配 (类别趋势页/类别账单页同一副): cat = 大类罩小类;
-// tag = "" 是「无标签」伪组 (标签维度的无标签行)
+// tag = 标签名 (无标签伪组随标签维度只排真标签退役)
 function ctMatch(e, cat, tag) {
   if (cat != null) return e.category === cat || (e.category || "").startsWith(cat + "/");
-  if (tag === "") return !(e.tags && e.tags.length);
   return (e.tags || []).includes(tag);
 }
 function ctKindMatch(e, kind) {
   return kind === "balance" ? true : e.kind === kind;
 }
 function ctName(cat, tag) {
-  return cat != null ? cat : tag === "" ? "无标签" : tag;
+  return cat != null ? cat : tag;
 }
 function kindLabel(kind) {
   return kind === "income" ? "收入" : kind === "balance" ? "结余" : "支出";
@@ -1108,7 +1107,7 @@ function renderCatTrendView(target) {
   const q = s => target.querySelector(s);
   const ct = window.CT || { cat: null, tag: null, kind: "expense", dim: "top", scope: {} };
   let mon = ct.mon || curMonth();
-  let chart = loadLS("bk-cattrend-v1", { chart: "line" }).chart || "line";
+  let chart = loadLS("bk-cattrend-v2", { chart: "bar" }).chart || "bar";   // 柱状默认 (同报表趋势, 键随报表升 v2)
   let secOpen = false;
 
   target.innerHTML =
@@ -1188,7 +1187,7 @@ function renderCatTrendView(target) {
     if (!b) return;
     if (b.dataset.act === "chart") {
       chart = chart === "line" ? "bar" : "line";
-      saveLS("bk-cattrend-v1", { chart }); refresh(true);
+      saveLS("bk-cattrend-v2", { chart }); refresh(true);
     } else if (b.dataset.act === "detail") {
       window.CB = { cat: ct.cat, tag: ct.tag, kind: ct.kind,
                     from: monthBounds(pdate(mon + "-01"))[0], to: monthBounds(pdate(mon + "-01"))[1] };

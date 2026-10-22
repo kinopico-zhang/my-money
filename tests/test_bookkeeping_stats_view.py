@@ -16,7 +16,7 @@ def _static(name: str) -> str:
 def test_stats_view_head_and_scope():
     """头部: chips [全部|年|月|更多] + 选择器行 (全部 = 起止双日期钮, 其余 =
     ‹ 段 › 步进, 只往过去) + 右缘高级筛选钮 (角标 = 活筛选项数) + 维度 tab
-    4 枚; 口径/维度/各段图表形态落盘 bk-report-v2; 头部机器是共用件 (明细层
+    4 枚; 口径/维度/各段图表形态落盘 bk-report-v3; 头部机器是共用件 (明细层
     同一副)。"""
     js = _static("bookkeeping-stats.js")
     css = _static("css/bookkeeping-panes.css")
@@ -34,10 +34,12 @@ def test_stats_view_head_and_scope():
         and '<i class="rp-flt-n" hidden></i>' in js
     assert 'const RP_TABS = [["trend", "趋势"], ["top", "大类"], ["sub", "小类"], ["tag", "标签"]];' in js
     assert 'class="rp-tabs" role="tablist"' in js
-    # 口径落盘: 模式/粒度/步数/起止/维度 + 各段图表形态 (line/bar 各段各记)
-    assert 'const saved = loadLS("bk-report-v2", null) || {};' in js \
-        and 'const save = () => saveLS("bk-report-v2", st);' in js
-    assert 'chart: { expense: "line", income: "line", balance: "line",' in js
+    # 口径落盘: 模式/粒度/步数/起止/维度 + 各段图表形态 (line/bar 各段各记);
+    # 趋势默认柱状 (2026-10-22 用户令「报表的趋势改成柱状图」), 折线留方块钮
+    # 手切; 落盘键 v2→v3 — save 全量落盘, 老键存过 line 默认会盖住新默认
+    assert 'const saved = loadLS("bk-report-v3", null) || {};' in js \
+        and 'const save = () => saveLS("bk-report-v3", st);' in js
+    assert 'chart: { expense: "bar", income: "bar", balance: "bar",' in js
     # 选择器行 = 共用件 repSelHtml/repSelSync (全部 = 双日期钮, 其余 = 步进)
     assert "function repSelHtml(st)" in js and "function repSelSync(selIn, st)" in js
     assert 'class="rp-dates"' in js and 'data-end="from"' in js and 'data-end="to"' in js
@@ -137,9 +139,13 @@ def test_stats_view_sections_and_actions():
     assert "function bindScrub(container, buckets, kind)" in js \
         and "let best = 0, bd = 1e9;" in js and "scrub.setAttribute(\"opacity\", \"1\");" in js \
         and "tip.innerHTML = `<i>${esc(b.full)}</i><b>" in js
-    # 标签结余段: 净额行 + 无标签伪组
-    assert "function tagNets(list)" in js and 'add("无标签", e);' in js \
-        and "Math.abs(b.net) - Math.abs(a.net)" in js
+    # 标签结余段: 净额行; 标签维度只排真标签 (2026-10-22 用户令「标签支出
+    # 不显示无标签」): 无标签伪行全退役 (支出/收入/结余同口径), 下钻交接与
+    # 口径匹配的空标签特判一并拆净 — 明细层自己的标签分组不受影响 (那边
+    # 要看见全部账目, 钉在 ledger 测试)
+    assert "function tagNets(list)" in js and 'add("无标签", e);' not in js \
+        and "Math.abs(b.net) - Math.abs(a.net)" in js \
+        and '{ tag: name, cat: null }' in js and 'tag === ""' not in js
     # CSS: 段卡白卡平贴 (挖财口径不加边不投影), 排行行/方块钮/展开器/tab 橘杠
     assert ".push-pane .rp-sec {" in css and ".push-pane .rp-sh {" in css \
         and ".push-pane .rp-sq button {" in css and ".push-pane .rp-rank {" in css \

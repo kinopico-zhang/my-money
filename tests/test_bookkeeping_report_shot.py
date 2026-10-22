@@ -92,9 +92,9 @@ def test_share_sheet_wiring():
         and 'chart: { type: "pie", rows, kind: sec.k }' in js
     # 筛选活着时头部带「已筛选」标
     assert 'mark: repHasFilter(bkFilterLoad()) ? "已筛选" : ""' in js
-    # html 挂号 (report-shot v5 / stats v34)
+    # html 挂号 (report-shot v5 / stats v37)
     assert "bookkeeping-report-shot.js?v=5" in html
-    assert "bookkeeping-stats.js?v=36" in html
+    assert "bookkeeping-stats.js?v=37" in html
     # 防回魂: 旧暗色海报 + 预览图面板退役
     for gone in ("donutLayout", "shot-btn", "shot-sheet", "shot-img"):
         assert gone not in js and gone not in _static("bookkeeping-report-shot.js"), \
