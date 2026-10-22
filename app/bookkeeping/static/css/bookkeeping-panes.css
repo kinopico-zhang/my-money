@@ -53,32 +53,54 @@
   padding: calc(env(safe-area-inset-top, 0px) + 14px) 16px
            calc(env(safe-area-inset-bottom) + var(--tab-h) + 24px);
 }
-/* 顶上没大标题的层 (2.0 报表族全员 + 明细/账单日历 + 计划):
-   内容上沿钉 --content-top (浏览器 = 安全区+36 / 独立模式 = 带底沿) —
-   chips 行/步进器/日期标题就是页面第一件, 别让它钻进模糊带 (2.0 报表
-   推倒重写后顶部长条随页滚, 不再钉顶); 有 .pane-title 的层 (选择页/
-   回收站/类别管理/更新日志) 照旧 env+14 + 标题自衬 22 — 落的是同一条线 */
+/* tab 根层 (报表/我的): 内容上沿钉 --content-top (浏览器 = 安全区+36 /
+   独立模式 = 带底沿) — chips 行就是页面第一件, 别让它钻进模糊带 (2.0 报表
+   推倒重写后顶部长条随页滚, 不再钉顶) */
 .push-pane[data-view="stats"] .pane-scroll,
-.push-pane[data-view="mine"] .pane-scroll,
+.push-pane[data-view="mine"] .pane-scroll {
+  padding-top: var(--content-top);
+}
+/* 非根层 (2.0 报表九轮, 用户令「每个从右侧弹出的界面, 在左上角都要加一个
+   返回按钮」): 内容上沿 = --content-top 再让一行返回钮位 (46px), 钮钉在
+   var(--content-top) 行 (pp-back, push.js 落壳后挂), 原来顶头就上的 chips/
+   月头步进器/大标题统一从钮底下起 — 挖财推入页同款导航行; 搜索页例外
+   (顶部件自带取消收层, 见下) */
 .push-pane[data-view="ledger"] .pane-scroll,
 .push-pane[data-view="bill-cal"] .pane-scroll,
 .push-pane[data-view="cat-trend"] .pane-scroll,
-.push-pane[data-view="flow-month"] .pane-scroll,
 .push-pane[data-view="cat-bill"] .pane-scroll,
-.push-pane[data-view="day-bill"] .pane-scroll {
-  padding-top: var(--content-top);
+.push-pane[data-view="day-bill"] .pane-scroll,
+.push-pane[data-view="pick"] .pane-scroll,
+.push-pane[data-view="recycle"] .pane-scroll,
+.push-pane[data-view="categories"] .pane-scroll,
+.push-pane[data-view="changelog"] .pane-scroll,
+.push-pane[data-view="tags"] .pane-scroll,
+.push-pane[data-view="cyc"] .pane-scroll {
+  padding-top: calc(var(--content-top) + 46px);
 }
 /* 搜索页例外: 顶部件 (.se-head) 自己钉层顶 (sticky 贴 0, 背景盖满带区,
-   上衬自带 --content-top) — pane-scroll 的上衬归零, 别垫出双份 */
+   上衬自带 --content-top) — pane-scroll 的上衬归零, 别垫出双份; 它也不吃
+   返回钮 (取消就是它的回头路, sticky 头占满顶行) */
 .push-pane[data-view="search"] .pane-scroll { padding-top: 0; }
 /* 页顶大标题 (my-music .pane-title 同款, iOS 设置式): 随内容一起滚走;
-   1.14.0 起左边让出 46px 给常驻返回钮 (每层左上角一枚) */
+   有标题的层也走返回钮行 (标题在钮底下起, 同一条线) */
 .push-pane .pane-title {
   font-size: 26px; font-weight: 700; letter-spacing: -.5px;
   padding: 22px 0 12px;
 }
-/* 层顶返回钮 (1.14.0 加, 1.15.0 退役): 子界面统一从右滑入, 回头路统一是
-   全局右划收回 (键鼠 Esc) — 怎么来怎么回去, 左上角那枚钮连样式一起拆干净 */
+/* 层顶返回钮 (1.14.0 加, 1.15.0 退役, 2.0 报表九轮回编 — 用户令「每个从
+   右侧弹出的界面, 在左上角都要加一个返回按钮」): 钉层顶左上 (绝对定位不
+   随内容滚), 与内容列左对齐 (宽屏时列居中 640, 钮跟列走不贴屏沿);
+   点 = 收到自己在栈里的那层 (同 Esc), 右划/Esc 照旧并行 */
+.push-pane .pp-back {
+  position: absolute; top: var(--content-top); z-index: 6;
+  left: max(8px, calc(50% - 312px));
+  width: 46px; height: 46px;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--ink-1);
+}
+.push-pane .pp-back svg { width: 23px; height: 23px; }
+.push-pane .pp-back:active { opacity: .45; }
 
 /* ---------- 通用件: 卡片行 / 加载态 / 重试 ---------- */
 .push-pane .card { background: var(--surface); border-radius: 14px;
@@ -227,13 +249,6 @@
 }
 .push-pane .rp-sq button:active { background: var(--press); }
 .push-pane .rp-sq button svg { width: 19px; height: 19px; display: block; }
-/* 「逐月流向」文字钮 (流向段): 与方块钮同一行高 */
-.push-pane .rp-fbtn {
-  flex: none; height: 40px; padding: 0 14px; border-radius: 12px;
-  background: var(--surface-2); color: var(--ink-2);
-  font-size: 12.5px; font-weight: 500;
-}
-.push-pane .rp-fbtn:active { background: var(--press); }
 /* 趋势图 + 游标浮标 (点按落在最近数据点; 拖拽不跟手 — 只认单点) */
 .push-pane .rp-chart { position: relative; padding: 2px 6px 0; }
 .push-pane .rp-chart svg { display: block; width: 100%; }
@@ -368,13 +383,13 @@
                       transition: transform .2s; }
 .push-pane .rp-sw.on { background: var(--accent); }
 .push-pane .rp-sw.on i { transform: translateX(18px); }
-/* 品名胶囊 (类别趋势/逐月流向): 类别选择器, 选后页面原地换装 */
+/* 品名胶囊 (类别趋势页): 类别选择器, 选后页面原地换装 */
 .push-pane .rp-pill { padding: 8px 18px; border-radius: 999px;
                       background: var(--surface-2); font-size: 14px;
                       font-weight: 600; color: var(--ink-1); }
 .push-pane .rp-pill:active { background: var(--press); }
-/* 类别趋势/流向页: 月步进在上让位, 胶囊行 (胶囊左, 方块钮右) 在下 */
-.push-pane .ct-step, .push-pane .fm-step { margin-bottom: 6px; }
+/* 类别趋势页: 月步进在上让位, 胶囊行 (胶囊左, 方块钮右) 在下 */
+.push-pane .ct-step { margin-bottom: 6px; }
 .push-pane .ct-row { display: flex; align-items: center;
                      justify-content: space-between; gap: 10px;
                      padding: 6px 0 10px; }
@@ -420,7 +435,9 @@
   font-size: 15px; font-weight: 600;
 }
 .push-pane .lg-bar .db-del:disabled { opacity: .4; }
-/* 选择类别/标签页: 复选行 + 底部 [全选|重置|确定] 自带栏 (own-bar) */
+/* 选择类别/标签页: 复选行 + 底部 [全选|重置|确定] 自带栏 (own-bar)。
+   类别树九轮默认折叠 — 只铺大类行, 行尾箭头 (pk-exp) 展开/收起子类;
+   大类点亮全家跟亮 (JS 侧锁步), 子类行 (pk-sub) 展开才在 */
 .push-pane .pk-h { padding: 12px 4px 6px; font-size: 12.5px; color: var(--ink-3); }
 .push-pane .pk-row { display: flex; align-items: center; gap: 10px; width: 100%;
                      padding: 11px 14px; text-align: left; }
@@ -432,6 +449,16 @@
 .push-pane .pk-chk.on { color: var(--accent); }
 .push-pane .pk-nm { flex: 1; min-width: 0; font-size: 14.5px; color: var(--ink-1);
                     overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 大类行 = 复选行 + 行尾展开箭头 (pk-rowline 并排; 无子类的大类不挂箭头) */
+.push-pane .pk-rowline { display: flex; align-items: center; }
+.push-pane .pk-rowline .pk-row { flex: 1; width: auto; }
+.push-pane .pk-exp { flex: none; width: 44px; height: 44px; margin-right: 6px;
+                     display: flex; align-items: center; justify-content: center;
+                     color: var(--ink-3); }
+.push-pane .pk-exp svg { width: 18px; height: 18px;
+                         transition: transform .2s; }
+.push-pane .pk-exp.on svg { transform: rotate(180deg); }
+.push-pane .pk-exp:active { opacity: .5; }
 .push-pane .pk-list { padding: 2px 0 calc(env(safe-area-inset-bottom) + 96px); }
                        /* 底部自带栏 (pk-foot) 是浮层 — 清单垫出栏高的底, 末行别钻栏底 */
 .push-pane .pk-empty { padding: 40px 14px; text-align: center; font-size: 13px;

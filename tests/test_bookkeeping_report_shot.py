@@ -87,14 +87,14 @@ def test_share_sheet_wiring():
         and 'const mm = v => hideAmt ? "***" : lgAmt(v);' in js \
         and 'tail: r.tail.includes("收") ? "收 *** 支 ***" : r.tail' in js \
         and "if (!secs.length) return null;" in js
-    # 图形态跟页面: 趋势段 line/bar 按各段存档, 维度段 = 饼
-    assert 'chart: { type: st.chart[sec.k], buckets: bm, kind: sec.k }' in js \
+    # 图形态跟页面: 趋势段恒柱状 (九轮切换方块退役), 维度段 = 饼
+    assert 'chart: { type: "bar", buckets: bm, kind: sec.k }' in js \
         and 'chart: { type: "pie", rows, kind: sec.k }' in js
     # 筛选活着时头部带「已筛选」标
     assert 'mark: repHasFilter(bkFilterLoad()) ? "已筛选" : ""' in js
-    # html 挂号 (report-shot v5 / stats v37)
+    # html 挂号 (report-shot v5 / stats v40)
     assert "bookkeeping-report-shot.js?v=5" in html
-    assert "bookkeeping-stats.js?v=39" in html
+    assert "bookkeeping-stats.js?v=40" in html
     # 防回魂: 旧暗色海报 + 预览图面板退役
     for gone in ("donutLayout", "shot-btn", "shot-sheet", "shot-img"):
         assert gone not in js and gone not in _static("bookkeeping-report-shot.js"), \

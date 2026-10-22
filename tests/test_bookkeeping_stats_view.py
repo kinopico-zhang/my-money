@@ -16,8 +16,8 @@ def _static(name: str) -> str:
 def test_stats_view_head_and_scope():
     """头部: chips [全部|年|月|更多] + 选择器行 (全部 = 起止双日期钮, 其余 =
     ‹ 段 › 步进, 只往过去) + 右缘高级筛选钮 (角标 = 活筛选项数) + 维度 tab
-    4 枚; 口径/维度/各段图表形态落盘 bk-report-v3; 头部机器是共用件 (明细层
-    同一副)。"""
+    4 枚; 口径/维度落盘 bk-report-v3 (图表形态九轮随切换方块退役); 头部机器
+    是共用件 (明细层同一副)。"""
     js = _static("bookkeeping-stats.js")
     css = _static("css/bookkeeping-panes.css")
     assert "function renderStatsView(target)" in js
@@ -34,12 +34,11 @@ def test_stats_view_head_and_scope():
         and '<i class="rp-flt-n" hidden></i>' in js
     assert 'const RP_TABS = [["trend", "趋势"], ["top", "大类"], ["sub", "小类"], ["tag", "标签"]];' in js
     assert 'class="rp-tabs" role="tablist"' in js
-    # 口径落盘: 模式/粒度/步数/起止/维度 + 各段图表形态 (line/bar 各段各记);
-    # 趋势默认柱状 (2026-10-22 用户令「报表的趋势改成柱状图」), 折线留方块钮
-    # 手切; 落盘键 v2→v3 — save 全量落盘, 老键存过 line 默认会盖住新默认
+    # 口径落盘: 模式/粒度/步数/起止/维度 (v3); 各段图表形态九轮随切换方块
+    # 全退役 (用户令「不需要曲线图和柱状图切换」) — 趋势恒柱状, 老键存过的
+    # 形态字段读进来也不吃
     assert 'const saved = loadLS("bk-report-v3", null) || {};' in js \
         and 'const save = () => saveLS("bk-report-v3", st);' in js
-    assert 'chart: { expense: "bar", income: "bar", balance: "bar",' in js
     # 选择器行 = 共用件 repSelHtml/repSelSync (全部 = 双日期钮, 其余 = 步进)
     assert "function repSelHtml(st)" in js and "function repSelSync(selIn, st)" in js
     assert 'class="rp-dates"' in js and 'data-end="from"' in js and 'data-end="to"' in js
@@ -70,12 +69,13 @@ def test_stats_view_head_and_scope():
 
 def test_stats_view_sections_and_actions():
     """段纵叠: 构成按维度而异 (趋势 = 支/收/结余趋势; 大类/小类 = 支/收/流向;
-    标签 = 支/收 — 结余段八轮退役, 流向在挖财是会员墙); 段卡 = 段头两行 + 方块钮
-    + 图 + 排行 (默认 3 行 + 点击展开/收起, 列对齐 = 金额后格子定宽右齐; 趋势
-    日行行名 = 日号徽记 + 完整日期, 结余日行收/支落第二行); 维度
-    排行行 → 直落类别账单 (动作面板七轮退役, 类别趋势从账单页底栏「趋势」
-    钮进), 趋势日行 → 当日账单 (月桶不跳); 游标点按落最近数据点; 分享面板
-    带隐藏金额开关 (海报金额全遮 ***)。"""
+    标签 = 支/收 — 结余段八轮退役, 流向在挖财是会员墙; 逐月流向推入页九轮
+    随入口钮退役); 段卡 = 段头两行 + 方块钮 + 图 + 排行 (默认 3 行 + 点击
+    展开/收起, 列对齐 = 金额后格子定宽右齐; 趋势日行行名 = 日号徽记 + 完整
+    日期, 结余日行收/支落第二行); 方块钮九轮起全站只剩分享 (图表切换退役,
+    趋势恒柱状); 维度排行行 → 直落类别账单 (动作面板七轮退役, 类别趋势从
+    账单页底栏「趋势」钮进), 趋势日行 → 当日账单, 月桶行 → 整月账单 (九轮);
+    游标点按落最近数据点; 分享面板带隐藏金额开关 (海报金额全遮 ***)。"""
     js = _static("bookkeeping-stats.js")
     css = _static("css/bookkeeping-panes.css")
     assert 'const RP_SECS = {' in js
@@ -101,9 +101,12 @@ def test_stats_view_sections_and_actions():
     # 趋势段头文案: 支/收报笔数与总额, 结余无笔数; 结余日行收/支拆两格 (rk-m.w)
     assert "总结余${v(\"balance\") < 0 ? \"-\" : \"\"}" in js \
         and '? { inc: b.inc, exp: b.exp } : { tail: `${b.n}笔` }) };' in js
-    # 流向段: 双箱 + 逐月流向钮 + 分享
-    assert 'class="rp-fbtn" data-act="flowmon">逐月流向' in js \
-        and '<div class="rp-flows">' in js
+    # 流向段: 双箱 (九轮: 逐月流向入口钮退役 — 用户令「逐月流向的按钮去掉」,
+    # 推入页机器整个拆净, 只剩分享方块)
+    assert '<div class="rp-flows">' in js
+    for gone in ('class="rp-fbtn"', 'data-act="flowmon"', "renderFlowMonthView",
+                 '"flow-month"', "window.FM"):
+        assert gone not in js, f"逐月流向残留 {gone} 回魂了"
     # 排行折叠: 默认 3 行, >3 行才有折叠器, 展开器就地重铺这一段
     assert "function ranksHtml(rows, open)" in js \
         and "const shown = open ? rows : rows.slice(0, 3);" in js
@@ -125,12 +128,16 @@ def test_stats_view_sections_and_actions():
         assert gone not in js, f"报表侧明细方块 {gone} 回魂了"
     # 类别账单副题: 区间·笔数·总额 — 标签 (支出/收入) 已表意, 求和取绝对值不叠负号
     assert '`${kindLabel(cb.kind)}${lgAmt(Math.abs(out.reduce(' in js
-    # 趋势日行 → 当日账单 (月桶粒度不跳 — 明细层看整月)
-    day_bill = 'if (!sd.monthly) { window.DB = { date: row.dataset.rk }; pushView("day-bill"); }'
-    assert day_bill in js
-    # 图表切换/分享方块 (明细方块退役): 趋势段两枚 [切换|分享], 维度/流向段
-    # 只剩分享一枚; 列对齐 — 金额后格子 CSS 定宽右齐, 结余行收/支拆两格
-    assert 'st.chart[sk] = st.chart[sk] === "line" ? "bar" : "line";' in js
+    # 趋势日/月行 → 账单页 (九轮: 月桶行点得进 — 全部档跨月下钻整月,
+    # 日行照旧当日口径, day-bill 按 DB.month/DB.date 分面)
+    assert ('window.DB = sd.monthly ? { month: row.dataset.rk } : { date: row.dataset.rk };'
+            in js) and 'pushView("day-bill");' in js
+    # 图表方块 (九轮: 切换方块退役, 全站只剩分享一枚 — 折线只活在明细层
+    # 迷你图); 列对齐 — 金额后格子 CSS 定宽右齐, 结余行收/支拆两格
+    assert 'data-act="chart"' not in js and "RP_ICON_LINE" not in js \
+        and "RP_ICON_BAR" not in js
+    assert 'chart: { type: "bar", buckets: bm, kind: sec.k }' in js \
+        and 'trendSvg(bm, ct.kind, "bar")' in js
     assert '<span class="rk-m w">收 ${lgAmt(r.inc)}</span>' in js \
         and '<span class="rk-m w">支 ${lgAmt(r.exp)}</span>' in js
     assert ".push-pane .rk-m { flex: none; width: 48px; text-align: right;" in css \
@@ -169,6 +176,9 @@ def test_stats_view_sections_and_actions():
     assert ".push-pane .rk-d { font-weight: 600; margin-right: 5px; }" in css \
         and ".push-pane .rk-w2 { flex: 1 1 100%; display: flex; justify-content: flex-end;" in css
     assert ".push-pane .rp-rank { display: flex; flex-wrap: wrap; align-items: baseline;" in css
+    # 九轮两块 (当日账单整月面 + 选择类别页折叠/全家跟亮) 拆到
+    # test_bookkeeping_stats_drilldown.py (stats_view 顶满 200 行帽, 家规
+    # 拆新文件, 别往顶上摞)
     # CSS: 段卡白卡平贴 (挖财口径不加边不投影), 排行行/方块钮/展开器/tab 橘杠
     assert ".push-pane .rp-sec {" in css and ".push-pane .rp-sh {" in css \
         and ".push-pane .rp-sq button {" in css and ".push-pane .rp-rank {" in css \

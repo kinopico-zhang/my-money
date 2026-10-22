@@ -1,7 +1,8 @@
 """粒度菜单 + 日历选日 (报表头「更多」第 4 槽): 1.15.0 的 gran-view 版面页 +
 gran-menu 大浮层退役, 2.0 挖财同构 — 第 4 槽就地弹 [季|周|日] 小菜单, 选中后
-第 4 槽标签改叫粒度名; 全部档的起/止日期钮开单月日历弹层选日。类别趋势页的
-品名胶囊 (大类/小类) 复用同一副菜单机器。段名文案 (选择器行/段头) 也在此钉。"""
+第 4 槽标签改叫粒度名; 全部档的起/止日期钮开单月日历弹层选日。九轮后 openGranMenu 只剩 chips 第 4
+槽一个调用口 (逐月流向页的品类维度胶囊随推入页退役, 类别趋势页品名胶囊走
+选择页 RP_PICK)。段名文案 (选择器行/段头) 也在此钉。"""
 from pathlib import Path
 
 _BASE = Path(__file__).parent.parent / "app" / "bookkeeping" / "static"
@@ -46,9 +47,11 @@ def test_gran_menu_and_chips_fourth_slot():
         and 'const granName = (RP_GRAN.find(g => g[0] === st.gran) || ["", "更多"])[1];' in js \
         and gran_slot in js \
         and 'b.classList.toggle("on", st.mode === "gran" ? b.dataset.mode === "gran"' in js
-    # 类别趋势页品名胶囊复用同款 (大类/小类 维度切换)
-    assert "openGranMenu(pane, e.currentTarget, g => {" in js \
-        and '[["top", "大类"], ["sub", "小类"]], "维度");' in js
+    # 逐月流向页的品类维度胶囊九轮随推入页退役 (用户令「逐月流向的按钮去掉」,
+    # renderFlowMonthView 整个拆净) — 自带菜单项的调用口不再有, 品名胶囊
+    # (类别趋势页) 走选择页, 钉防回魂
+    assert "openGranMenu(pane, e.currentTarget, g => {" not in js \
+        and '[["top", "大类"], ["sub", "小类"]], "维度");' not in js
     # 菜单浮层: pane 内 absolute + 高层压内容
     assert ".push-pane .rp-gmenu {" in css and ".push-pane .rp-gmenu button" in css
     # 防回魂: 旧粒度版面页 (gran-view 整页 + 大浮层) 退役

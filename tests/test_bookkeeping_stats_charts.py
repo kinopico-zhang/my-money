@@ -22,15 +22,21 @@ def test_chart_painters():
                 '{ expense: "#DE4A3F", income: "#32B572", balance: "#7699D7" };')
     assert 'const RP_COLORS = ["#FF7A40", "#FFB25E", "#F6C445", "#5B8FF9", "#5AD8A6",' in js \
         and kind_pin in js
-    # 折线/柱状: 一副几何两副皮 (W=340 基准, 游标 xs() 同基准复算)
+    # 折线/柱状: 一副几何两副皮 (W=340 基准, 游标 xs() 同基准复算); 九轮
+    # 纵轴轴标取整 (RP_AXL, ≥1万 换 x.x万) + 左轴留白随轴标字宽走 (trendPL,
+    # 修结余负值长串跑出画框) — 游标与画师同一副复算
     assert "function trendSvg(buckets, kind, type, opts = {})" in js \
-        and "const W = 340, H = opts.h || 200, PL = 34, PR = 12, PT = opts.pt || 30, PB = 20;" in js
+        and "const W = 340, H = opts.h || 200, PT = opts.pt || 30, PB = 20, PR = 12;" in js \
+        and "const PL = trendPL(buckets, kind, H, PT);" in js \
+        and "const RP_AXL = v => Math.abs(v) >= 1e4" in js \
+        and "return Math.max(34, ...lbls.map(v => RP_AXL(v).length * 5.6 + 8));" in js
     assert 'if (type === "bar") {' in js \
         and "const bw = Math.max(3, Math.min(22, iw / buckets.length * 0.52));" in js \
         and 'fill="${color}"${v < 0 ? \' opacity=".45"\' : ""}' in js
     assert 'stroke-width="2.4"' in js and 'opacity=".08"' in js and 'r="2.6"' in js
-    # 轴: 零线 + 两条淡刻度 (带轴标 class=ax), x 轴 4 刻度去重
-    assert 'stroke="#ECECEC" stroke-width="1"' in js and 'class="ax">${lgAmt(v)}</text>' in js \
+    # 轴: 零线 + 两条淡刻度 (带轴标 class=ax, 取整显示), x 轴 4 刻度去重
+    assert 'stroke="#ECECEC" stroke-width="1"' in js \
+        and 'class="ax">${RP_AXL(v)}</text>' in js \
         and "Math.floor((buckets.length - 1) / 3)" in js
     # 游标组: 竖线虚线 + 圆点, 点按前隐 (opacity 0)
     assert '<g class="rp-scrub" opacity="0">' in js \

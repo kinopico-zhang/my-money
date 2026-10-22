@@ -35,13 +35,13 @@ def test_tab_bar_push_layers():
         and '<button type="button" id="fab"' in html   # fab 回编 (全局悬浮 ⊕), 层挂点在骨架
     assert 'href="/bookkeeping/stats' not in html and \
         'href="/bookkeeping/settings' not in html   # 跳页入口退役
-    for src in ("css/bookkeeping-panes.css?v=45",
+    for src in ("css/bookkeeping-panes.css?v=46",
                 "bookkeeping-recurring.js?v=2",
-                "bookkeeping-settings.js?v=10", "bookkeeping-stats.js?v=39",
+                "bookkeeping-settings.js?v=10", "bookkeeping-stats.js?v=40",
                 "bookkeeping-report-shot.js?v=5", "bookkeeping-categories.js?v=11",
                 "bookkeeping-tags.js?v=2", "bookkeeping-ledger.js?v=7",
                 "bookkeeping-search.js?v=2", "bookkeeping-entry-sheet.js?v=39",
-                "bookkeeping-render.js?v=55", "bookkeeping-push.js?v=21",
+                "bookkeeping-render.js?v=55", "bookkeeping-push.js?v=22",
                 "bookkeeping-boot.js?v=14"):
         assert f'src="/bookkeeping/static/{src}"' in html or \
             f'href="/bookkeeping/static/{src}"' in html, f"主页没装 {src}"
@@ -66,22 +66,14 @@ def test_tab_bar_push_layers():
     # 垫底, 旧值防回魂
     assert "padding-bottom: 10px;" not in panes \
         and "var(--tab-h) + 18px" not in panes
-    # 2.0 顶上没大标题的层 (报表族全员 + 明细/账单日历):
-    # 内容上沿 = 全局上边界同线 (安全区+36 / 独立模式 80 磨砂带底沿,
-    # my-tesla 同款 --content-top) — chips 行/月头步进器就是页面第一件,
-    # env+14 会钻进模糊带; 搜索页例外 (顶部件自带 content-top 钉层顶)
-    # (计划行随计划页退役拆除 — 导航重排批)
+    # 2.0 层内容上沿: tab 根层 (报表/我的) 钉 --content-top (安全区+36 /
+    # 独立模式 80 磨砂带底沿, my-tesla 同款) — chips 行就是页面第一件,
+    # env+14 会钻进模糊带; 非根层再让一行返回钮位 (九轮 .pp-back, 钉在
+    # test_bookkeeping_push_back.py)
     assert "--content-top: max(calc(env(safe-area-inset-top, 0px) + 36px)," in css
     assert ('.push-pane[data-view="stats"] .pane-scroll,\n'
-            '.push-pane[data-view="mine"] .pane-scroll,\n'
-            '.push-pane[data-view="ledger"] .pane-scroll,\n'
-            '.push-pane[data-view="bill-cal"] .pane-scroll,\n'
-            '.push-pane[data-view="cat-trend"] .pane-scroll,\n'
-            '.push-pane[data-view="flow-month"] .pane-scroll,\n'
-            '.push-pane[data-view="cat-bill"] .pane-scroll,\n'
-            '.push-pane[data-view="day-bill"] .pane-scroll {\n'
+            '.push-pane[data-view="mine"] .pane-scroll {\n'
             '  padding-top: var(--content-top);') in panes
-    assert '.push-pane[data-view="search"] .pane-scroll { padding-top: 0; }' in panes
 
 
 def test_push_layer_mechanics():
@@ -118,9 +110,9 @@ def test_push_layer_mechanics():
     assert "closePushStack" in js and "pushView" in js
     assert "swallowClick" in js               # 拖层松手吞尾随 click (键鼠不误触行)
     assert 'closest("#cat-modal, .bk-sheet, .rp-gmenu")' in js   # 弹框/粒度菜单上起手不拖层
-    # 1.14.0 返回圆钮, 1.15.0 退役 (用户定案「怎么来怎么回去」): 子界面统一
-    # 从右滑入, 回头路统一是全局右划收回 (键鼠另有 Esc); 层里只剩滚动本体,
-    # 没有钉在层顶的钮了
+    # 1.14.0 返回圆钮 1.15.0 退役 → 2.0 报表九轮回编 (用户令「每个从右侧
+    # 弹出的界面, 在左上角都要加一个返回按钮」): 挂钮/让位的钉全在
+    # test_bookkeeping_push_back.py; 右划/Esc 照旧并行
     assert "const root = TAB_OF[view] === view;" in js \
         and "if (!root) bindPaneSwipe(pane);" in js
     assert "pane-back" not in js and ".pane-back" not in css
@@ -130,14 +122,16 @@ def test_push_layer_mechanics():
     cats = _static("bookkeeping-categories.js")
     assert "if (dx > 12) { sw = null; return; }" in cats
     # 1.15.0 tab 栏驱动 → 2.0 报表族满员: 类别管理/更新日志/标签/周期账归
-    # 我的 tab; 报表下钻族 (类别趋势/类别账单/当日账单/逐月流向/选择页/
-    # 回收站) 归报表 tab; 明细/账单日历归首页 tab; 目标层在栈里就收到它露头
+    # 我的 tab; 报表下钻族 (类别趋势/类别账单/当日账单/选择页/回收站) 归
+    # 报表 tab; 明细/账单日历归首页 tab; 目标层在栈里就收到它露头
     # (顶上还压着嵌套层也一并收走, 层壳与滚动位置原样保住), 不在栈里先清场
     # 再推; tab 间平级跳转一律即切 — 不放「从右进入」的滑入 (那是层级语义),
-    # 滑出留给收嵌套层与手势
+    # 滑出留给收嵌套层与手势; 逐月流向推入页九轮随入口钮退役 (分发/归口
+    # 全清)
     assert "const TAB_OF = {" in js and 'categories: "mine"' in js \
-        and '"cat-trend": "stats"' in js and '"flow-month": "stats"' in js \
+        and '"cat-trend": "stats"' in js \
         and 'recycle: "stats"' in js
+    assert "renderFlowMonthView" not in js and '"flow-month"' not in js
     # 批次 3: 明细/账单日历归首页 tab 的层级层, own-bar 让位主栏 — 钉在
     # test_bookkeeping_ledger (那是明细层的接线家)
     assert "function topTab()" in js and "function updateTabs()" in js
@@ -191,5 +185,6 @@ def test_settings_view_wiring():
     # 1.9.0 修二: 层顶衬与 my-music 根页首段标题同一高度 (env+14, 不吃
     # --top-clear 的 96 下限 — 用户点名对齐 my-music 根页)
     assert "padding: calc(env(safe-area-inset-top, 0px) + 14px) 16px" in css
-# 标签管理视图 (1.15.0) 的钉子在 test_bookkeeping_tags_view.py — subpages
-# 顶满 200 行帽 (家规拆新文件, 别往顶上摞)
+# 标签管理视图 (1.15.0) 的钉子在 test_bookkeeping_tags_view.py, 九轮返回钮
+# (2026-10-22) 在 test_bookkeeping_push_back.py — subpages 顶满 200 行帽
+# (家规拆新文件, 别往顶上摞)

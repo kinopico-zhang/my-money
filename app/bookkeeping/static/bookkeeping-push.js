@@ -19,8 +19,8 @@
 // 态 morph 成「首页」跳回 — 栏上 .at-home 翻两副面孔 (CSS 管)。
 // 2.0 (批次 3): 明细 (ledger) 与账单日历 (bill-cal) 归首页 tab 的层级层
 // (右划/Esc 收, 明细还带自己的底栏 — updateTabs 的 own-bar 让主栏让位)。
-// 2.0 (批次 4): 报表族六层 (类别趋势/类别账单/当日账单/逐月流向/选择页/
-// 回收站) 归报表 tab; 旧下钻两层 cat-subs/cat-entries 随 stats 重写退役。
+// 2.0 (批次 4): 报表族五层 (类别趋势/类别账单/当日账单/选择页/回收站) 归
+// 报表 tab; 旧下钻两层 cat-subs/cat-entries 随 stats 重写退役。
 // 自带底栏的层 (明细/类别账单/当日账单/选择页) 挂 own-bar 让主栏让位;
 // Esc 查弹框只看栈顶层 — 筛选面板上再压选择页时, Esc 先收选择页, 不该
 // 把底下还开着的面板顺手收了。
@@ -36,19 +36,24 @@
 // 搜索 (顶栏放大镜) 是首页 tab 的层级层。账单详情中间层同批退役 (用户令
 // 「明细点击就直接进入编辑界面」): 行点按直开记一笔编辑层, 不再推层 —
 // 编辑/复制/删除全并进编辑层 (entry-sheet)。
+// 2.0 (报表九轮, 2026-10-22): 左上角返回钮回编 — 用户令「每个从右侧弹出
+// 的界面, 在左上角都要加一个返回按钮」(1.15.0 的退役作废; 右划/Esc 照旧
+// 并行, 钮 = 显眼的回头路)。非根层统一由 pushView 落壳后补一枚 .pp-back
+// (点 = 收到自己那层, 同 Esc); 搜索页例外 — 顶部件自带取消收层, sticky
+// 头占满顶行。逐月流向推入页同轮退役 (入口钮已拆, 分发/TAB_OF 随之清)。
 "use strict";
 /* global renderCategoriesView, renderChangelogView, renderSettingsView,
           renderStatsView, renderTagsView, renderCycView,
           renderLedgerView, renderBillCalView,
           renderCatTrendView, renderCatBillView, renderDayBillView,
-          renderFlowMonthView, renderPickView, renderRecycleView,
-          renderSearchView */
+          renderPickView, renderRecycleView,
+          renderSearchView, RP_CHEV_L */
 /* exported closePushStack, pushView */
 
 const pushStack = [];   // [{view, pane}] — 设置→类别管理会叠两层
 
 // 视图 → 所属主 tab (2.0 导航重排批): 类别管理/更新日志/标签/周期账是我的页
-// 里再推的层, 高亮归我的; 报表族 (下钻/趋势/账单/流向/选择/回收站) 是报表
+// 里再推的层, 高亮归我的; 报表族 (下钻/趋势/账单/选择/回收站) 是报表
 // 页里再推的层, 高亮归报表; 明细层 (ledger) 是我的页快捷行的下钻层 (七轮
 // 起唯一入口, 自带底栏让主栏让位 — 归口只在收层回我的时显形), 高亮归我的;
 // 账单日历/搜索归首页 (首页的账单列表并进首页本体, 不再推层)
@@ -56,7 +61,7 @@ const TAB_OF = { stats: "stats", mine: "mine",
                  categories: "mine", changelog: "mine",
                  tags: "mine", cyc: "mine",
                  "cat-trend": "stats", "cat-bill": "stats",
-                 "day-bill": "stats", "flow-month": "stats",
+                 "day-bill": "stats",
                  pick: "stats", recycle: "stats", ledger: "mine",
                  "bill-cal": "home", search: "home" };
 
@@ -78,7 +83,6 @@ function renderView(view, target) {
   else if (view === "cat-trend") renderCatTrendView(target);
   else if (view === "cat-bill") renderCatBillView(target);
   else if (view === "day-bill") renderDayBillView(target);
-  else if (view === "flow-month") renderFlowMonthView(target);
   else if (view === "pick") renderPickView(target);
   else if (view === "recycle") renderRecycleView(target);
   else renderChangelogView(target);
@@ -89,6 +93,9 @@ function renderView(view, target) {
     层级层 (1.15.0 定案): 子界面统一从右滑入, 回头路统一是右划/Esc — 返回
     圆钮全数退役, 怎么来怎么回去; tab 根层 (报表/设置) 当正经页面 — 无手势,
     切换只走底部 tab 栏。instant = tab 换场: snap 关过渡直接落位, 不演滑入。
+    2.0 报表九轮: 返回钮回编 — 非根层落壳后补一枚左上角 .pp-back (用户令
+    「每个从右侧弹出的界面, 在左上角都要加一个返回按钮」), 点 = 收到自己在
+    栈里的位置 (同 Esc); 搜索页例外 (顶部件自带取消收层)。
     返回铺好的层元素 (推的人要往上挂东西 — 如明细层进账单日历挂 data-from)。 */
 function pushView(view, instant) {
   const top = pushStack[pushStack.length - 1];
@@ -101,7 +108,7 @@ function pushView(view, instant) {
   document.getElementById("push-stack").appendChild(pane);
   pushStack.push({ view, pane });
   updateTabs();   // 栈顶换了 tab, 栏上高亮跟着走 (1.15.0)
-  if (!root) bindPaneSwipe(pane);   // 层级层: 右划收回 (返回钮已退役)
+  if (!root) bindPaneSwipe(pane);   // 层级层: 右划收回 (返回钮九轮回编)
   if (instant) {                     // tab 换场: 即切落位 (无「从右进入」的方向感)
     pane.classList.add("open");
     pane.classList.remove("snap");   // 落位即摘 — 后续滑出手势/动画照常
@@ -110,6 +117,18 @@ function pushView(view, instant) {
     pane.classList.add("open");
   }
   renderView(view, pane.querySelector(".pane-scroll"));
+  if (!root && view !== "search") {
+    const back = document.createElement("button");   // 左上角返回钮 (渲染完再
+    back.type = "button";                            // 挂 — 渲染函数整铺 innerHTML)
+    back.className = "pp-back";
+    back.setAttribute("aria-label", "返回");
+    back.innerHTML = RP_CHEV_L;
+    back.addEventListener("click", () => {
+      const idx = pushStack.findIndex(it => it.pane === pane);
+      if (idx >= 0) closePushStack(idx);   // 收到自己那层 (同 Esc 收顶层)
+    });
+    pane.appendChild(back);
+  }
   return pane;
 }
 

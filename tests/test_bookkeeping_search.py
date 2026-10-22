@@ -100,7 +100,7 @@ def test_row_click_direct_edit():
     # 版本钉: 整批升号 (2.0 导航重排批)
     assert 'bookkeeping-entry-sheet.js?v=39' in html \
         and 'bookkeeping-search.js?v=2' in html \
-        and 'bookkeeping-push.js?v=21' in html \
+        and 'bookkeeping-push.js?v=22' in html \
         and 'bookkeeping-ledger.js?v=7' in html \
         and 'bookkeeping-boot.js?v=14' in html
 
