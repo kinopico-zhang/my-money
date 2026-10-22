@@ -13,7 +13,7 @@
   transition: transform .3s cubic-bezier(.32,.72,.35,1);    /* 推入层同款缓出曲线 */
   padding-left: 18px; padding-right: 18px;
   /* 紧凑版 (2.0, 用户令「排布紧凑, 不要上下滚动的元素」): 整层一屏装下 —
-     flex 竖排, 键盘坐底, 类别格 5×3 常显吃剩余高 (行高 1fr 摊开, 15 枚
+     flex 竖排, 键盘坐底, 类别格 4×6 常显吃剩余高 (行高 1fr 摊开, 24 枚
      封顶永不滚 — 溢出阀已退役), 下拽关层手势全程归关层; 横向裁切兼裁
      横划换页的出屏影子页 */
   display: flex; flex-direction: column;
@@ -76,10 +76,10 @@ body[data-kind="income"] { --kind: var(--green); }
   background: var(--surface-2); border-radius: 14px; padding: 7px 14px;
 }
 .amt-cat { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px;
-  margin-left: max(0px, calc((100% + 12px) / 10 - 34px)); }
-  /* ↑ 圆心对准下面类别格第一列 (2.0 二轮五列格): 格子列宽随屏宽走, 这里用同一道算式
-       (列距共 16px, 半列 - 半图标 40/2); 井的左右衬 14px 让 % 基准比格子坐标系
-       窄了 28px, +12px 补回 */
+  margin-left: max(0px, calc((100% + 16px) / 8 - 34px)); }
+  /* ↑ 圆心对准下面类别格第一列 (2.0 三轮四列格): 格子列宽随屏宽走, 这里用同一道算式
+       (列距共 12px, 半列 - 半图标 40/2); 井的左右衬 14px 让 % 基准比格子坐标系
+       窄了 28px, +16px 补回 */
 .amt-cat:active .ci { filter: brightness(.82); }   /* 按下: 色块压暗一档 (牌自己没底色, 反馈靠图标) */
 .amt-ic {                    /* 类别井: 只管占位 (40 方, 与类别格同尺寸) —
                                 圆底在 svg 里 (平时暗井, 选中随 --sel 翻本色) */
@@ -108,12 +108,11 @@ body[data-kind="income"] { --kind: var(--green); }
                                    立得住, 跟主页账目行同一个色路) */
   font-size: 38px; font-weight: 700; font-variant-numeric: tabular-nums;
 }
-/* 类别格: 5×3 常见格 (2.0 二轮, 用户令「类别改成 5*3, 不要上下拖动, 就在
-   页面上显示」), 方向色的色块图标 (支出红/收入绿); 15 枚封顶整满常显 —
-   溢出阀退役, 行高 1fr 把剩余的高摊进三行 (格子呼吸开, 内容在格里垂直
-   居中), 全量类别走「选类别」树 */
+/* 类别格: 4×6 常见格 (2.0 三轮, 用户令「改成 4*6, 再多一点」— 二轮 5×3
+   收窄一列多摆), 方向色的色块图标 (支出红/收入绿); 24 枚封顶整满常显 —
+   溢出阀退役, 行高 1fr 把剩余的高摊进六行, 全量类别走「选类别」树 */
 .cat-tiles {
-  display: grid; grid-template-columns: repeat(5, 1fr); gap: 9px 4px;
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px 4px;
   grid-auto-rows: 1fr; flex: 1; min-height: 0;
   margin-bottom: 6px;
   will-change: transform;         /* 横划跟手要逐帧 translateX: 提前上合成层,
@@ -122,12 +121,25 @@ body[data-kind="income"] { --kind: var(--green); }
   遇绝对定位的不定高盒子会塌, 真页影子就错位了) */
 }
 .cat-tiles .tile { display: flex; flex-direction: column; align-items: center;
-  justify-content: center; gap: 5px; }   /* 行被 1fr 拉高后内容居中 (顶对齐会全浮上沿) */
-.cat-tiles .ti {              /* 类别井: 只管占位 (40 方) — 圆底在 svg 里 */
+  justify-content: center; gap: 5px; container-type: size; }
+  /* ↑ 行被 1fr 拉高后内容居中 (顶对齐会全浮上沿); container 立起来 (格盒
+     尺寸由轨道定, 不靠内容), 井才吃得着行高往下缩 */
+.cat-tiles .ti {              /* 类别井: 圆底在 svg 里; 行够高分满 40, 行矮
+                                随行缩 (100cqh = 行高, 减名字行 13 + 井名
+                                间距 5 — 六行摊薄 + 真机上下安全区再吃一截,
+                                固定 40 会溢行); 40 兜底给不认 cqh 的老浏览器,
+                                缩水式拆 @supports 块 — 同一块里重复声明
+                                width/height 会被 stylelint 重复声明规则咬,
+                                支持判定与声明兜底两条路效果同一副 */
   width: 40px; height: 40px;
 }
+@supports (width: 1cqh) {
+  .cat-tiles .ti { width: min(40px, calc(100cqh - 18px)); height: min(40px, calc(100cqh - 18px)); }
+}
 .cat-tiles .tile:active .ci { filter: brightness(.82); }   /* 按下: 色块压暗 */
-.cat-tiles .tn { font-size: 11px; font-weight: 500; color: var(--ink-2); }
+.cat-tiles .tn { font-size: 11px; line-height: 13px; font-weight: 500; color: var(--ink-2); }
+  /* ↑ line-height 钉死 13: 井的缩水算式 (cqh-18) 按它核账, 默认行高随
+     字体漂就再也对不齐了 */
 .cat-tiles .tile.on .ci { --sel: color-mix(in srgb, var(--cc) 72%, #000); color: #fff; }   /* 选中: 翻本色圆底压白线稿 */
 .cat-tiles .tile.on .tn { color: var(--ink-1); font-weight: 600; }   /* 选中格名字点亮白字加粗 */
 .cat-ghost {                     /* 横划跟手的「对面页」: fillChips 预建常驻 sheet 里, JS 按真格子的盒摆位盖上, 松手藏回 */

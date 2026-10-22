@@ -59,8 +59,8 @@ def test_row_click_direct_edit():
     """点行直开编辑 (2.0, 用户令「明细点击就直接进入编辑界面」): 账单详情
     中间层退役 — 行机器 bindEntryList (主页流水/明细/类别账单/当日账单/搜索
     同一副) 点行就是 openSheet(entry) 预填改账, 不再推层; 原详情页的
-    编辑/复制/删除并进编辑层: 层头加复制钮 (这笔全字段预填当新账记, 不带
-    id — 复制态删除/复制钮都藏), 删除钮照旧二次确认; 编辑层紧凑化同批
+    编辑/删除并进编辑层, 删除钮照旧二次确认; 复制钮三轮退役 (用户令
+    「编辑账目的界面, 去掉复制按钮」); 编辑层紧凑化同批
     (用户令「排布紧凑, 不要上下滚动的元素」+「下拉手势给到关闭」)。"""
     sheet = _static("bookkeeping-entry-sheet.js")
     search = _static("bookkeeping-search.js")
@@ -76,17 +76,15 @@ def test_row_click_direct_edit():
     assert "bill-detail" not in push and "CTX_VIEWS" not in push \
         and "renderBillDetailView" not in push
     assert "bd-head" not in css and "bd-bar" not in css
-    # 复制搬进层头: 改账才亮 (跟删除钮同一副 editingId 开关), 存的旧账
-    # 现拉 (层里改了一半不带走), 不带 id 就地翻成新记
-    assert 'id="sheet-copy"' in html and 'aria-label="复制"' in html
-    assert '$("#sheet-copy").addEventListener("click", () => {' in sheet \
-        and "openSheet({ ...cur, id: null });" in sheet
-    assert '$("#sheet-del").hidden = !editingId;' in sheet \
-        and '$("#sheet-copy").hidden = !editingId;' in sheet
+    # 复制钮退役 (2.0 三轮, 用户令「编辑账目的界面, 去掉复制按钮」):
+    # 层头只剩关闭/删除 — 复制语义 (全字段预填当新账) 没了入口, 全套
+    # 拆净别回魂
+    assert 'id="sheet-copy"' not in html and "sheet-copy" not in sheet
+    assert '$("#sheet-del").hidden = !editingId;' in sheet
     # 删除照旧两道闸 (dc-ok 确认); 空栈收层保险仍在 (push 侧)
     assert "keep = Math.max(keep, 0);" in push
-    # 紧凑版整层不滚: flex 竖排, 类别格 5×3 常显摊满 (行高 1fr, 溢出阀
-    # 退役 — 15 枚封顶) — 下拽关层手势全程有效 (solid() 看门随格子不滚退役)
+    # 紧凑版整层不滚: flex 竖排, 类别格 4×6 常显摊满 (行高 1fr, 溢出阀
+    # 退役 — 24 枚封顶) — 下拽关层手势全程有效 (solid() 看门随格子不滚退役)
     tiles = sheet_css.split(".cat-tiles {")[1].split("}")[0]
     assert "display: flex; flex-direction: column;" in sheet_css \
         and "grid-auto-rows: 1fr;" in tiles \
@@ -98,7 +96,7 @@ def test_row_click_direct_edit():
         and 'class="field note" id="note-btn"' in html \
         and ".field.note { flex: 1 1 auto; }" in sheet_css
     # 版本钉: 整批升号 (2.0 导航重排批)
-    assert 'bookkeeping-entry-sheet.js?v=37' in html \
+    assert 'bookkeeping-entry-sheet.js?v=38' in html \
         and 'bookkeeping-search.js?v=2' in html \
         and 'bookkeeping-push.js?v=20' in html \
         and 'bookkeeping-ledger.js?v=6' in html \

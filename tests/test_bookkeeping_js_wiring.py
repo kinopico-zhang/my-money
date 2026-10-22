@@ -7,7 +7,7 @@ import re
 
 def test_bookkeeping_js_wires_calculator_and_categories():
     """接线: 保存/再记都走 saveEntry (evaluateAmount 求值, 不再 parseFloat),
-    ⌫ 走 pointerdown (长按清空), 改账带出的旧金额首个数字键重打 (运算键仍接着原金额算), 类别树服务器拿 + 缓存本地 (5×3 热度格:
+    ⌫ 走 pointerdown (长按清空), 改账带出的旧金额首个数字键重打 (运算键仍接着原金额算), 类别树服务器拿 + 缓存本地 (4×6 热度格:
     时间窗频率倒排 → 窗外 LRU → 树序垫底; 没选类别时没写备注按钟点预选餐段),
     全部类别点「选类别」弹树选层: 大类手风琴 (标题带图标), 点开才见小类; 没子类的
     大类带图标铺成一级行点一下直选), 时间走 iOS 闹钟式
@@ -117,7 +117,7 @@ def test_bookkeeping_sheet_gestures():
     assert "Math.abs(dx) > 10" in js and "const solid" not in js
     #    ↑ 横划判定阈值 (1.5.1 从 30 收到 10: 死区太大 = 落后手指一指节,
     #      2026-10-02 用户报「不跟手」); 紧凑版层本体从不滚 (flex 列), 二轮
-    #      类别格 5×3 常显也不滚 — solid() 看门退役, 下拽全程归关层
+    #      类别格 4×6 常显也不滚 — solid() 看门退役, 下拽全程归关层
     assert '"touchstart"' in js and '"touchcancel"' in js
     assert 'kind === "expense" ? "swap-l" : "swap-r"' in js   # 滑入方向跟切换方向走
     assert 'classList.remove("swap-l", "swap-r")' in js       # 连划几下每次都重放

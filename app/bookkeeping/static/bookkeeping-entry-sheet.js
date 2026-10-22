@@ -1,6 +1,6 @@
 // bookkeeping-entry-sheet — My Money 记/改一笔 (底部弹层):
 // 顶部收入/支出标签页 + 金额行类别牌 (点开弹类别树选层: 大类手风琴, 点开才见小类)
-// + 5×3 类别格 (2.0 二轮: 常显不滚; 热度排: 时间窗内频率倒排 → 窗外 LRU → 树序垫底)
+// + 4×6 类别格 (2.0 三轮: 常显不滚; 热度排: 时间窗内频率倒排 → 窗外 LRU → 树序垫底)
 // + 时间 iOS 闹钟式拨轮 (日期/时/分三列; 周期账的开始/结束/入账时刻也借
 //   它拨 — 收列换副面孔) + 标签列表层
 // (单选一枚选中即收, 创建时间新→旧, 顶部可打新标签) + 备注浮层输入
@@ -158,7 +158,7 @@ function chipsHtml(kind, cat) {     // 格子页 html (真页与横划跟手的�
   // 热度排 (2026-10-02 用户点名「lru + 时间窗, 窗口内按频率倒排」): 近 90 天记得多
   //的在前, 窗外但最近用过的随后, 从没记过的树序垫底 — 手排清单退役, 常用的自己会升上来
   return rankCategories(entries, kind, new Set(byKey.keys()), todayStr())
-    .slice(0, 15).map(val =>     // 5×3 常显整满 (2.0 二轮: 格子不滚); 全量类别走「选类别」树
+    .slice(0, 24).map(val =>     // 4×6 常显整满 (2.0 三轮: 格子不滚); 全量类别走「选类别」树
       `<button class="tile${cat === val ? " on" : ""}" data-cat="${esc(val)}">` +
       `<span class="ti">${catIcon(val, kind)}</span><span class="tn">${esc(byKey.get(val))}</span></button>`).join("");
 }
@@ -435,8 +435,7 @@ function openSheet(entry, dayPrefill) {
   sheetTags = entry ? [...(entry.tags || [])] : [];
   updateTagPill();
   resetCyclePanel(entry);       // 周期账面板回零: 新记才开这个口 (初值跟这一笔的日期时刻走)
-  $("#sheet-del").hidden = !editingId;      // 改账才亮删除/复制 (复制出来的新账
-  $("#sheet-copy").hidden = !editingId;     // id 是 null, 不给删 — 删的还是原来那笔)
+  $("#sheet-del").hidden = !editingId;      // 改账才亮删除 (新记 id 是 null, 不给删)
   fillChips();
   updateAmtHead();
   const mask = $("#sheet-mask"), sheet = $("#sheet");
@@ -496,11 +495,11 @@ function closeSheet() {
    按住任意部位下拽关层 (把手那一条走 pointer 版还带点一下关, 这里让给它)。
    横划是跟手的: 定轴后格子跟着指尖走, 对面那页从边上同步滑进来, 松手拖过小半屏
    (或甩得够快) 才真换、不过线弹回; 划/拽过的那一下点击当场吃掉 (不顺着误触格子);
-   类别格 5×3 常显不滚 (2.0 二轮, 15 枚封顶) — 层里没有滚体, 下拽全程归关层。 */
+   类别格 4×6 常显不滚 (2.0 三轮, 24 枚封顶) — 层里没有滚体, 下拽全程归关层。 */
 (() => {
   const sheet = $("#sheet");
   let x0 = null, y0 = 0, axis = "", dy = 0, ate = false;
-  // 紧凑版 (2.0 二轮): 层本体从不滚 (overflow hidden), 类别格 15 枚封顶
+  // 紧凑版 (2.0 二轮): 层本体从不滚 (overflow hidden), 类别格 24 枚封顶
   // 常显也不滚 — 原 solid() 看门 (滚到顶才许关) 随格子溢出阀一起退役
   const settle = () => { x0 = null; axis = ""; dy = 0; };
 
@@ -754,12 +753,6 @@ $("#sheet-del").addEventListener("click", () => {
   // 这里是警示框); 确认在 dc-ok 那头, 连弹层一起收
   const prev = entries.find(x => x.id === editingId);
   if (prev) askDelEntry(prev);
-});
-
-$("#sheet-copy").addEventListener("click", () => {   // 复制 = 这笔全字段预填当新账记 (2.0:
-  const cur = entries.find(x => x.id === editingId && !x.deleted);   // 详情中间层退役, 原「复制」
-  if (!cur) return;                   // 底栏钮搬进层头; 存的旧账现拉, 层里改了一半也不带走)
-  openSheet({ ...cur, id: null });    // 不带 id: 层就地翻成新记 (删除/复制钮自己藏)
 });
 
 /* ---------- 账目行左滑删除: 滑出红条, 点了还要再确认一次 (防手滑误删) ----------

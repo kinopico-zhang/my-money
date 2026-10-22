@@ -69,8 +69,8 @@ def test_categories_api_requires_login(usersdb):
 
 def test_bookkeeping_page_has_amount_keyboard():
     """金额键盘 (2.0 挖财版式): 数字区 3 列 + 右列 ⌫/再记/保存 (保存双高橘; 再记 = 存盘+金额清零+层保持
-    开着 — 挖财实测), 四则运算收进数字区上方细条 (计算器功能不丢 — 版式/行为链钉在 test_bookkeeping_amount_pad);
-    顶部收入/支出是标签页不是按钮; 金额行类别牌 (readonly 金额框, 只由键盘写入; 不带人民币符号, 类别牌选上亮本色线稿); 类别格 5×3 热度排
+    开着 — 挖财实测), 四则运算立在数字区左列 (计算器功能不丢 — 版式/行为链钉在 test_bookkeeping_amount_pad);
+    顶部收入/支出是标签页不是按钮; 金额行类别牌 (readonly 金额框, 只由键盘写入; 不带人民币符号, 类别牌选上亮本色线稿); 类别格 4×6 热度排
     (时间窗内频率倒排 → 窗外 LRU → 没记过的树序垫底; 没选类别时没写备注按钟点预选餐段; 全量类别走「选类别」树)
     (全部类别点「选类别」弹类别树手风琴选层 (大类标题带图标), 没子类的大类带图标铺成一级行直选),
     图标圆底平时暗井, 线稿未选中灰、选中翻本色圆底压白线稿 (1.5.2 改款); 备注收成胶囊挤进字段行 (紧凑批, 点开弹 rides 系统键盘的浮层输入:
@@ -138,7 +138,7 @@ def test_bookkeeping_page_has_amount_keyboard():
     assert ".cp-row.cp-solo {" in css            # 没子类的大类: 铺成一级行直选
     assert "min-height: var(--shell-h, 100dvh);" in css   # 页高吃 --shell-h (冻矮补偿)
     assert "overflow-x: hidden; touch-action: pan-y" in css   # 拨轮只上下拨, 横向死锁
-    assert 'max-height: 34dvh' not in css         # 格子不自带内滚 (5×3 常显, 全量走树)
+    assert 'max-height: 34dvh' not in css         # 格子不自带内滚 (4×6 常显, 全量走树)
     # 时间: 与标签并一行 (备注独占上一行, 点开弹 rides 系统键盘的浮层输入), 名字缩进提示字; 点时间牌弹 iOS 闹钟式拨轮 (日期/时/分)
     assert 'class="row2 one"' in html
     assert 'id="when-btn"' in html and 'id="when-label"' in html
@@ -181,14 +181,14 @@ def test_bookkeeping_sheet_kind_colors_and_pad():
     #    ↑ 选中翻本色圆底压白线稿 (1.5.2 续: 底 = 行内 --cc 压深一档, 休眠 --sel 钩子启用)
     assert "--icon-tint: #F6F6F6;" in css \
         and ".ci-ring" not in css   # 未选中圆底 = 浅井一枚 (红/绿淡底撤), 边框规则整个撤掉
-    assert "margin-left: max(0px, calc((100% + 12px) / 10 - 34px));" in css   # 圆心对齐格子第一列 (五列格)
+    assert "margin-left: max(0px, calc((100% + 16px) / 8 - 34px));" in css   # 圆心对齐格子第一列 (四列格)
     assert ".cal-day .e { color: var(--red); }" in css   # 日历每天支出柔红
     assert "font-weight: 650; font-variant-numeric: tabular-nums;\n  color: var(--red);" in css
     #    ↑ 日历格/账目行支出柔红 (收入 .in/.i 盖绿) — 与记一笔同一个色路
     assert "background: var(--surface-2); border-radius: 999px; padding: 8px 14px;" in css
     #    ↑ 时间/标签胶囊牌不描边 (底色自分)
     assert "height: 52px; border-radius: 0; font-size: 22px;" in css   # 数字键方正
-    assert "repeat(4, 1fr); gap: 1px;" in css    # 2.0 键贴键 1px 发丝缝, 数字 3 列 + 右列功能键
+    assert "repeat(5, 1fr); gap: 1px;" in css    # 2.0 键贴键 1px 发丝缝, 运算左列 + 数字 3 列 + 右列功能键
     #    ↑ 右列 ⌫/再记/保存 的版式与全屏层几何拆在 test_bookkeeping_amount_pad
     assert ".amt-name { font-size: 17px;" in css   # 金额左边的类别名字调大 (原 14px)
     assert 'id="note-done"' not in html          # 备注浮层完成钮撤了 (键盘回车/点别处收)

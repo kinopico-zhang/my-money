@@ -17,8 +17,8 @@
   <link rel="manifest" href="/bookkeeping/static/manifest.json">
   <title>My Money</title>
 <link rel="stylesheet" href="/bookkeeping/static/css/bookkeeping-page.css?v=74">
-<link rel="stylesheet" href="/bookkeeping/static/css/bookkeeping-entry-sheet.css?v=47">
-<link rel="stylesheet" href="/bookkeeping/static/css/bookkeeping-amount-pad.css?v=13">
+<link rel="stylesheet" href="/bookkeeping/static/css/bookkeeping-entry-sheet.css?v=48">
+<link rel="stylesheet" href="/bookkeeping/static/css/bookkeeping-amount-pad.css?v=14">
 <link rel="stylesheet" href="/bookkeeping/static/css/bookkeeping-panes.css?v=43">
 </head>
 <body data-kind="expense">
@@ -99,8 +99,6 @@
       <button type="button" data-kind="expense" class="exp on">支出</button>
     </div>
     <div class="head-btns">
-      <!-- 复制 (2.0): 详情中间层退役后搬进层头 — 这笔全字段预填当新账记 (改账/新记态藏) -->
-      <button type="button" class="head-btn" id="sheet-copy" hidden aria-label="复制"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15h-.5A2.5 2.5 0 0 1 2 12.5v-8A2.5 2.5 0 0 1 4.5 2h8A2.5 2.5 0 0 1 15 4.5V5"/></g></svg></button>
       <button type="button" class="head-btn" id="sheet-del" hidden aria-label="删除"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9.5 7V5.5a1.5 1.5 0 0 1 1.5-1.5h2a1.5 1.5 0 0 1 1.5 1.5V7"/><path d="M6.5 7l.8 12a2 2 0 0 0 2 1.9h5.4a2 2 0 0 0 2-1.9l.8-12"/><path d="M10 11v6M14 11v6"/></g></svg></button>
       <button type="button" class="head-btn" id="sheet-close" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none"/></svg></button>
     </div>
@@ -120,16 +118,14 @@
     <button type="button" class="field cyc" id="cyc-btn" hidden><span class="cyc-t" id="cyc-label">周期</span></button>
   </div>
   <!-- 键盘 (2.0 挖财版式): 数字区 3 列 + 右列 ⌫/再记/保存 (保存双高橘);
-       四则运算收进数字区上方细条 (计算器功能不丢 — 挖财键盘没有运算键) -->
+       四则运算立在数字区左列 (用户令「加减乘除放在数字侧边」— 原上方细条
+       改立侧栏, 计算器功能不丢; 挖财键盘没有运算键) -->
   <div class="amt-pad" id="amt-pad" role="group" aria-label="金额键盘">
-    <div class="calc-strip" role="group" aria-label="运算">
-      <button type="button" class="k op" data-k="/">÷</button><button type="button" class="k op" data-k="*">×</button><button type="button" class="k op" data-k="-">−</button><button type="button" class="k op" data-k="+">＋</button>
-    </div>
     <div class="pad-keys">
-      <button type="button" class="k" data-k="7">7</button><button type="button" class="k" data-k="8">8</button><button type="button" class="k" data-k="9">9</button><button type="button" class="k util" data-k="back">⌫</button>
-      <button type="button" class="k" data-k="4">4</button><button type="button" class="k" data-k="5">5</button><button type="button" class="k" data-k="6">6</button><button type="button" class="k again" data-k="again">再记</button>
-      <button type="button" class="k" data-k="1">1</button><button type="button" class="k" data-k="2">2</button><button type="button" class="k" data-k="3">3</button><button type="button" class="k done" data-k="done">保存</button>
-      <button type="button" class="k zero" data-k="0">0</button><button type="button" class="k" data-k=".">.</button>
+      <button type="button" class="k op" data-k="/">÷</button><button type="button" class="k" data-k="7">7</button><button type="button" class="k" data-k="8">8</button><button type="button" class="k" data-k="9">9</button><button type="button" class="k util" data-k="back">⌫</button>
+      <button type="button" class="k op" data-k="*">×</button><button type="button" class="k" data-k="4">4</button><button type="button" class="k" data-k="5">5</button><button type="button" class="k" data-k="6">6</button><button type="button" class="k again" data-k="again">再记</button>
+      <button type="button" class="k op" data-k="-">−</button><button type="button" class="k" data-k="1">1</button><button type="button" class="k" data-k="2">2</button><button type="button" class="k" data-k="3">3</button><button type="button" class="k done" data-k="done">保存</button>
+      <button type="button" class="k op" data-k="+">＋</button><button type="button" class="k zero" data-k="0">0</button><button type="button" class="k" data-k=".">.</button>
     </div>
   </div>
 </div>
@@ -229,7 +225,7 @@
 <script src="/bookkeeping/static/bookkeeping-render.js?v=55"></script>
 <script src="/bookkeeping/static/bookkeeping-sync.js?v=8"></script>
 <script src="/bookkeeping/static/bookkeeping-recurring.js?v=2"></script>
-<script src="/bookkeeping/static/bookkeeping-entry-sheet.js?v=37"></script>
+<script src="/bookkeeping/static/bookkeeping-entry-sheet.js?v=38"></script>
 <script src="/bookkeeping/static/bookkeeping-amount-pad.js?v=11"></script>
 <script src="/bookkeeping/static/bookkeeping-settings.js?v=10"></script>
 <script src="/bookkeeping/static/bookkeeping-stats.js?v=36"></script>
