@@ -16,7 +16,7 @@
 <link rel="apple-touch-icon" href="/bookkeeping/static/apple-touch-icon.png?v=3">
   <link rel="manifest" href="/bookkeeping/static/manifest.json">
   <title>My Money</title>
-<link rel="stylesheet" href="/bookkeeping/static/css/bookkeeping-page.css?v=73">
+<link rel="stylesheet" href="/bookkeeping/static/css/bookkeeping-page.css?v=74">
 <link rel="stylesheet" href="/bookkeeping/static/css/bookkeeping-entry-sheet.css?v=47">
 <link rel="stylesheet" href="/bookkeeping/static/css/bookkeeping-amount-pad.css?v=13">
 <link rel="stylesheet" href="/bookkeeping/static/css/bookkeeping-panes.css?v=43">
@@ -42,12 +42,28 @@
      点击展开成完整日历, 再拖下面的 items 又收起, 动画丝滑」): 日历卡滚出
      视口时钉在顶栏下的月度摘要 — 所选月 + 收支; 显隐纯几何 (日历底沿露在
      顶栏下的余量过了阈值 (带滞回) 就钉住), 滑进滑出都从顶栏背后走 (z 59 < 60);
-     点条 = 平滑滚回顶展开。内容铺排与滚动监听住 render.js (点日跳组的落点
-     在 page.css 的 scroll-margin 里恒让开这条) -->
+     点条 = 就地展开 (就地展开批 2026-10-22, 用户令「不要滚动到最上面, 不要动
+     下面的 items」)。内容铺排与滚动监听住 render.js (点日跳组的落点在
+     page.css 的 scroll-margin 里恒让开这条) -->
 <button type="button" class="cal-peek" id="cal-peek" aria-label="展开日历">
   <span class="cp-mon" id="cp-mon"></span>
   <span class="cp-nums" id="cp-nums"></span>
 </button>
+
+<!-- 就地展开层 (就地展开批): 点折叠条盖下来的完整日历 — 钉在钉线下方的
+     覆盖层 (transform 从顶栏背后滑下来), 流里的卡与 items 一个像素不动;
+     层上的日历与流内卡同一副生成器 (renderCalendar 一趟铺两张脸, 内容零
+     分叉)。收起三路 = 点日子 (带跳转) / 点月头 (进账单日历) / 点遮罩或再拖
+     items。#cal-tap 是遮罩 (z 58 垫在层下, 接住层外的点按) -->
+<div id="cal-dock">
+  <div class="cal-card">
+    <button type="button" class="cal-title" id="dock-title" aria-label="打开账单日历"></button>
+    <div class="cal-view">
+      <div class="cal-grid" id="dock-grid"></div>
+    </div>
+  </div>
+</div>
+<div id="cal-tap" aria-hidden="true"></div>
 
 <main>
   <!-- 日历卡 (2.0 导航重排批; 跟手批 2026-10-22 收口): 首页即明细 — 日历就是
@@ -64,12 +80,13 @@
        所选月走 (日历 ‹ ›/左右滑选月), 数字由 render.js renderHomeStats 铺
        (feedMonths 口径, 与账单日历/明细层同一份) -->
   <div class="hm-stats" id="hm-stats"></div>
-  <!-- 当月账单 (2.0 导航重排批): 日组头 + 账目行, 只铺所选月 (明细推入层
-       退役, 列表机器并进首页 — dayGroupHtml/bindEntryList 与明细层同一副);
-       行点按 = 直开编辑, 左滑删照旧; 全出血无月卡 (那套在报表下钻的明细层) -->
+  <!-- 账单流水 (2.0 导航重排批 + 连续流水批 2026-10-22): 日组头 + 账目行,
+       连续的 — 月界不打断从最新月一路铺到老, 按月渐进 (近底再铺一个月,
+       渐进机器住 render.js); 行点按 = 直开编辑, 左滑删照旧 (dayGroupHtml/
+       bindEntryList 与明细层同一副); 全出血无月卡 (那套在报表下钻的明细层) -->
   <div class="home-feed" id="home-feed">
     <div class="hf-list" id="hf-list"></div>
-    <div class="hf-empty" id="hf-empty" hidden>这个月还没有账目</div>
+    <div class="hf-empty" id="hf-empty" hidden>还没有账目</div>
   </div>
 </main>
 
@@ -209,7 +226,7 @@
 <script src="/bookkeeping/static/bookkeeping-categorizer.js?v=1"></script>
 <script src="/bookkeeping/static/bookkeeping-state.js?v=5"></script>
 <script src="/bookkeeping/static/category-icons.js?v=21"></script>
-<script src="/bookkeeping/static/bookkeeping-render.js?v=54"></script>
+<script src="/bookkeeping/static/bookkeeping-render.js?v=55"></script>
 <script src="/bookkeeping/static/bookkeeping-sync.js?v=8"></script>
 <script src="/bookkeeping/static/bookkeeping-recurring.js?v=2"></script>
 <script src="/bookkeeping/static/bookkeeping-entry-sheet.js?v=37"></script>

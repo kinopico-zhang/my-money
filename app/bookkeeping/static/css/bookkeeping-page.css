@@ -50,6 +50,10 @@
    浏览器 = 安全区+7 (原样), 独立模式取深者 */
 :root { --top-clear: max(calc(env(safe-area-inset-top, 0px) + 7px),
                          var(--top-floor)); }
+/* 钉线 (折叠日历条批): 顶栏真底沿 — 折叠条与就地展开层都钉在这条线下。
+   装车前兜底 = top-clear+46 (栏内容折算高), render.js 滚动监听量出真底沿
+   (栏高随字体/安全区变) 就 setProperty 覆盖写 —— 条与层跟顶栏之间不留缝 */
+:root { --dock-line: calc(var(--top-clear) + 46px); }
 /* tab 根层 (报表/设置) 内容的上起点 (1.15.0): 原与 my-music/my-tesla 的
    全局上边界同一条线 (tesla 2026-09-27 同款报修的 --content-top);
    10-19 升 iOS 27 后标定尺实测带子变矮, 本仓独立模式下限收到 80
@@ -129,14 +133,17 @@ button, a, summary { touch-action: manipulation; }
 .home-top .ht-search:active { background: var(--press); }
 .home-top .ht-search svg { width: 21px; height: 21px; display: block; }
 
-/* ---------- 折叠日历条 (跟手批后追批 2026-10-22, 用户令「日历被顶出时缩成
-   固定顶栏, 点击展开, 再拖 items 又收起」): 日历卡滚出视口时, 所选月+收支
-   缩成钉在顶栏下的摘要条 — 滑进滑出都从顶栏背后走 (z 59 < 60 藏身后,
-   只露顶栏下沿以下的部分); 显隐几何住 render.js 滚动监听 (rAF 合帧),
-   动效只动 transform 一条 (合成器路, 丝滑 — 条高恒 44, 收起也走滑出动画,
-   高度不参与). 宽屏跟 main 同宽居中 ---------- */
+/* ---------- 折叠日历条 + 就地展开层 (跟手批后追批 2026-10-22, 用户令「日历
+   被顶出时缩成固定顶栏, 点击展开, 再拖 items 又收起」+ 就地展开批「点条
+   就地展开, 不要动下面的 items」): 日历卡滚出视口时, 所选月+收支缩成钉在
+   顶栏下的摘要条 — 滑进滑出都从顶栏背后走 (z 59 < 60 藏身后, 只露顶栏下沿
+   以下的部分); 显隐几何住 render.js 滚动监听 (rAF 合帧), 动效只动 transform
+   一条 (合成器路, 丝滑 — 条高恒 44, 收起也走滑出动画, 高度不参与). 点条 =
+   展开层 #cal-dock 盖下来 (同一条钉线, 同样从顶栏背后滑出 — 展开不是滚回
+   顶, 流里的卡与 items 一个像素不动); 遮罩 #cal-tap 垫在层下 (z 58) 接层外
+   点按。宽屏跟 main 同宽居中 ---------- */
 .cal-peek {
-  position: fixed; top: calc(var(--top-clear) + 46px); left: 0; right: 0;
+  position: fixed; top: var(--dock-line); left: 0; right: 0;
   z-index: 59;
   display: flex; align-items: center; justify-content: space-between;
   max-width: 560px; margin: 0 auto;
@@ -161,6 +168,21 @@ button, a, summary { touch-action: manipulation; }
 .cal-peek .cp-nums b { font-weight: 600; }
 .cal-peek .cp-nums b.e { color: var(--red); }
 .cal-peek .cp-nums b.i { color: var(--green); }
+#cal-dock {                /* 就地展开层: 与折叠条同一条钉线, 从顶栏背后滑下盖住 */
+  position: fixed; top: var(--dock-line); left: 0; right: 0; z-index: 59;
+  max-width: 560px; margin: 0 auto; padding: 0 16px;
+  pointer-events: none;    /* 收起态不挡路 (展开态 html.cal-open 接管) */
+  transform: translateY(-103%);
+  transition: transform .32s cubic-bezier(.32,.72,.35,1);
+}
+html.cal-open #cal-dock { transform: translateY(0); pointer-events: auto; }
+#cal-dock .cal-card {      /* 展开层里的日历卡: 白卡浮在流水上, 投影分层 */
+  margin: 0; box-shadow: 0 10px 28px rgba(0,0,0,.14);
+}
+#cal-tap {                 /* 遮罩: 展开层外全屏接点按收层 (垫在条/层之下) */
+  position: fixed; inset: 0; z-index: 58; display: none;
+}
+html.cal-open #cal-tap { display: block; }
 
 /* (月统计钉条 2.0 导航重排批退役: 蓝封面版面整个拆掉 — 日历卡就是月选择器
    (‹ ›/左右滑切月), 当月汇总常驻统计三块, 深滚换月的钉条没有存在的前提;

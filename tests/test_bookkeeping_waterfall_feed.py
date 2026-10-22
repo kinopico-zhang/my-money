@@ -106,7 +106,8 @@ def test_bookkeeping_calendar_home():
     # 日子个个能点 (点 = 列表跳到那天), 不留死格子
     assert '<button type="button" class="${cls}" data-date="${date}">${inner}</button>' in render \
         and '${inner}</div>' not in render
-    assert 'if (btn) jumpHomeDate(btn.dataset.date);' in render
+    assert 'const btn = e.target.closest(".cal-day[data-date]");' in render \
+        and "jumpHomeDate(btn.dataset.date);" in render
     assert "万" in render and "todayStr()" in render      # 紧凑金额 + 今天标
     # 六行恒高: 天数不够的月份尾部补下月的日子 (灰字不可点), 补足 42 格
     assert "for (let d = 1; d <= 42 - first - days; d++)" in render

@@ -1,8 +1,9 @@
-"""2.0 导航重排批 (2026-10-21) 的钉子 + 跟手批 (2026-10-22) 收口: 首页即明细 —
-钉顶顶栏 (账本名+搜索, 常驻白底) + 日历卡 = 月选择器 (整卡左右滑跟手切月,
-手滑多少页面挪多少, ‹ › 钮退役 — 用户令「月份右侧的按钮删除」+「滑动要
-跟手」) + 当月统计三块 (结余/支出(N)/收入(M)) + 当月账单 (日组头+行, 只铺
-所选月; 点日 = 列表跳到那天, 用户令「点击日历就下面列表要跟着跳转」)。
+"""2.0 导航重排批 (2026-10-21) 的钉子 + 跟手批 (2026-10-22) 收口 + 连续流水批:
+首页即明细 — 钉顶顶栏 (账本名+搜索, 常驻白底) + 日历卡 = 月选择器 (整卡左右
+滑跟手切月, 手滑多少页面挪多少, ‹ › 钮退役 — 用户令「月份右侧的按钮删除」
++「滑动要跟手」) + 当月统计三块 (结余/支出(N)/收入(M)) + 账单流水 (日组头+
+行, 连续的 — 月界不打断按月渐进, 渐进机器的钉住 test_bookkeeping_home_feed;
+点日 = 列表跳到那天, 用户令「点击日历就下面列表要跟着跳转」)。
 蓝封面/快捷行/月统计钉条/懒加载哨兵全数退役。底栏三槽 [明细|报表|我的]
 (计划页退役) + 全局悬浮 ⊕ fab。数字由 render.js renderHomeStats/renderHomeList
 现算 (feedGroups/feedMonths 口径, 与账单日历/明细下钻层同一份)。"""
@@ -33,7 +34,7 @@ def test_home_detail_skeleton():
     assert '<div class="hm-stats" id="hm-stats"></div>' in html
     assert '<div class="home-feed" id="home-feed">' in html \
         and '<div class="hf-list" id="hf-list"></div>' in html \
-        and '<div class="hf-empty" id="hf-empty" hidden>这个月还没有账目</div>' in html
+        and '<div class="hf-empty" id="hf-empty" hidden>还没有账目</div>' in html
     # 退役件防回魂: 封面/快捷行/钉条/懒加载哨兵
     for gone in ('id="cover"', 'id="quick-row"', 'id="hf-monbar"', 'id="hf-more"',
                  'id="hf-end"', "cov-expense", "cb-fill", 'data-q=', "hm-mon"):
@@ -98,21 +99,22 @@ def test_home_month_switching_drag():
     css = _static("css/bookkeeping-page.css")
     assert 'let homeMon = "";' in render \
         and "function homeMonth() { return homeMon || curMonth(); }" in render
-    # 落月四件重铺 (applyHomeMon), 月由调用方给 (跟手轨道要铺目标月的页)
-    four = "renderCalendar();\n  renderCalPeek();\n  renderHomeStats();\n  renderHomeList();"
+    # 落月三件重铺 (applyHomeMon — 账单流水与月无关, 连续的; 落月只把列表
+    # 跳到那个月), 月由调用方给 (跟手轨道要铺目标月的页); render() 才是四件
+    three = "renderCalendar();\n  renderCalPeek();\n  renderHomeStats();"
     assert "function applyHomeMon(mon) {" in render \
         and "monthAdd(homeMonth(), trackDir)" in render
     assert "function calGridHtml(mon) {" in render \
         and "calGridHtml(homeMonth())" in render
     assert "function renderHomeStats() {" in render \
-        and "function renderHomeList() {" in render and four in render
+        and "function renderHomeList() {" in render and three in render
     assert "feedMonths.get(mon) || { expense: 0, income: 0 }" in render
     # 笔数各数各的 (收一支不合笔, 挖财实测 — 与明细层同一副面孔)
     assert 'for (const e of items) e.kind === "income" ? nIn++ : nOut++;' in render \
         and "<i>支出(${nOut})</i>" in render and "<i>收入(${nIn})</i>" in render
-    # 只铺所选月, 无懒加载窗口 (月内组数 ≤31 直铺)
-    assert 'feedGroups.filter(g => g[0].startsWith(mon))' in render \
-        and "HF_CHUNK" not in render and "hfDrawMore" not in render \
+    # 流水是连续的 (月界不打断按月渐进, 渐进机器的钉住 test_bookkeeping_home_feed);
+    # 这里只钉旧机器别回魂
+    assert "HF_CHUNK" not in render and "hfDrawMore" not in render \
         and "renderHomeFeed" not in render and "hf-monmark" not in render
     # 跟手轨道: buildTrack 双页并排 (克隆当前月摘 id) + dropTrack 拆轨回真值
     assert "function buildTrack(dir, target) {" in render \
@@ -124,20 +126,29 @@ def test_home_month_switching_drag():
     # 1:1 跟手: 轨道位移 = 基点 + 钳过的 dx (起点这头钉死)
     assert "const dx2 = trackDir === 1 ? Math.min(0, dx) : Math.max(0, dx);" in render
     assert "translateX(${base + dx2}px)" in render
-    # 横竖分家 (竖向交还滚动), 横向坐实后 preventDefault 拦轴锁竞速
-    assert 'const card = $("#cal-card");' in render \
+    # 横竖分家 (竖向交还滚动), 横向坐实后 preventDefault 拦轴锁竞速; 流内卡
+    # 与展开层各绑一份 (展开层那份点日/点月头带收起)
+    assert "function bindCalCard(card, dock) {" in render \
+        and 'const grid = () => card.querySelector(".cal-grid");' in render \
+        and 'bindCalCard($("#cal-card"), false);' in render \
+        and 'bindCalCard($("#cal-dock .cal-card"), true);' in render \
         and "if (Math.abs(dy) >= Math.abs(dx)) { id = null; return; }" in render \
         and "e.preventDefault();" in render
-    # 未来不放: 不立轨道, 当前月那页橡皮筋 (0.3 倍跟手, 封顶 48)
-    assert "if (target > curMonth()) {" in render \
-        and "Math.min(Math.abs(dx) * .3, 48)" in render
+    # 两头不放 (跟手批): 未来之外与过去没货 (落点还是本月 = 那头没有可去的
+    # 月) 都走当前月那页橡皮筋 (0.3 倍跟手, 封顶 48) — 空月落最近有账的月
+    assert "if (target > curMonth() || landedMon(target) === homeMonth()) {" in render \
+        and "Math.min(Math.abs(dx) * .3, 48)" in render \
+        and "function landedMon(m) {" in render \
+        and "buildTrack(dir, landedMon(target));" in render
     # 半路反向: 拆了重立 (原点同脸无跳变)
     assert "if (track && trackDir !== dir) dropTrack();" in render
     # 松手判定: 过 1/4 页宽或带甩劲 (130ms 内 >30px) 落月, 否则弹回
     assert "e.timeStamp - lastT < 130 && Math.abs(lastX - x0) > 30" in render \
         and "Math.abs(dx2) > viewW / 4 || flick" in render
-    # 落月状态先落 (活格子已换新月还藏着), 收尾动画 300ms 后拆 (track===tr 护栏)
-    assert "if (go) applyHomeMon(monthAdd(homeMonth(), trackDir));" in render \
+    # 落月 = 导航: 落点的月才是真月 (空月落最近有账的月), 状态先落 (活格子
+    # 已换新月还藏着), 列表跳到那个月; 收尾动画 300ms 后拆 (track===tr 护栏)
+    assert "const m = landedMon(monthAdd(homeMonth(), trackDir));" in render \
+        and "applyHomeMon(m);" in render and 'jumpHomeDate(m + "-31");' in render \
         and "if (track === tr) { track = null; grid().hidden = false; }" in render
     # 尾随 click 吞掉 (跟手滑动不当点日), capture 相位拦 — 只认松手后半秒内
     # 的 click, 再晚的点按不是尾随别误吞 (真机点按自带 touchstart 会清旗,
@@ -159,10 +170,8 @@ def test_home_fab_and_row_wiring():
     """全局悬浮 ⊕ (fab): 右下橘球, 压在推入层之上 (z 68 > 65) 每页都在,
     让位主栏 (69) 不遮 tab, 记一笔弹层 (70) 起被蒙层压暗; 点 = 开记一笔
     (接线在 entry-sheet — openSheet 住那)。行机器 = bindEntryList 绑
-    #hf-list (左滑删/点行直开编辑, 住 boot — 装车序最后一位); 月头点开
-    账单日历推入层 (想要 ‹ › 翻月/大日历走它 — 桌面端的切月路); 点日 =
-    下面列表跳到那天 (jumpHomeDate, 跟手批 — 记一笔预填该日的入口收到
-    账单日历推入层)。"""
+    #hf-list (左滑删/点行直开编辑, 住 boot — 装车序最后一位)。月头/点日
+    接线钉住 test_bookkeeping_home_feed (跟流水跳组机器一伙)。"""
     html = _static("bookkeeping.html")
     css = _static("css/bookkeeping-page.css")
     sheet = _static("bookkeeping-entry-sheet.js")
@@ -176,15 +185,7 @@ def test_home_fab_and_row_wiring():
     assert "calc(env(safe-area-inset-bottom) + var(--tab-h) + 20px)" in fab
     assert '$("#fab").addEventListener("click", () => openSheet(null));' in sheet \
         and "$(\"#tab-add\")" not in sheet   # 中央槽挂点退役别回魂
-    # 月头/点日/行机器
-    assert '$("#cal-title").addEventListener("click", () => pushView("bill-cal"));' in render
-    # 点日 = 列表跳到那天: 找第一组不晚于所点的 (没账落最近的更早一组),
-    # 点在整月所有账前面落最早一组; 全月没账不跳
-    assert "function jumpHomeDate(date) {" in render \
-        and 'groups.find(g => g.dataset.date <= date) || groups[groups.length - 1]' in render \
-        and 'if (btn) jumpHomeDate(btn.dataset.date);' in render
-    assert 'el.scrollIntoView({ behavior: "smooth", block: "start" });' in render
-    assert "openSheet(null, btn.dataset.date)" not in render   # 点日不再开记一笔
+    # 行机器住 boot (装车序最后一位); 月头/点日的接线钉在 home_feed
     assert 'bindEntryList($("#hf-list"));' in boot \
         and "bindEntryList(" not in render \
         and "IntersectionObserver" not in boot    # 懒加载哨兵退役
