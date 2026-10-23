@@ -60,11 +60,10 @@
 .push-pane[data-view="mine"] .pane-scroll {
   padding-top: var(--content-top);
 }
-/* 非根层 (2.0 报表九轮, 用户令「每个从右侧弹出的界面, 在左上角都要加一个
-   返回按钮」): 内容上沿 = --content-top 再让一行返回钮位 (46px), 钮钉在
-   var(--content-top) 行 (pp-back, push.js 落壳后挂), 原来顶头就上的 chips/
-   月头步进器/大标题统一从钮底下起 — 挖财推入页同款导航行; 搜索页例外
-   (顶部件自带取消收层, 见下) */
+/* 非根层 (2.0 报表九轮加钮, 十轮并排): 内容上沿 = --content-top, 返回钮
+   (pp-back, push.js 落壳后挂) 与各家头部件同一行 (十轮用户令「页面的后退
+   按钮和标题放在一排」— 头行左让/顶衬对中见各家头规则), 不再整条让出
+   钮位带; 搜索页例外 (顶部件自带取消收层, 见下) */
 .push-pane[data-view="ledger"] .pane-scroll,
 .push-pane[data-view="bill-cal"] .pane-scroll,
 .push-pane[data-view="cat-trend"] .pane-scroll,
@@ -76,17 +75,18 @@
 .push-pane[data-view="changelog"] .pane-scroll,
 .push-pane[data-view="tags"] .pane-scroll,
 .push-pane[data-view="cyc"] .pane-scroll {
-  padding-top: calc(var(--content-top) + 46px);
+  padding-top: var(--content-top);
 }
 /* 搜索页例外: 顶部件 (.se-head) 自己钉层顶 (sticky 贴 0, 背景盖满带区,
    上衬自带 --content-top) — pane-scroll 的上衬归零, 别垫出双份; 它也不吃
    返回钮 (取消就是它的回头路, sticky 头占满顶行) */
 .push-pane[data-view="search"] .pane-scroll { padding-top: 0; }
 /* 页顶大标题 (my-music .pane-title 同款, iOS 设置式): 随内容一起滚走;
-   有标题的层也走返回钮行 (标题在钮底下起, 同一条线) */
+   十轮起与返回钮一排 — 左让 46px (钮占内容列左缘 38px + 8px 缝), 顶衬
+   8px 让 26px 字行 (行高 ~31) 中心落在钮行中心 (8+15.5 ≈ 23) */
 .push-pane .pane-title {
   font-size: 26px; font-weight: 700; letter-spacing: -.5px;
-  padding: 22px 0 12px;
+  padding: 8px 0 12px 46px;
 }
 /* 层顶返回钮 (1.14.0 加, 1.15.0 退役, 2.0 报表九轮回编 — 用户令「每个从
    右侧弹出的界面, 在左上角都要加一个返回按钮」): 钉层顶左上 (绝对定位不
@@ -388,12 +388,16 @@
                       background: var(--surface-2); font-size: 14px;
                       font-weight: 600; color: var(--ink-1); }
 .push-pane .rp-pill:active { background: var(--press); }
-/* 类别趋势页: 月步进在上让位, 胶囊行 (胶囊左, 方块钮右) 在下 */
-.push-pane .ct-step { margin-bottom: 6px; }
+/* 类别趋势页: 月步进在上让位, 胶囊行 (胶囊左, 方块钮右) 在下; 十轮头行与
+   返回钮一排 — 步进行左让 46px + 顶衬 6px (34px 步进器对中钮行), 胶囊行
+   回满宽 */
+.push-pane .ct-step { padding: 6px 0 0 46px; margin-bottom: 6px; }
 .push-pane .ct-row { display: flex; align-items: center;
                      justify-content: space-between; gap: 10px;
                      padding: 6px 0 10px; }
-/* 类别账单页: 大标题 + 副题 + 平铺账目卡 */
+/* 类别账单页: 大标题 + 副题 + 平铺账目卡; 十轮头行与返回钮一排 — 整头左让
+   (副题随标题缩进让开钮), 顶衬 10px (21px 标题行高 ~25, 10+12.5 ≈ 23 对中) */
+.push-pane .cb-head { padding: 10px 0 0 46px; }
 .push-pane .cb-title { font-size: 21px; font-weight: 700; color: var(--ink-1); }
 .push-pane .cb-sub { margin-top: 5px; font-size: 12px; color: var(--ink-3);
                      font-variant-numeric: tabular-nums; padding-bottom: 4px; }
@@ -401,9 +405,11 @@
                       overflow: hidden; margin-bottom: 14px; }
 .push-pane .cb-empty { text-align: center; color: var(--bg-ink); font-size: 13px;
                        padding: 40px 0; }
-/* 当日账单页: 日期标题 + 批量管理头 ([全选|批量管理|完成]) */
+/* 当日账单页: 日期标题 + 批量管理头 ([全选|批量管理|完成]); 十轮标题与
+   返回钮一排 (同 cb 的衬法), 批量管理头回满宽 */
 .push-pane .db-title { font-size: 21px; font-weight: 700; color: var(--ink-1);
-                       font-variant-numeric: tabular-nums; }
+                       font-variant-numeric: tabular-nums;
+                       padding: 10px 0 0 46px; }
 .push-pane .db-title i { font-style: normal; font-size: 12px; font-weight: 400;
                          color: var(--ink-3); margin-left: 8px; }
 .push-pane .db-tools { display: flex; align-items: center; gap: 8px;
@@ -772,8 +778,11 @@
   background: var(--surface); color: var(--ink-1); font-weight: 600;
   box-shadow: 0 2px 6px rgba(0,0,0,.08);   /* 选中段从容器里浮起一线 */
 }
-/* 头容器: chips 行 + 选择器行 (rp-bar/rp-sel 在报表族段, 两页共用一副) */
-.push-pane .lg-head { margin-bottom: 12px; }
+/* 头容器: chips 行 + 选择器行 (rp-bar/rp-sel 在报表族段, 两页共用一副);
+   十轮头行与返回钮一排 — 只 chips 行左让 (选择器行的筛选钮要贴右缘),
+   顶衬 6px (chips ~35px 高对中钮行) */
+.push-pane .lg-head { padding-top: 6px; margin-bottom: 12px; }
+.push-pane .lg-head .rp-bar { padding-left: 46px; }
 /* 迷你趋势图 (= 支出折线): 白卡 + 右上收起/展开钮 (收起后卡留一条钮位) */
 .push-pane .lg-mini { position: relative; min-height: 46px;
                       background: var(--surface); border-radius: 14px;
@@ -872,7 +881,9 @@
    ‹ 月头 › 翻月 + 大日历 (白卡 42 格恒高, 金额给足位数不缩写) + 底部
    总结余/日均结余; 从明细层进的 (data-from=ledger) 不吃主栏的垫底 —
    主栏正让位给明细的底栏, 再垫 --tab-h 就空出一截 */
-.push-pane .bc-head { margin-bottom: 2px; }
+/* 十轮头行与返回钮一排: 月头是居中脸 (挖财导航条同款 — ‹ 月 › 整组居中,
+   钮在左不撞), 不吃左让只给顶衬 6px 对中 */
+.push-pane .bc-head { padding-top: 6px; margin-bottom: 2px; }
 .push-pane .bc-week {
   display: grid; grid-template-columns: repeat(7, 1fr);
   text-align: center; font-size: 10.5px; color: var(--ink-3); padding: 6px 0 4px;
