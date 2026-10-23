@@ -16,13 +16,25 @@ _PAD_JS = (_STATIC / "bookkeeping-amount-pad.js").read_text(encoding="utf-8")
 
 def test_amount_pad_wacai_layout():
     """键盘版式 (2.0): 运算列 (÷×−＋ 沉一档立数字区右侧, 每行一枚) +
-    数字 3 列 + 最右列 ⌫/再记/保存 — 保存双高橘 (挖财 jz_theme_red), 0 双宽;
+    数字 3 列 (十六轮翻小数字在上: 1-2-3 / 4-5-6 / 7-8-9 / 0[双宽].) +
+    最右列 ⌫/再记/保存 — 保存双高橘 (挖财 jz_theme_red), 0 双宽;
     深蓝灰键面压白字, 键缝底更深一档衬 1px 缝。原上方细条 (calc-strip)
     三轮退役, 三轮左列四轮挪右。"""
     assert "calc-strip" not in _HTML and ".calc-strip" not in _PAD_CSS
     for k in ("back", "done", "7", "8", "9", "/", "4", "5",
               "6", "*", "1", "2", "3", "-", "0", ".", "+"):
         assert f'data-k="{k}"' in _HTML, f"键盘缺键 {k}"
+    # 十六轮 (用户令「小数字在上大数字在下」): 数字行翻电话拨号盘序 —
+    # 1-2-3 顶行 / 4-5-6 / 7-8-9 / 0[双宽]. 底行; 运算列 ÷×−＋ 行序不动
+    assert _HTML.index('data-k="1"') < _HTML.index('data-k="4"') \
+        < _HTML.index('data-k="7"') < _HTML.index('data-k="0"')
+    top_row = ('data-k="1">1</button><button type="button" class="k" data-k="2">2</button>'
+               '<button type="button" class="k" data-k="3">3</button>'
+               '<button type="button" class="k op" data-k="/">÷</button>')
+    assert top_row in _HTML      # 顶行 = 1 2 3 ÷ (旧行序 7 8 9 防回魂)
+    # 十六轮: 金额栏长串恒露尾 — refreshAmountPreview 单源收口 (键按下/⌫/
+    # 长按清空/再记清零/开层带旧账, 所有写入点都路过这里滚到最右)
+    assert 'input.scrollLeft = input.scrollWidth;' in _PAD_JS
     assert 'data-k="again"' in _HTML           # 再记回来 (2.0 挖财右列: 存盘+清零+层保持)
     assert 'data-k="clear"' not in _HTML       # 清空改长按 ⌫ (键位清单随三轮从 page_and_categories 迁来)
     for op, label in (("/", "÷"), ("*", "×"), ("-", "−"), ("+", "＋")):

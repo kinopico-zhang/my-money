@@ -2,6 +2,7 @@
 // + 改账带出的旧金额首个数字键直接重打 (不追加) + 保存/再记 (saveEntry 求值落
 // 本地账本, 待同步)。2.0 挖财键盘: 保存 = 存盘+收层; 再记 = 存盘+金额清零+层
 // 保持开着 (挖财实测, 连记同一天/同类别不用回头)。
+// 十六轮: 数字行翻小数字在上 (1-2-3 / 4-5-6 / 7-8-9 / 0.), 金额栏长串恒露尾。
 // 纯计算在 amount-calculator.js。设了周期账的, 保存 = 存账 + 规则上服务端 (bookkeeping-recurring)。
 // 拆自 bookkeeping.js (结构化重构: 代码逐字节未动, 经典脚本按 bookkeeping.html 里的顺序加载, 跨模块引用走全局)。
 "use strict";
@@ -12,10 +13,15 @@
 /* exported refreshAmountPreview, saveEntry */
 
 function refreshAmountPreview() {      // 表达式 (含运算符) 的实时结果, 裸数字不打扰
-  const expr = $("#f-amount").value;
+  const input = $("#f-amount");
+  const expr = input.value;
   const hasOp = /[+\-*/]/.test(expr);
   const value = hasOp ? evaluateAmount(expr) : null;
   $("#amt-eq").textContent = value == null ? "" : "= " + Math.round(value * 100) / 100;
+  // 十六轮 (用户令「数字或者公式很多, 始终显示右边的数字」): 金额栏长串恒露尾 —
+  // 所有写入点 (键按下/⌫/长按清空/再记清零/开层带旧账) 都路过这里, 滚到最右
+  // 让刚打的字符永远看得见; 串短时 scrollWidth = clientWidth, scrollLeft 归 0 无感
+  input.scrollLeft = input.scrollWidth;
 }
 
 $("#amt-pad").addEventListener("click", e => {

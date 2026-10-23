@@ -18,7 +18,7 @@
   <title>My Money</title>
 <link rel="stylesheet" href="/bookkeeping/static/css/bookkeeping-page.css?v=75">
 <link rel="stylesheet" href="/bookkeeping/static/css/bookkeeping-entry-sheet.css?v=49">
-<link rel="stylesheet" href="/bookkeeping/static/css/bookkeeping-amount-pad.css?v=15">
+<link rel="stylesheet" href="/bookkeeping/static/css/bookkeeping-amount-pad.css?v=16">
 <link rel="stylesheet" href="/bookkeeping/static/css/bookkeeping-panes.css?v=50">
 </head>
 <body data-kind="expense">
@@ -122,12 +122,14 @@
   </div>
   <!-- 键盘 (2.0 挖财版式): 数字区 3 列 + 运算列 ÷×−＋ (四轮, 用户令「加减乘除
        要放在数字键盘的右边」— 三轮立过左列, 四轮挪到数字区右侧; 计算器功能
-       不丢, 挖财键盘没有运算键) + 最右列 ⌫/再记/保存 (保存双高橘) -->
+       不丢, 挖财键盘没有运算键) + 最右列 ⌫/再记/保存 (保存双高橘)。
+       十六轮 (用户令「小数字在上大数字在下」): 数字行翻成 1-2-3 / 4-5-6 /
+       7-8-9 / 0. (电话拨号盘序), 运算列 ÷×−＋ 行序不动 -->
   <div class="amt-pad" id="amt-pad" role="group" aria-label="金额键盘">
     <div class="pad-keys">
-      <button type="button" class="k" data-k="7">7</button><button type="button" class="k" data-k="8">8</button><button type="button" class="k" data-k="9">9</button><button type="button" class="k op" data-k="/">÷</button><button type="button" class="k util" data-k="back">⌫</button>
+      <button type="button" class="k" data-k="1">1</button><button type="button" class="k" data-k="2">2</button><button type="button" class="k" data-k="3">3</button><button type="button" class="k op" data-k="/">÷</button><button type="button" class="k util" data-k="back">⌫</button>
       <button type="button" class="k" data-k="4">4</button><button type="button" class="k" data-k="5">5</button><button type="button" class="k" data-k="6">6</button><button type="button" class="k op" data-k="*">×</button><button type="button" class="k again" data-k="again">再记</button>
-      <button type="button" class="k" data-k="1">1</button><button type="button" class="k" data-k="2">2</button><button type="button" class="k" data-k="3">3</button><button type="button" class="k op" data-k="-">−</button><button type="button" class="k done" data-k="done">保存</button>
+      <button type="button" class="k" data-k="7">7</button><button type="button" class="k" data-k="8">8</button><button type="button" class="k" data-k="9">9</button><button type="button" class="k op" data-k="-">−</button><button type="button" class="k done" data-k="done">保存</button>
       <button type="button" class="k zero" data-k="0">0</button><button type="button" class="k" data-k=".">.</button><button type="button" class="k op" data-k="+">＋</button>
     </div>
   </div>
@@ -229,7 +231,7 @@
 <script src="/bookkeeping/static/bookkeeping-sync.js?v=8"></script>
 <script src="/bookkeeping/static/bookkeeping-recurring.js?v=2"></script>
 <script src="/bookkeeping/static/bookkeeping-entry-sheet.js?v=39"></script>
-<script src="/bookkeeping/static/bookkeeping-amount-pad.js?v=11"></script>
+<script src="/bookkeeping/static/bookkeeping-amount-pad.js?v=12"></script>
 <script src="/bookkeeping/static/bookkeeping-settings.js?v=10"></script>
 <script src="/bookkeeping/static/bookkeeping-stats.js?v=45"></script>
 <script src="/bookkeeping/static/bookkeeping-report-shot.js?v=5"></script>
