@@ -926,6 +926,11 @@ function renderStatsView(target) {
     return RP_SECS[st.dim].map(sec => sectionHtml(sec, list, from, to)).join("");
   }
 
+  // 切换动效 (十一轮, 用户令「报表切换页面加一些动效」): 重铺带一点方向感
+  // — 维度 tab 往右走从右进/往左走从左进, 其余 (口径 chips/步进/筛选/数据
+  // 回写) 统一上浮淡入; 机器同 bill-cal 翻月 (类摘净 + reflow + 重挂重放)
+  let bodyAnim = "rp-in-u";
+
   function refresh(keepScroll) {
     const y = keepScroll ? target.scrollTop : 0;
     repChipsSync(q(".rp-chips"), st);
@@ -933,11 +938,16 @@ function renderStatsView(target) {
     target.querySelectorAll(".rp-tabs button").forEach(
       b => b.classList.toggle("on", b.dataset.dim === st.dim));
     repFltBadge(fltBtn);
-    q(".rp-body").innerHTML = bodyHtml();
-    q(".rp-body").querySelectorAll(".rp-chart").forEach(c => {
+    const body = q(".rp-body");
+    body.classList.remove("rp-in-l", "rp-in-r", "rp-in-u");
+    body.innerHTML = bodyHtml();
+    body.querySelectorAll(".rp-chart").forEach(c => {
       const sd = secData.find(s => s.kind === c.dataset.sk);
       if (sd) bindScrub(c, sd.buckets, sd.kind);
     });
+    void body.offsetWidth;      // 落稳无动画态再挂类, 连切几趟每趟都演
+    body.classList.add(bodyAnim);
+    bodyAnim = "rp-in-u";
     target.scrollTop = y;
   }
 
@@ -949,6 +959,8 @@ function renderStatsView(target) {
   q(".rp-tabs").addEventListener("click", e => {
     const b = e.target.closest("button[data-dim]");
     if (!b || b.dataset.dim === st.dim) return;
+    bodyAnim = RP_TABS.findIndex(t => t[0] === b.dataset.dim) >
+               RP_TABS.findIndex(t => t[0] === st.dim) ? "rp-in-r" : "rp-in-l";
     st.dim = b.dataset.dim; save(); refresh(false);
   });
 

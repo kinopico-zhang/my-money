@@ -229,6 +229,17 @@
   content: ""; position: absolute; left: 22%; right: 22%; bottom: -1px;
   height: 2.5px; border-radius: 2px; background: var(--accent);
 }
+.push-pane .rp-tabs button:active { opacity: .5; }   /* 点按跟手一暗 */
+/* 报表切换动效 (2.0 十一轮, 用户令「报表切换页面加一些动效」): 口径/维度/
+   步进/筛选一换整身重铺, 段卡带方向感滑入 — 维度 tab 往右走从右进/往左走
+   从左进, 其余统一上浮淡入; 机器同 bill-cal 翻月一副 (stats.js 摘净类 +
+   reflow + 重挂重放, 见 cal-l/cal-r) */
+@keyframes rp-in-l { from { transform: translateX(-26px); opacity: 0; } }
+@keyframes rp-in-r { from { transform: translateX(26px); opacity: 0; } }
+@keyframes rp-in-u { from { transform: translateY(14px); opacity: 0; } }
+.push-pane .rp-body.rp-in-l { animation: rp-in-l .26s ease; }
+.push-pane .rp-body.rp-in-r { animation: rp-in-r .26s ease; }
+.push-pane .rp-body.rp-in-u { animation: rp-in-u .26s ease; }
 /* 段卡: 白卡平贴灰底 (挖财口径: 不投影不发丝) */
 .push-pane .rp-sec { background: var(--surface); border-radius: 14px;
                      overflow: hidden; margin-bottom: 14px; }
