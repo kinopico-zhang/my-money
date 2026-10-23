@@ -16,24 +16,41 @@ _PAD_JS = (_STATIC / "bookkeeping-amount-pad.js").read_text(encoding="utf-8")
 
 def test_amount_pad_wacai_layout():
     """键盘版式 (2.0): 运算列 (÷×−＋ 沉一档立数字区右侧, 每行一枚) +
-    数字 3 列 (十六轮翻小数字在上: 1-2-3 / 4-5-6 / 7-8-9 / 0[双宽].) +
-    最右列 ⌫/再记/保存 — 保存双高橘 (挖财 jz_theme_red), 0 双宽;
-    深蓝灰键面压白字, 键缝底更深一档衬 1px 缝。原上方细条 (calc-strip)
-    三轮退役, 三轮左列四轮挪右。"""
+    数字 3 列 (十六轮翻小数字在上: 1-2-3 / 4-5-6 / 7-8-9; 十七轮底行
+    0 单宽 + . 左移 + 末格等号) + 最右列 ⌫/再记/保存 — 保存双高橘
+    (挖财 jz_theme_red); 深蓝灰键面压白字, 键缝底更深一档衬 1px 缝。
+    原上方细条 (calc-strip) 三轮退役, 三轮左列四轮挪右。"""
     assert "calc-strip" not in _HTML and ".calc-strip" not in _PAD_CSS
     for k in ("back", "done", "7", "8", "9", "/", "4", "5",
-              "6", "*", "1", "2", "3", "-", "0", ".", "+"):
+              "6", "*", "1", "2", "3", "-", "0", ".", "+", "="):
         assert f'data-k="{k}"' in _HTML, f"键盘缺键 {k}"
     # 十六轮 (用户令「小数字在上大数字在下」): 数字行翻电话拨号盘序 —
-    # 1-2-3 顶行 / 4-5-6 / 7-8-9 / 0[双宽]. 底行; 运算列 ÷×−＋ 行序不动
+    # 1-2-3 顶行 / 4-5-6 / 7-8-9 / 0. 底行; 运算列 ÷×−＋ 行序不动
     assert _HTML.index('data-k="1"') < _HTML.index('data-k="4"') \
         < _HTML.index('data-k="7"') < _HTML.index('data-k="0"')
     top_row = ('data-k="1">1</button><button type="button" class="k" data-k="2">2</button>'
                '<button type="button" class="k" data-k="3">3</button>'
                '<button type="button" class="k op" data-k="/">÷</button>')
     assert top_row in _HTML      # 顶行 = 1 2 3 ÷ (旧行序 7 8 9 防回魂)
-    # 十六轮: 金额栏长串恒露尾 — refreshAmountPreview 单源收口 (键按下/⌫/
-    # 长按清空/再记清零/开层带旧账, 所有写入点都路过这里滚到最右)
+    # 十七轮 (用户令「0 变小, 小数点左逸, 小数点的地方改成等号」): 0 退役
+    # 双宽 (zero 类/跨列规则拆净), 底行 = 0 . = ＋ — 等号落数字区末格
+    bot_row = ('<button type="button" class="k" data-k="0">0</button>'
+               '<button type="button" class="k" data-k=".">.</button>'
+               '<button type="button" class="k eq" data-k="=">=</button>')
+    assert bot_row in _HTML
+    assert 'class="k zero"' not in _HTML and "grid-column: span 2;" not in _PAD_CSS
+    assert ".amt-pad .k.eq {" in _PAD_CSS \
+        and "background: var(--steel-2);" in _PAD_CSS   # 等号与运算列同族沉一档
+    # 十七轮 (用户令「不用时时显示等于几…点击等号再计算」): 实时预览牌退役,
+    # 等号按下才把表达式收拢成结果落回金额栏; 算完落定 fresh (数字键重打,
+    # 运算键接力 — 计算器惯例); 算不出抖金额栏
+    assert 'btn.dataset.k === "="' in _PAD_JS \
+        and 'input.value = String(Math.round(value * 100) / 100);' in _PAD_JS \
+        and 'input.dataset.fresh = "1";' in _PAD_JS
+    assert "amt-eq" not in _HTML and "amt-eq" not in _SHEET_CSS \
+        and '$("#amt-eq")' not in _PAD_JS
+    # 十六轮: 金额栏长串恒露尾 — amtTail 单源收口 (键按下/⌫/长按清空/再记
+    # 清零/开层带旧账, 所有写入点都路过这里滚到最右)
     assert 'input.scrollLeft = input.scrollWidth;' in _PAD_JS
     assert 'data-k="again"' in _HTML           # 再记回来 (2.0 挖财右列: 存盘+清零+层保持)
     assert 'data-k="clear"' not in _HTML       # 清空改长按 ⌫ (键位清单随三轮从 page_and_categories 迁来)
@@ -41,7 +58,6 @@ def test_amount_pad_wacai_layout():
         assert f'<button type="button" class="k op" data-k="{op}">{label}</button>' in _HTML
     assert '<div class="pad-keys">' in _HTML
     assert "grid-template-columns: repeat(5, 1fr); gap: 1px;" in _PAD_CSS   # 3数字+运算+右功能
-    assert "grid-column: span 2;" in _PAD_CSS   # 0 双宽 (数字区 3 列铺满 4 格)
     assert ".amt-pad .k.op { grid-column: 4;" in _PAD_CSS    # 运算列钉第四列 (数字区右侧), 行自动随行序
     assert ".amt-pad .k.util { grid-column: 5; grid-row: 1;" in _PAD_CSS    # ⌫ 右列头
     assert ".amt-pad .k.again { grid-column: 5; grid-row: 2;" in _PAD_CSS   # 再记右列中

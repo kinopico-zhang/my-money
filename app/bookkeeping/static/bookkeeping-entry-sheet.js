@@ -16,7 +16,7 @@
 "use strict";
 /* global $, esc, entries, dirty, persist, render, scheduleSync,
           parseTags, todayStr, nowTime, pad, catIcon, catTree, loadLS,
-          refreshAmountPreview, matchNoteCategory, buildNoteIndex,
+          amtTail, matchNoteCategory, buildNoteIndex,
           rankCategories, mealCategoryByHour,
           resetCyclePanel, closeCycPick */
 /* exported closeSheet, fillChips, whenPicked, bindEntryList */
@@ -442,7 +442,7 @@ function openSheet(entry, dayPrefill) {
   mask.hidden = false; sheet.hidden = false;
   requestAnimationFrame(() => { mask.classList.add("on"); sheet.classList.add("on"); });
   document.body.style.overflow = "hidden";
-  refreshAmountPreview();       // 键盘常驻: 开层即有结果预览
+  amtTail();       // 开层金额栏露尾 (改账带出的长金额也看得见末位)
 }
 
 function closeSheet() {

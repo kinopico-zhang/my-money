@@ -1,7 +1,8 @@
-// bookkeeping-amount-pad — My Money 金额键盘: 表达式实时预览 + ⌫ 长按清空
-// + 改账带出的旧金额首个数字键直接重打 (不追加) + 保存/再记 (saveEntry 求值落
-// 本地账本, 待同步)。2.0 挖财键盘: 保存 = 存盘+收层; 再记 = 存盘+金额清零+层
-// 保持开着 (挖财实测, 连记同一天/同类别不用回头)。
+// bookkeeping-amount-pad — My Money 金额键盘: ⌫ 长按清空 + 改账带出的旧金额
+// 首个数字键直接重打 (不追加) + 等号按下才计算 (十七轮: 实时预览 = X 退役,
+// 表达式收拢成结果落回金额栏) + 保存/再记 (saveEntry 求值落本地账本, 待同步;
+// 不按等号直接保存也照求值)。2.0 挖财键盘: 保存 = 存盘+收层; 再记 = 存盘+
+// 金额清零+层保持开着 (挖财实测, 连记同一天/同类别不用回头)。
 // 十六轮: 数字行翻小数字在上 (1-2-3 / 4-5-6 / 7-8-9 / 0.), 金额栏长串恒露尾。
 // 纯计算在 amount-calculator.js。设了周期账的, 保存 = 存账 + 规则上服务端 (bookkeeping-recurring)。
 // 拆自 bookkeeping.js (结构化重构: 代码逐字节未动, 经典脚本按 bookkeeping.html 里的顺序加载, 跨模块引用走全局)。
@@ -10,18 +11,11 @@
           uuid, sheetKind, sheetCat, sheetTags, editingId: writable, closeSheet,
           whenPicked, evaluateAmount, applyAmountKey, treeFor,
           cyc, submitCycle, resetCyclePanel */
-/* exported refreshAmountPreview, saveEntry */
+/* exported amtTail, saveEntry */
 
-function refreshAmountPreview() {      // 表达式 (含运算符) 的实时结果, 裸数字不打扰
-  const input = $("#f-amount");
-  const expr = input.value;
-  const hasOp = /[+\-*/]/.test(expr);
-  const value = hasOp ? evaluateAmount(expr) : null;
-  $("#amt-eq").textContent = value == null ? "" : "= " + Math.round(value * 100) / 100;
-  // 十六轮 (用户令「数字或者公式很多, 始终显示右边的数字」): 金额栏长串恒露尾 —
-  // 所有写入点 (键按下/⌫/长按清空/再记清零/开层带旧账) 都路过这里, 滚到最右
-  // 让刚打的字符永远看得见; 串短时 scrollWidth = clientWidth, scrollLeft 归 0 无感
-  input.scrollLeft = input.scrollWidth;
+function amtTail() {                   // 金额栏长串恒露尾 (十六轮): 写完滚到最右 —
+  const input = $("#f-amount");        // 刚打的字符永远看得见; 串短时 scrollWidth =
+  input.scrollLeft = input.scrollWidth;    // clientWidth, scrollLeft 归 0 无感
 }
 
 $("#amt-pad").addEventListener("click", e => {
@@ -44,7 +38,17 @@ $("#amt-pad").addEventListener("click", e => {
     const input = $("#f-amount");
     input.value = "";
     delete input.dataset.fresh;
-    refreshAmountPreview();
+    amtTail();
+  } else if (btn.dataset.k === "=") {
+    // 十七轮 (用户令「不用时时显示等于几…点击等号再计算」): 表达式收拢成
+    // 结果落回金额栏; 算完落定 fresh — 数字键重打 (计算器惯例: = 结束本次
+    // 输入), 运算键接着结果继续算; 算不出 (空/残式) 抖一下金额栏
+    const input = $("#f-amount");
+    const value = evaluateAmount(input.value);
+    if (value == null || !isFinite(value)) { shakeAmount(); return; }
+    input.value = String(Math.round(value * 100) / 100);
+    input.dataset.fresh = "1";
+    amtTail();
   } else {
     const input = $("#f-amount");
     // 改账带出的旧金额 (fresh): 按数字 = 整个重打; 运算键仍接着原金额算 (顺手 ×2 这种)
@@ -52,7 +56,7 @@ $("#amt-pad").addEventListener("click", e => {
     delete input.dataset.fresh;                  // 只有第一下特殊, 之后正常编辑
     const base = fresh && /^[0-9]$/.test(btn.dataset.k) ? "" : input.value;
     input.value = applyAmountKey(base, btn.dataset.k);
-    refreshAmountPreview();
+    amtTail();
   }
 });
 
@@ -64,10 +68,10 @@ $("#amt-pad").addEventListener("click", e => {
     const input = $("#f-amount");
     delete input.dataset.fresh;              // ⌫ 是想接着改: 之后的数字键正常追加
     input.value = applyAmountKey(input.value, "back");
-    refreshAmountPreview();
+    amtTail();
     holdTimer = setTimeout(() => {
       input.value = applyAmountKey(input.value, "clear");
-      refreshAmountPreview();
+      amtTail();
     }, 550);
   });
   for (const ev of ["pointerup", "pointercancel", "pointerleave"])

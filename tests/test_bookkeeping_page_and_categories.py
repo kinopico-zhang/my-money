@@ -93,7 +93,7 @@ def test_bookkeeping_page_has_amount_keyboard():
                   for p in sorted((base / "css").glob("*.css")))
     icons = (base / "category-icons.js").read_text(encoding="utf-8")
     assert 'id="f-amount" type="text" inputmode="none" readonly placeholder="0.00"' in html
-    assert 'id="amt-pad"' in html and 'id="amt-eq"' in html
+    assert 'id="amt-pad"' in html and "amt-eq" not in html   # 实时结果牌随十七轮退役 (等号才计算)
     assert 'class="cat-tiles" id="cat-tiles"' in html
     assert 'id="cat-sub"' not in html and 'cat-sub' not in css  # 子类上格后子类行整个撤掉
     # 键位清单 (back/done/数字/运算/again, clear 长按 ⌫) 迁 test_bookkeeping_amount_pad

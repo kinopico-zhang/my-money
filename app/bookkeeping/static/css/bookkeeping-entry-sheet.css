@@ -93,10 +93,8 @@ body[data-kind="income"] { --kind: var(--green); }
 .amt-name { font-size: 17px; color: var(--ink-1); white-space: nowrap;   /* 金额左边的类别名: 调大一号, 配 38px 金额 (暗井白字) */
   overflow: hidden; text-overflow: ellipsis; }
 .amt-name.empty { color: var(--ink-3); }
-.amt-line .amt-eq {           /* 四则表达式的实时结果 (= 20.5) */
-  flex: none; font-size: 13.5px; font-weight: 600; color: var(--ink-3);
-  font-variant-numeric: tabular-nums;
-}
+/* 实时结果牌 (13.5px 灰字那枚) 随十七轮「不用时时显示等于几」退役 —
+   等号按下才计算, 结果直接落回金额栏 */
 .amt-line.shake { animation: amt-shake .3s; }
 .amt-cat.shake { animation: amt-shake .3s; }   /* 支出类别没选到位: 类别牌自己抖 */
 @keyframes amt-shake {

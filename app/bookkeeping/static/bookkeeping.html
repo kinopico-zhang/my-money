@@ -17,8 +17,8 @@
   <link rel="manifest" href="/bookkeeping/static/manifest.json">
   <title>My Money</title>
 <link rel="stylesheet" href="/bookkeeping/static/css/bookkeeping-page.css?v=75">
-<link rel="stylesheet" href="/bookkeeping/static/css/bookkeeping-entry-sheet.css?v=49">
-<link rel="stylesheet" href="/bookkeeping/static/css/bookkeeping-amount-pad.css?v=16">
+<link rel="stylesheet" href="/bookkeeping/static/css/bookkeeping-entry-sheet.css?v=50">
+<link rel="stylesheet" href="/bookkeeping/static/css/bookkeeping-amount-pad.css?v=17">
 <link rel="stylesheet" href="/bookkeeping/static/css/bookkeeping-panes.css?v=50">
 </head>
 <body data-kind="expense">
@@ -105,7 +105,6 @@
   </div>
   <div class="amt-line" id="amt-line">
     <button type="button" class="amt-cat" id="amt-cat"><span class="amt-ic" id="amt-cat-ic"></span><span class="amt-name empty" id="amt-cat-name">选类别</span></button>
-    <span class="amt-eq" id="amt-eq"></span>
     <input id="f-amount" type="text" inputmode="none" readonly placeholder="0.00" autocomplete="off">
   </div>
   <div class="cat-tiles" id="cat-tiles"></div>
@@ -124,13 +123,15 @@
        要放在数字键盘的右边」— 三轮立过左列, 四轮挪到数字区右侧; 计算器功能
        不丢, 挖财键盘没有运算键) + 最右列 ⌫/再记/保存 (保存双高橘)。
        十六轮 (用户令「小数字在上大数字在下」): 数字行翻成 1-2-3 / 4-5-6 /
-       7-8-9 / 0. (电话拨号盘序), 运算列 ÷×−＋ 行序不动 -->
+       7-8-9 / 0. (电话拨号盘序), 运算列 ÷×−＋ 行序不动。
+       十七轮 (用户令「0 变小, 小数点左逸, 小数点的地方改成等号」): 0 单宽、
+       . 左移一格, 末格 = 等号 (点击才计算, 实时预览 = X 退役) -->
   <div class="amt-pad" id="amt-pad" role="group" aria-label="金额键盘">
     <div class="pad-keys">
       <button type="button" class="k" data-k="1">1</button><button type="button" class="k" data-k="2">2</button><button type="button" class="k" data-k="3">3</button><button type="button" class="k op" data-k="/">÷</button><button type="button" class="k util" data-k="back">⌫</button>
       <button type="button" class="k" data-k="4">4</button><button type="button" class="k" data-k="5">5</button><button type="button" class="k" data-k="6">6</button><button type="button" class="k op" data-k="*">×</button><button type="button" class="k again" data-k="again">再记</button>
       <button type="button" class="k" data-k="7">7</button><button type="button" class="k" data-k="8">8</button><button type="button" class="k" data-k="9">9</button><button type="button" class="k op" data-k="-">−</button><button type="button" class="k done" data-k="done">保存</button>
-      <button type="button" class="k zero" data-k="0">0</button><button type="button" class="k" data-k=".">.</button><button type="button" class="k op" data-k="+">＋</button>
+      <button type="button" class="k" data-k="0">0</button><button type="button" class="k" data-k=".">.</button><button type="button" class="k eq" data-k="=">=</button><button type="button" class="k op" data-k="+">＋</button>
     </div>
   </div>
 </div>
@@ -230,8 +231,8 @@
 <script src="/bookkeeping/static/bookkeeping-render.js?v=55"></script>
 <script src="/bookkeeping/static/bookkeeping-sync.js?v=8"></script>
 <script src="/bookkeeping/static/bookkeeping-recurring.js?v=2"></script>
-<script src="/bookkeeping/static/bookkeeping-entry-sheet.js?v=39"></script>
-<script src="/bookkeeping/static/bookkeeping-amount-pad.js?v=12"></script>
+<script src="/bookkeeping/static/bookkeeping-entry-sheet.js?v=40"></script>
+<script src="/bookkeeping/static/bookkeeping-amount-pad.js?v=13"></script>
 <script src="/bookkeeping/static/bookkeeping-settings.js?v=10"></script>
 <script src="/bookkeeping/static/bookkeeping-stats.js?v=45"></script>
 <script src="/bookkeeping/static/bookkeeping-report-shot.js?v=5"></script>

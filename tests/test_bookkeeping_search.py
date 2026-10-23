@@ -98,7 +98,7 @@ def test_row_click_direct_edit():
         and 'class="field note" id="note-btn"' in html \
         and ".field.note { flex: 1 1 auto; }" in sheet_css
     # 版本钉: 整批升号 (2.0 导航重排批)
-    assert 'bookkeeping-entry-sheet.js?v=39' in html \
+    assert 'bookkeeping-entry-sheet.js?v=40' in html \
         and 'bookkeeping-search.js?v=2' in html \
         and 'bookkeeping-push.js?v=23' in html \
         and 'bookkeeping-ledger.js?v=7' in html \
