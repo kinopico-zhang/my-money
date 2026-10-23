@@ -1010,14 +1010,15 @@ function kindLabel(kind) {
   return kind === "income" ? "收入" : kind === "balance" ? "结余" : "支出";
 }
 
-// 平铺账目行 (类别账单页/当日账单页): 挖财账单页行 — 全日期时间进第二行
+// 平铺账目行 (类别账单/搜索/明细平铺·分组/当日账单): 挖财账单页行 —
+// withDate 行第二行带「月/日 时间」(十五轮去年份: 2026/08/06 14:07 → 8/6 14:07)
 // batch=true → 行不带 .entry (bindEntryList 的滑删/点改不绑批量行), 也免滑删钮
 function flatRowHtml(e, withDate, batch) {
   const small = e.category ? e.category.split("/").pop() : "未分类";
   const bits = [];
   if (e.note) bits.push(esc(e.note));
   for (const t of e.tags || []) bits.push("#" + esc(t));
-  const l2 = (withDate ? `${e.date.replaceAll("-", "/")} ${e.time || ""} ` : `${e.time || ""} `) + esc(creatorName(e));
+  const l2 = (withDate ? `${+e.date.slice(5, 7)}/${+e.date.slice(8, 10)} ${e.time || ""} ` : `${e.time || ""} `) + esc(creatorName(e));
   return `<div class="${batch ? "db-row" : "entry"}" data-id="${esc(e.id)}">` +
     (batch ? "" : '<button type="button" class="sw-del">删除</button>') +
     '<div class="sw-body">' +
@@ -1443,7 +1444,7 @@ function renderRecycleView(target) {
       return `<div class="rc-row" data-id="${esc(e.id)}">` +
         `<div class="cat-dot">${catIcon(e.category, e.kind)}</div>` +
         `<div class="mid"><div class="l1">${esc(small)}</div>` +
-        `<div class="l2">${e.date.replaceAll("-", "/")} ${e.time || ""} 删除</div></div>` +
+        `<div class="l2">${+e.date.slice(5, 7)}/${+e.date.slice(8, 10)} ${e.time || ""} 删除</div></div>` +
         `<div class="amt${e.kind === "income" ? " in" : ""}">${e.kind === "income" ? "+" : "-"}${Number(e.amount).toFixed(2)}</div>` +
         '<button type="button" class="rc-undo">恢复</button></div>';
     }).join("");
