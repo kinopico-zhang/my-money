@@ -18,11 +18,9 @@ def test_recycle_view_and_confirm_sheet():
     assert "entries.filter(e => e.deleted)" in js \
         and '(b.updatedAt || "").localeCompare(a.updatedAt || "")' in js \
         and '<div class="cb-empty" hidden>回收站是空的</div>' in js
-    # 行: 类别末段 + 月/日时间 (十五轮去年份) + 删除标 + 金额 + 恢复钮
-    rec_date_pin = ('class="l2">${+e.date.slice(5, 7)}/${+e.date.slice(8, 10)}'
-                    ' ${e.time || ""} 删除</div>')
+    # 行: 类别末段 + 月/日时间 (十五轮去年份, mdShort 单源) + 删除标 + 金额 + 恢复钮
     assert 'class="rc-row" data-id="${esc(e.id)}"' in js \
-        and rec_date_pin in js \
+        and 'class="l2">${mdShort(e.date)} ${e.time || ""} 删除</div>' in js \
         and 'class="rc-undo">恢复</button>' in js
     # 恢复: 确认面板 (恢复文案 + 确认钮跟语境走「恢复」) → undeleted + 落盘
     assert 'const b = e.target.closest("button.rc-undo");' in js

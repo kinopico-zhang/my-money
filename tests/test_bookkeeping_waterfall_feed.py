@@ -62,9 +62,10 @@ def test_bookkeeping_ledger_waterfall_feed():
     assert '` <span class="sub">${bits.join(" ")}</span>`' in stats
     assert '${e.time || ""} ` : `${e.time || ""} `) + esc(creatorName(e));' in stats
     # 十五轮: withDate 行日期去年份 — 2026/08/06 14:07 → 8/6 14:07 (类别账单/
-    # 搜索/明细平铺·分组行同一副模板; 防全日期回魂)
-    assert 'withDate ? `${+e.date.slice(5, 7)}/${+e.date.slice(8, 10)} ${e.time || ""} `' in stats
-    assert 'withDate ? `${e.date.replaceAll("-", "/")}' not in stats
+    # 搜索/明细平铺·分组行同一副模板; mdShort 单源, 防全日期/内联双源回魂)
+    assert 'withDate ? `${mdShort(e.date)} ${e.time || ""} `' in stats
+    assert 'withDate ? `${e.date.replaceAll' not in stats \
+        and "+e.date.slice(5, 7)" not in stats
     assert '<div class="l3">' not in ledger and ".l3" not in panes_css   # 三行退役
     # 日组头收·支恒两值都报 (挖财明细头, 零也报), 金额走 lgAmt (不带 ¥);
     # 全部/年档跨月处垫月汇总卡; 日组模板单源在 render.js dayGroupHtml
