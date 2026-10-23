@@ -100,7 +100,7 @@ def test_row_click_direct_edit():
     # 版本钉: 整批升号 (2.0 导航重排批)
     assert 'bookkeeping-entry-sheet.js?v=39' in html \
         and 'bookkeeping-search.js?v=2' in html \
-        and 'bookkeeping-push.js?v=22' in html \
+        and 'bookkeeping-push.js?v=23' in html \
         and 'bookkeeping-ledger.js?v=7' in html \
         and 'bookkeeping-boot.js?v=14' in html
 
@@ -117,9 +117,8 @@ def test_push_wiring_search_and_tabs():
         and 'plan: "plan"' not in push and 'accounts: "accounts"' not in push
     assert 'pick: "stats", recycle: "stats", ledger: "mine",' in push
     assert '"bill-cal": "home", search: "home" };' in push
-    # own-bar: 搜索入列
-    assert 'const OWN_BAR = { ledger: 1, "cat-bill": 1, "day-bill": 1, pick: 1,' in push \
-        and 'search: 1 };' in push
+    # own-bar: 搜索入列 (类别账单十三轮起不带底栏, 出列)
+    assert 'const OWN_BAR = { ledger: 1, "day-bill": 1, pick: 1, search: 1 };' in push
     # renderView 分发 (plan 分支退役, accounts/bill-detail 分支别回魂)
     assert 'view === "plan")' not in push and 'view === "accounts")' not in push
     assert 'view === "search") renderSearchView(target);' in push \

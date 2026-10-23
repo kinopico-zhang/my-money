@@ -37,11 +37,11 @@ def test_tab_bar_push_layers():
         'href="/bookkeeping/settings' not in html   # 跳页入口退役
     for src in ("css/bookkeeping-panes.css?v=49",
                 "bookkeeping-recurring.js?v=2",
-                "bookkeeping-settings.js?v=10", "bookkeeping-stats.js?v=42",
+                "bookkeeping-settings.js?v=10", "bookkeeping-stats.js?v=43",
                 "bookkeeping-report-shot.js?v=5", "bookkeeping-categories.js?v=11",
                 "bookkeeping-tags.js?v=2", "bookkeeping-ledger.js?v=7",
                 "bookkeeping-search.js?v=2", "bookkeeping-entry-sheet.js?v=39",
-                "bookkeeping-render.js?v=55", "bookkeeping-push.js?v=22",
+                "bookkeeping-render.js?v=55", "bookkeeping-push.js?v=23",
                 "bookkeeping-boot.js?v=14"):
         assert f'src="/bookkeeping/static/{src}"' in html or \
             f'href="/bookkeeping/static/{src}"' in html, f"主页没装 {src}"

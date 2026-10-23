@@ -74,8 +74,8 @@ def test_stats_view_sections_and_actions():
     钮退役); 段卡 = 段头两行 + 方块钮 + 图 + 排行 (默认 3 行 + 点击展开/收起,
     列对齐 = 金额后格子定宽右齐; 趋势日行行名 = 日号徽记 + 完整日期, 结余日行
     收/支落第二行); 方块钮九轮起全站只剩分享 (图表切换退役, 趋势恒柱状);
-    维度排行行 → 直落类别账单 (动作面板七轮退役, 类别趋势从账单页底栏
-    「趋势」钮进), 趋势日行 → 当日账单, 月桶行 → 整月账单 (九轮);
+    维度排行行 → 直落类别账单 (动作面板七轮退役, 账单页底栏十三轮退役),
+    趋势日行 → 当日账单, 月桶行 → 整月账单 (九轮);
     游标点按落最近数据点; 分享面板带隐藏金额开关 (海报金额全遮 ***)。"""
     js = _static("bookkeeping-stats.js")
     css = _static("css/bookkeeping-panes.css")
@@ -114,12 +114,17 @@ def test_stats_view_sections_and_actions():
         and "secOpen[sec.dataset.sk] = !secOpen[sec.dataset.sk];" in js \
         and 'const box = sec.querySelector(".rp-ranks");' in js
     # 维度排行行 → 直落类别账单 (七轮, 用户令「点击一个类型, 就直接展开账单
-    # 明细」): 动作面板退役; 类别趋势从账单页底栏「趋势」钮进 (CT 写者)
+    # 明细」): 动作面板退役; 类别趋势页十三轮随类别账单底栏退役失去入口 —
+    # 页面本体留守 (品名胶囊/月步进机器照旧, window.CT 只剩本页自存)
     assert 'st.dim === "tag" ? { tag: name, cat: null } : { cat: name, tag: null };' in js \
         and 'window.CB = { ...handoff, kind: sd.kind,' in js \
         and 'pushView("cat-bill");' in js
-    assert 'window.CT = { cat: cb.cat, tag: cb.tag, kind: cb.kind,' in js \
-        and 'pushView("cat-trend");' in js
+    assert 'window.CT = { ...ct, mon };' in js
+    # 底栏十三轮退役 (用户令「进入明细, 底栏都去掉, 什么回收站, 趋势,
+    # 记一笔」): 回收站/记一笔两钮当日账单与搜索层底栏还挂着 (ownBarHtml
+    # 共用件保留), 趋势钮是类别账单独有的 — 钉它 + 图标不回魂
+    for gone in ('pushView("cat-trend")', "RP_ICON_CHART"):
+        assert gone not in js, f"类别账单底栏 {gone} 回魂了"
     # 报表侧「明细」方块七轮全退役 (ledger 入口只剩我的页快捷行); 动作面板
     # 本体留着 — 搜索/明细层还在用
     assert "function openActSheet(pane, title, actions, onPick)" in js

@@ -10,9 +10,9 @@
 //   (饼图 + 排行; 标签结余段 2026-10-22 / 大类·小类流向段 2026-10-23 均随
 //   用户令退役 — 挖财原版标签有结余段, 流向是会员墙)。
 //   排行默认 3 行 + 点击展开/收起, 列对齐 (金额后格子定宽右齐, 结余行收/
-//   支拆两格); 维度排行行点按 → 直落类别账单页 (动作面板七轮退役, 底栏
-//   [回收站|趋势|记一笔], 「趋势」钮进类别趋势页 — 品名胶囊 = 类别选择器,
-//   选后原地换装, 两页互链); 趋势日行点按 → 当日账单页, 月桶行点按 →
+//   支拆两格); 维度排行行点按 → 直落类别账单页 (动作面板七轮退役; 账单页
+//   底栏十三轮退役, 类别趋势页入口随之消失 — 页面本体留守, 品名胶囊 =
+//   类别选择器选后原地换装); 趋势日行点按 → 当日账单页, 月桶行点按 →
 //   整月账单页 (九轮: 全部档跨月也点得进)。
 //   趋势图点按 = 游标定位 (竖线 + 圆点 + 顶部两行浮标); 拖拽不跟手。
 //   分享 → 底部面板 [隐藏金额|取消|保存图片|分享] (海报机器在
@@ -62,10 +62,9 @@ const RP_CHEV_D = '<svg viewBox="0 0 24 24" aria-hidden="true">' +
   '<path d="M5.5 9L12 15L18.5 9" fill="none" stroke="currentColor" stroke-width="2.2" ' +
   'stroke-linecap="round" stroke-linejoin="round"/></svg>';
 // 方块图标 (段头右侧 44x44): 分享 — 图表切换/明细图标随各方块退役
-// (折线/柱状切换九轮拆, 明细七轮拆)
+// (折线/柱状切换九轮拆, 明细七轮拆; 趋势图标十三轮随类别账单底栏拆)
 const RP_ICON_SHARE = '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="2.6"/><circle cx="17.5" cy="5.5" r="2.6"/><circle cx="17.5" cy="18.5" r="2.6"/><path d="M8.4 10.8l6.7-4M8.4 13.2l6.7 4"/></g></svg>';
 const RP_ICON_FLT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16l-6 7v5.5l-4 2V13z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
-const RP_ICON_CHART = '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 19.5h16"/><path d="M6 16V9.5M11.5 16V5M17 16v-4.5"/></g></svg>';
 const RP_ICON_BATCH = '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4.5" width="16" height="15.5" rx="2.5"/><path d="M8 3.5v3.5M16 3.5v3.5M7.6 12.5l2.2 2.2 4.4-4.4"/></g></svg>';
 const RP_X_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none"/></svg>';
 const RP_CHK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -1100,7 +1099,7 @@ function renderCatTrendView(target) {
       '<div class="rp-ranks">' + ranksHtml(rows, secOpen) + "</div></div>";
     bindScrub(q(".rp-chart"), bm, ct.kind);
     target.scrollTop = y;
-    window.CT = { ...ct, mon };   // 类别账单页的「趋势」钮要带着口径回来
+    window.CT = { ...ct, mon };   // 月步进后自存口径 (重进本页保持所选月)
   }
 
   q(".ct-step").addEventListener("click", e => {
@@ -1151,7 +1150,9 @@ function renderCatTrendView(target) {
 }
 
 // ---------- 类别账单页 (排行行 → 账单明细): 标题=类别 + 平铺账目行 ----------
-// 底栏 [回收站|趋势|记一笔] — 趋势钮跳类别趋势页, 两页互链 (挖财同款)。
+// 十三轮 (2026-10-23) 底栏整个退役 (用户令「进入明细, 底栏都去掉, 什么
+// 回收站, 趋势, 记一笔」): 记一笔走全局 ⊕ 悬浮钮, 回收站从当日账单/搜索
+// 层底栏进, 类别趋势页入口随趋势钮一并消失 (页面本体留守)。
 
 function renderCatBillView(target) {
   const pane = target.parentElement;
@@ -1184,24 +1185,6 @@ function renderCatBillView(target) {
       `${kindLabel(cb.kind)}${lgAmt(Math.abs(out.reduce(
         (s, e) => s + (e.kind === "income" ? e.amount : -e.amount), 0)))}`;
   }
-
-  const bar = document.createElement("div");
-  bar.className = "lg-bar";
-  bar.innerHTML = ownBarHtml([
-    ["trash", "回收站", RP_ICON_TRASH],
-    ["trend", "趋势", RP_ICON_CHART],
-    ["add", "记一笔", '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="12" cy="12" r="8.6"/><path d="M12 8.2v7.6M8.2 12h7.6"/></g></svg>']]);
-  pane.appendChild(bar);
-  bar.addEventListener("click", e => {
-    const b = e.target.closest("button[data-act]");
-    if (!b) return;
-    if (b.dataset.act === "trash") pushView("recycle");
-    else if (b.dataset.act === "trend") {
-      window.CT = { cat: cb.cat, tag: cb.tag, kind: cb.kind,
-                    mon: (cb.from || curMonth() + "-01").slice(0, 7) };
-      pushView("cat-trend");
-    } else openSheet(null);
-  });
 
   refresh();
   RP_LIVE.push({ pane, refresh });

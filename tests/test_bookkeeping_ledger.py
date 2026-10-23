@@ -177,10 +177,10 @@ def test_ledger_batch_live_and_own_bar():
     # 归口与让位 (push.js 侧, 导航重排批): 明细层归报表 tab (报表「明细」
     # 方块的下钻层 — 首页的账单列表并进首页本体不再推层); 账单日历/搜索归
     # 首页 tab 的层级层 (右划/Esc 收), renderView 分发到 ledger.js 的两个
-    # 渲染函数; own-bar 看栈里有没有自带底栏的层 (明细/类别账单/当日账单/
-    # 选择页/搜索), 主 tab 栏整栏让位
+    # 渲染函数; own-bar 看栈里有没有自带底栏的层 (明细/当日账单/选择页/
+    # 搜索; 类别账单十三轮起不带底栏出列), 主 tab 栏整栏让位
     push = _static("bookkeeping-push.js")
-    assert 'const OWN_BAR = { ledger: 1, "cat-bill": 1, "day-bill": 1, pick: 1,' in push \
+    assert 'const OWN_BAR = { ledger: 1, "day-bill": 1, pick: 1, search: 1 };' in push \
         and 'bar.classList.toggle("own-bar", pushStack.some(it => OWN_BAR[it.view]));' in push \
         and 'recycle: "stats", ledger: "mine",' in push \
         and '"bill-cal": "home", search: "home" };' in push \

@@ -21,7 +21,7 @@
 // (右划/Esc 收, 明细还带自己的底栏 — updateTabs 的 own-bar 让主栏让位)。
 // 2.0 (批次 4): 报表族五层 (类别趋势/类别账单/当日账单/选择页/回收站) 归
 // 报表 tab; 旧下钻两层 cat-subs/cat-entries 随 stats 重写退役。
-// 自带底栏的层 (明细/类别账单/当日账单/选择页) 挂 own-bar 让主栏让位;
+// 自带底栏的层 (明细/当日账单/选择页/搜索) 挂 own-bar 让主栏让位;
 // Esc 查弹框只看栈顶层 — 筛选面板上再压选择页时, Esc 先收选择页, 不该
 // 把底下还开着的面板顺手收了。
 // 2.0 (首页矫正批, 2026-10-21): 底栏五槽 [账户|计划|⊕/首页|报表|我的] —
@@ -67,8 +67,8 @@ const TAB_OF = { stats: "stats", mine: "mine",
 
 // 自带底栏的层: 主栏整栏让位 (lg-bar / pk-foot 各自的栏顶着
 // pane 底沿, 主栏 z69 压层 65 不藏会两副底栏叠着)
-const OWN_BAR = { ledger: 1, "cat-bill": 1, "day-bill": 1, pick: 1,
-                  search: 1 };
+// 类别账单页十三轮 (2026-10-23) 起不带底栏, 不在让位名单里
+const OWN_BAR = { ledger: 1, "day-bill": 1, pick: 1, search: 1 };
 
 /** 按页铺内容 (渲染函数在各视图文件, 全局名字引用 — 加载序上它们都在本文件前)。 */
 function renderView(view, target) {
