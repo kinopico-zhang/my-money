@@ -69,13 +69,13 @@ def test_stats_view_head_and_scope():
 
 
 def test_stats_view_sections_and_actions():
-    """段纵叠: 构成按维度而异 (趋势 = 支/收/结余趋势; 大类/小类 = 支/收/流向;
-    标签 = 支/收 — 结余段八轮退役, 流向在挖财是会员墙; 逐月流向推入页九轮
-    随入口钮退役); 段卡 = 段头两行 + 方块钮 + 图 + 排行 (默认 3 行 + 点击
-    展开/收起, 列对齐 = 金额后格子定宽右齐; 趋势日行行名 = 日号徽记 + 完整
-    日期, 结余日行收/支落第二行); 方块钮九轮起全站只剩分享 (图表切换退役,
-    趋势恒柱状); 维度排行行 → 直落类别账单 (动作面板七轮退役, 类别趋势从
-    账单页底栏「趋势」钮进), 趋势日行 → 当日账单, 月桶行 → 整月账单 (九轮);
+    """段纵叠: 构成按维度而异 (趋势 = 支/收/结余趋势; 大类/小类/标签 = 支/收
+    — 结余段八轮退役, 大类·小类流向段十二轮退役, 逐月流向推入页九轮随入口
+    钮退役); 段卡 = 段头两行 + 方块钮 + 图 + 排行 (默认 3 行 + 点击展开/收起,
+    列对齐 = 金额后格子定宽右齐; 趋势日行行名 = 日号徽记 + 完整日期, 结余日行
+    收/支落第二行); 方块钮九轮起全站只剩分享 (图表切换退役, 趋势恒柱状);
+    维度排行行 → 直落类别账单 (动作面板七轮退役, 类别趋势从账单页底栏
+    「趋势」钮进), 趋势日行 → 当日账单, 月桶行 → 整月账单 (九轮);
     游标点按落最近数据点; 分享面板带隐藏金额开关 (海报金额全遮 ***)。"""
     js = _static("bookkeeping-stats.js")
     css = _static("css/bookkeeping-panes.css")
@@ -83,14 +83,18 @@ def test_stats_view_sections_and_actions():
     rp_secs = [
         ('trend: [{ k: "expense", t: "支出趋势" }, { k: "income", t: "收入趋势" }, '
          '{ k: "balance", t: "结余趋势" }]'),
-        ('top: [{ k: "expense", t: "大类支出" }, { k: "income", t: "大类收入" }, '
-         '{ k: "flow", t: "大类流向" }]'),
-        ('sub: [{ k: "expense", t: "小类支出" }, { k: "income", t: "小类收入" }, '
-         '{ k: "flow", t: "小类流向" }]'),
+        ('top: [{ k: "expense", t: "大类支出" }, { k: "income", t: "大类收入" }]'),
+        ('sub: [{ k: "expense", t: "小类支出" }, { k: "income", t: "小类收入" }]'),
         ('tag: [{ k: "expense", t: "标签支出" }, { k: "income", t: "标签收入" }]'),
     ]
     for pin in rp_secs:
         assert pin in js, f"RP_SECS 缺 {pin.split(':', maxsplit=1)[0]} 段"
+    # 流向段退役 (十二轮, 2026-10-23 用户令「大类流向和小类流向面板都去掉」):
+    # 段构成/段机器/箱画师全拆净, 非趋势维度统只剩支/收两段
+    for gone in ('{ k: "flow"', '"flow"', "flowBoxSvg", 'class="rp-flows"',
+                 "renderFlowMonthView", '"flow-month"', "window.FM",
+                 'data-act="flowmon"', 'class="rp-fbtn"'):
+        assert gone not in js, f"流向机器 {gone} 回魂了"
     # 段卡: 段头两行 (题 + 副题) + 方块钮 + 图 + 排行 (包在 .rp-ranks 里)
     assert '<section class="rp-sec" data-sk="${sec.k}">' in js \
         and '<div class="rp-sh"><div class="rp-t"><b>${sec.t}</b>' in js \
@@ -102,12 +106,6 @@ def test_stats_view_sections_and_actions():
     # 趋势段头文案: 支/收报笔数与总额, 结余无笔数; 结余日行收/支拆两格 (rk-m.w)
     assert "总结余${v(\"balance\") < 0 ? \"-\" : \"\"}" in js \
         and '? { inc: b.inc, exp: b.exp } : { tail: `${b.n}笔` }) };' in js
-    # 流向段: 双箱 (九轮: 逐月流向入口钮退役 — 用户令「逐月流向的按钮去掉」,
-    # 推入页机器整个拆净, 只剩分享方块)
-    assert '<div class="rp-flows">' in js
-    for gone in ('class="rp-fbtn"', 'data-act="flowmon"', "renderFlowMonthView",
-                 '"flow-month"', "window.FM"):
-        assert gone not in js, f"逐月流向残留 {gone} 回魂了"
     # 排行折叠: 默认 3 行, >3 行才有折叠器, 展开器就地重铺这一段
     assert "function ranksHtml(rows, open)" in js \
         and "const shown = open ? rows : rows.slice(0, 3);" in js
@@ -118,7 +116,7 @@ def test_stats_view_sections_and_actions():
     # 维度排行行 → 直落类别账单 (七轮, 用户令「点击一个类型, 就直接展开账单
     # 明细」): 动作面板退役; 类别趋势从账单页底栏「趋势」钮进 (CT 写者)
     assert 'st.dim === "tag" ? { tag: name, cat: null } : { cat: name, tag: null };' in js \
-        and 'window.CB = { ...handoff, kind: sd.kind === "flow" ? "expense" : sd.kind,' in js \
+        and 'window.CB = { ...handoff, kind: sd.kind,' in js \
         and 'pushView("cat-bill");' in js
     assert 'window.CT = { cat: cb.cat, tag: cb.tag, kind: cb.kind,' in js \
         and 'pushView("cat-trend");' in js

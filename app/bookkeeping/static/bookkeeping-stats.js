@@ -6,9 +6,9 @@
 //   期钮; 更多 = 季/周/日粒度菜单, 选中后第 4 槽改叫粒度名) + 右缘浮动
 //   高级筛选钮; ‹ › 步进只往过去, 最新段 › 禁。
 //   维度 tab 4 枚 (趋势/大类/小类/标签): 每 tab 段纵叠, 构成按维度而异 —
-//   趋势 = 支出/收入/结余趋势 (折线/柱状 + 日排行); 大类/小类 = 支出/收入/
-//   流向 (饼图 + 排行 + 双流向箱); 标签 = 支出/收入 (结余段 2026-10-22 用户
-//   令退役; 挖财原版标签有结余段, 流向是会员墙)。
+//   趋势 = 支出/收入/结余趋势 (柱状 + 日排行); 大类/小类/标签 = 支出/收入
+//   (饼图 + 排行; 标签结余段 2026-10-22 / 大类·小类流向段 2026-10-23 均随
+//   用户令退役 — 挖财原版标签有结余段, 流向是会员墙)。
 //   排行默认 3 行 + 点击展开/收起, 列对齐 (金额后格子定宽右齐, 结余行收/
 //   支拆两格); 维度排行行点按 → 直落类别账单页 (动作面板七轮退役, 底栏
 //   [回收站|趋势|记一笔], 「趋势」钮进类别趋势页 — 品名胶囊 = 类别选择器,
@@ -659,58 +659,6 @@ function pieSvg(rows, kind, total) {
     `<text x="${C}" y="${C + 18}" text-anchor="middle" class="pc-v">${lgAmt(total)}</text></svg>`;
 }
 
-// 流向箱 (桑基式): dir=in = 类别带在左汇到右总额; dir=out = 左总额散到右类别带。
-// 带高按份额摊, 下限 18px (塞不下标签), 撑超列高就整体等比压 (保底 9px);
-// 总额带按份额竖切给每条流, 带与切片用贝塞尔连成飘带; 标签贴带旁两行。
-function flowBoxSvg(rows, total, dir, headLabel) {
-  const W = 340, H = 156, BW = 22, GAP = 6, PAD = 8;
-  const all = rows.filter(r => r.amt > 0);
-  const parts = all.slice(0, 6);
-  const rest = all.slice(6);
-  if (rest.length)
-    parts.push({ name: "其他", amt: rest.reduce((s, r) => s + r.amt, 0) });
-  if (!parts.length || !total)
-    return `<div class="rp-fbox"><div class="rp-fbox-t">${headLabel}流向</div><div class="rp-fbox-empty">暂无数据</div></div>`;
-  const colH = H - PAD * 2;
-  const vh = parts.map(r => Math.max(18, (r.amt / total) * colH));
-  const vTot = vh.reduce((s, h) => s + h, 0) + GAP * (parts.length - 1);
-  const k = vTot > colH ? (colH - GAP * (parts.length - 1)) /
-    (vTot - GAP * (parts.length - 1)) : 1;
-  const bands = [];
-  let y = PAD;
-  parts.forEach((r, i) => { bands.push({ ...r, y, h: Math.max(9, vh[i] * k) }); y += Math.max(9, vh[i] * k) + GAP; });
-  const xl = dir === "in" ? 4 : W - 4 - BW;        // 多头带那侧
-  const xr = dir === "in" ? W - 4 - BW : 4;        // 总额带那侧
-  const tY = PAD + colH * 0.16, tH = colH * 0.68;
-  let svg = `<rect x="${xr}" y="${tY}" width="${BW}" height="${tH}" rx="3" fill="#CACACC"/>`;
-  let labels = "";
-  let cu = 0;
-  // 飘带两端的 x: 各贴自己那侧色块的贴线边 (in: 类别带右缘 → 总额带左缘;
-  // out 镜像: 类别带左缘 → 总额带右缘 — 2.0 导航重排批修, 之前 out 没镜像,
-  // 飘带两头各插进色带 22px, 曲线与两边色块错位)
-  const x1 = dir === "in" ? 4 + BW : W - 4 - BW, x2 = dir === "in" ? W - 4 - BW : 4 + BW;
-  const c1 = x1 + (x2 - x1) * 0.45, c2 = x2 - (x2 - x1) * 0.45;
-  bands.forEach((b, i) => {
-    const c = RP_COLORS[i % RP_COLORS.length];
-    const sY = tY + tH * (cu / total), sH = tH * (b.amt / total);
-    cu += b.amt;
-    svg += `<rect x="${xl}" y="${b.y.toFixed(1)}" width="${BW}" height="${b.h.toFixed(1)}" rx="3" fill="${c}"/>`;
-    svg += `<path d="M${x1} ${b.y.toFixed(1)}C${c1} ${b.y.toFixed(1)},${c2} ${sY.toFixed(1)},` +
-      `${x2} ${sY.toFixed(1)}L${x2} ${(sY + sH).toFixed(1)}C${c2} ${(sY + sH).toFixed(1)},` +
-      `${c1} ${(b.y + b.h).toFixed(1)},${x1} ${(b.y + b.h).toFixed(1)}Z" fill="${c}" opacity=".28"/>`;
-    const tx = dir === "in" ? xl + BW + 7 : xl - 7;
-    const anchor = dir === "in" ? "start" : "end";
-    labels += `<text x="${tx}" y="${(b.y + 9).toFixed(1)}" text-anchor="${anchor}" class="fb-n">${esc(b.name)}</text>` +
-      `<text x="${tx}" y="${(b.y + 21).toFixed(1)}" text-anchor="${anchor}" class="fb-v">${lgAmt(b.amt)}</text>`;
-  });
-  const ttx = dir === "in" ? xr - 7 : xr + BW + 7;
-  const ta = dir === "in" ? "end" : "start";
-  labels += `<text x="${ttx}" y="${(tY + tH / 2 - 2).toFixed(1)}" text-anchor="${ta}" class="fb-n">${headLabel}</text>` +
-    `<text x="${ttx}" y="${(tY + tH / 2 + 13).toFixed(1)}" text-anchor="${ta}" class="fb-v">${lgAmt(total)}</text>`;
-  return `<div class="rp-fbox"><div class="rp-fbox-t">${headLabel}流向</div>` +
-    `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${headLabel}流向">${svg}${labels}</svg></div>`;
-}
-
 // ---------- 排行行 (默认 3 行 + 点击展开/收起; ≤3 行无折叠器) ----------
 
 // rows: [{name, day?, amt, n, pct, tail}] — tail = 结余行的「收 x 支 y」/趋势日行的笔数;
@@ -826,10 +774,11 @@ function repFltBadge(btn) {    // 筛选钮角标: 活着的筛选项数 (类别
 const RP_LIVE = [];          // 开着的报表族层 (bk-render 跟着重铺; 拆了摘)
 const RP_TABS = [["trend", "趋势"], ["top", "大类"], ["sub", "小类"], ["tag", "标签"]];
 const RP_SECS = {   // 每 tab 的段纵叠 (构成按维度而异 — 挖财终版核实;
-                    // 标签结余段 2026-10-22 用户令「标签结余panel删掉吧」退役)
+                    // 标签结余段 2026-10-22 / 大类·小类流向段 2026-10-23
+                    // 均随用户令退役, 非趋势维度统只剩支/收两段)
   trend: [{ k: "expense", t: "支出趋势" }, { k: "income", t: "收入趋势" }, { k: "balance", t: "结余趋势" }],
-  top: [{ k: "expense", t: "大类支出" }, { k: "income", t: "大类收入" }, { k: "flow", t: "大类流向" }],
-  sub: [{ k: "expense", t: "小类支出" }, { k: "income", t: "小类收入" }, { k: "flow", t: "小类流向" }],
+  top: [{ k: "expense", t: "大类支出" }, { k: "income", t: "大类收入" }],
+  sub: [{ k: "expense", t: "小类支出" }, { k: "income", t: "小类收入" }],
   tag: [{ k: "expense", t: "标签支出" }, { k: "income", t: "标签收入" }],
 };
 
@@ -843,7 +792,7 @@ function renderStatsView(target) {
   const st = { mode: "month", gran: "day", shift: 0, from: "", to: "",
                dim: "trend", ...saved };
   const save = () => saveLS("bk-report-v3", st);
-  const secOpen = { expense: false, income: false, balance: false, flow: false };
+  const secOpen = { expense: false, income: false, balance: false };
   let secData = [];           // 段数据缓存 (行点按直落账单/日行要回查类别/桶)
 
   target.innerHTML =
@@ -865,7 +814,7 @@ function renderStatsView(target) {
 
   const fltBtn = q(".rp-flt");
 
-  // 段 HTML: 段头 (两行文案 + 方块) + 图 (折线/柱状/饼/流向箱) + 排行/日行
+  // 段 HTML: 段头 (两行文案 + 方块) + 图 (柱状/饼) + 排行/日行
   function sectionHtml(sec, list, from, to) {
     const seg = repSegText(st);
     let sub = "", squares = "", chart = "", ranks = "", extra = "";
@@ -892,14 +841,6 @@ function renderStatsView(target) {
         });
       ranks = `<div class="rp-ranks">${ranksHtml(rows, secOpen[sec.k])}</div>`;
       secData.push({ kind: sec.k, buckets: bm, rows, monthly });
-    } else if (sec.k === "flow") {
-      const inc = repDimRows(list, st.dim, "income"), exp = repDimRows(list, st.dim, "expense");
-      sub = `收入 ${lgAmt(inc.reduce((s, r) => s + r.amt, 0))}<br>支出 ${lgAmt(exp.reduce((s, r) => s + r.amt, 0))}`;
-      // 逐月流向入口钮九轮退役 (用户令「逐月流向的按钮去掉」) — 只剩分享
-      squares = `<button type="button" data-act="share" aria-label="分享">${RP_ICON_SHARE}</button>`;
-      chart = `<div class="rp-flows">${flowBoxSvg(inc, inc.reduce((s, r) => s + r.amt, 0), "in", "收入")}` +
-        `${flowBoxSvg(exp, exp.reduce((s, r) => s + r.amt, 0), "out", "支出")}</div>`;
-      secData.push({ kind: "flow" });
     } else {
       // 支出/收入段 (饼图 + 排行); 标签结余段八轮退役 — 该维度没有 balance
       // 段了, 标签净额行机器一并拆除
@@ -995,7 +936,7 @@ function renderStatsView(target) {
     // 展开账单明细」): 动作面板退役; 趋势统计从账单页底栏「趋势」钮进
     const name = row.dataset.rk;
     const handoff = st.dim === "tag" ? { tag: name, cat: null } : { cat: name, tag: null };
-    window.CB = { ...handoff, kind: sd.kind === "flow" ? "expense" : sd.kind,
+    window.CB = { ...handoff, kind: sd.kind,
                   dim: st.dim, from: repRangeOf(st)[0], to: repRangeOf(st)[1] };
     pushView("cat-bill");
   });
@@ -1027,11 +968,6 @@ function renderStatsView(target) {
         else
           s.sub = `共${bm.reduce((x, b) => x + b.n, 0)}笔 · ${mm(bm.reduce((x, b) => x + bucketVal(b, sec.k), 0))}`;
         secs.push(s);
-      } else if (sec.k === "flow") {
-        const inc = repDimRows(list, st.dim, "income"), exp = repDimRows(list, st.dim, "expense");
-        secs.push({ title: sec.t, sub: `收入 ${mm(inc.reduce((s, r) => s + r.amt, 0))} · 支出 ${mm(exp.reduce((s, r) => s + r.amt, 0))}`,
-                    chart: null, rows: [...inc.slice(0, 3).map(r => ({ name: "收·" + r.name, amt: r.amt })),
-                                       ...exp.slice(0, 3).map(r => ({ name: "支·" + r.name, amt: r.amt }))] });
       } else {
         const rows = repDimRows(list, st.dim, sec.k);
         if (!rows.length) continue;

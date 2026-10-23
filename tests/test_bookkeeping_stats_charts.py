@@ -1,7 +1,8 @@
-"""图表画师 (报表页 SVG 三件: 折线/柱状 trendSvg + 环饼 pieSvg + 流向箱
-flowBoxSvg): 1.15.0 的圆环引标 (dn-* 引标 + STATS_RING_COLORS) 退役, 2.0 挖财
-调性 — 橘主色板 RP_COLORS + 收支结余三语义色, 折线带面积淡填与白芯点, 饼 =
-环带白隙, 流向 = 双箱缎带。游标 (点按落最近点) 也在 trendSvg 的几何上走。"""
+"""图表画师 (报表页 SVG 两件: 折线/柱状 trendSvg + 环饼 pieSvg; 流向箱
+flowBoxSvg 2026-10-23 随大类·小类流向段退役): 1.15.0 的圆环引标 (dn-* 引标 +
+STATS_RING_COLORS) 退役, 2.0 挖财调性 — 橘主色板 RP_COLORS + 收支结余三语义
+色, 折线带面积淡填与白芯点, 饼 = 环带白隙。游标 (点按落最近点) 也在
+trendSvg 的几何上走。"""
 from pathlib import Path
 
 _BASE = Path(__file__).parent.parent / "app" / "bookkeeping" / "static"
@@ -12,9 +13,8 @@ def _static(name: str) -> str:
 
 
 def test_chart_painters():
-    """三画师: 色板橘主打; 折线/柱状共一副几何 (零线 + 淡刻度带轴标 + x 轴 4
-    刻度 + 游标组), 柱负值淡出; 饼 = 环带 + 环心合计 (空数据灰轨); 流向箱 =
-    多头带 + 总额带 + 缎带, 带高地板 + 顶 6 类 + 其他收尾。"""
+    """两画师: 色板橘主打; 折线/柱状共一副几何 (零线 + 淡刻度带轴标 + x 轴 4
+    刻度 + 游标组), 柱负值淡出; 饼 = 环带 + 环心合计 (空数据灰轨)。"""
     js = _static("bookkeeping-stats.js")
     css = _static("css/bookkeeping-panes.css")
     # 色板: 橘主打 + 挖财系辅色; 收/支/结余语义色
@@ -48,25 +48,13 @@ def test_chart_painters():
         and 'stroke="#fff" stroke-width="2"/>' in js \
         and 'class="pc-l">${lb}</text>' in js and 'class="pc-v">${lgAmt(total)}</text>' in js \
         and 'const lb = kind === "income" ? "总收入" : kind === "balance" ? "总结余" : "总支出";' in js
-    # 流向箱: 顶 6 类 + 其他收尾, 带高地板 (18/9 双地板), 缎带 28% 淡填
-    assert "function flowBoxSvg(rows, total, dir, headLabel)" in js \
-        and "const parts = all.slice(0, 6);" in js \
-        and 'parts.push({ name: "其他", amt: rest.reduce((s, r) => s + r.amt, 0) });' in js \
-        and "const vh = parts.map(r => Math.max(18, (r.amt / total) * colH));" in js \
-        and "Math.max(9, vh[i] * k)" in js and 'opacity=".28"' in js \
-        and 'fill="#CACACC"' in js
-    # 飘带两端各贴自己那侧色块的贴线边 (导航重排批修): in = 类别带右缘 (4+BW)
-    # → 总额带左缘 (W-4-BW); out 镜像 — 之前 out 没镜像, 飘带两头各插进色带
-    # 22px, 曲线与两边色块错位 (用户报「曲线和两边的色块, 都错位了」)
-    assert 'const x1 = dir === "in" ? 4 + BW : W - 4 - BW,' \
-           ' x2 = dir === "in" ? W - 4 - BW : 4 + BW;' in js
-    # 双侧带标签 (fb-n 名 + fb-v 值), 空态文案
-    assert 'class="fb-n">${esc(b.name)}</text>' in js \
-        and 'class="fb-v">${lgAmt(b.amt)}</text>' in js \
-        and '<div class="rp-fbox-empty">暂无数据</div>' in js
-    # CSS: 轴标/环心/箱标字号色 + 浮标卡
-    for pin in (".ax", ".pc-l", ".pc-v", ".fb-n", ".fb-v", ".rp-fbox",
-                ".rp-fbox-t", ".rp-fbox-empty", ".rp-tip", ".rp-tip i", ".rp-tip b"):
+    # 流向段退役 (十二轮, 用户令「大类流向和小类流向面板都去掉」): 画师 +
+    # 箱版面 CSS 整个拆净, 别回魂
+    for gone in ("flowBoxSvg", '"flow"', "rp-flows", "rp-fbox", "fb-n", "fb-v"):
+        assert gone not in js, f"流向机器 {gone} 回魂了"
+    assert ".rp-fbox" not in css and ".fb-" not in css and ".rp-flows" not in css
+    # CSS: 轴标/环心字号色 + 浮标卡
+    for pin in (".ax", ".pc-l", ".pc-v", ".rp-tip", ".rp-tip i", ".rp-tip b"):
         assert pin in css, f"css 缺 {pin}"
     # 防回魂: 圆环引标 (dn-*) 与旧环色板退役
     for gone in ("dn-arc", "dn-lead", "dn-lbl", "STATS_RING_COLORS", "donut"):
