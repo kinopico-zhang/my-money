@@ -45,10 +45,11 @@ def test_stats_view_head_and_scope():
     assert 'step.querySelector(".rp-next").disabled = st.shift <= 0;' in js
     assert "function bindRepChips(" in js and "function repChipsSync(" in js \
         and "function repFltBadge(" in js
-    # refresh: chips/选择器/角标/tab 亮态 + 段落重铺 (滚位可选保)
+    # refresh: chips/选择器/角标/tab 亮态 + 段落重铺 (滚位可选保); 重铺本体
+    # 走 body 局部 (十一轮切换动效摘挂类, 动效钉在 stats_anim)
     assert "repChipsSync(q(\".rp-chips\"), st);" in js \
         and "repSelSync(q(\".rp-sel-in\"), st);" in js \
-        and 'q(".rp-body").innerHTML = bodyHtml();' in js
+        and "body.innerHTML = bodyHtml();" in js
     assert "bindRepChips(pane, q(\".rp-chips\"), st," in js \
         and "bindRepSel(pane, q(\".rp-sel\"), st," in js
     # 顶部长条随页滚 (钉顶的列布局/大标题退役; 内容上沿钉 --content-top 的
