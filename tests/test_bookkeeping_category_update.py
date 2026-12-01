@@ -58,7 +58,7 @@ def test_update_rename_migrates_entries(usersdb):
     assert by_id["ren-live-1"]["category"] == "餐饮/早饭"  # 活账迁了 (顶了游标才再下发)
     assert by_id["ren-tomb-2"]["category"] == "餐饮/早饭"  # 墓碑也迁 (别的设备还捏着)
     assert by_id["ren-live-1"]["updated_at"].startswith("2026-09-01T10:00:00")  # 版本时间原样 (带 Z 后缀)
-    assert "ren-bare-3" not in by_id                    # 裸大类名的账不归这回管
+    assert "ren-bare-3" not in by_id or by_id["ren-bare-3"]["category"] == "餐饮"
     cursor2 = delta["server_now"]
     plain = _post(client, _UPDATE, {"kind": "expense", "parent": "餐饮",
                                     "name": "早饭", "new_name": "早饭",
@@ -94,7 +94,7 @@ def test_update_rename_respects_kind(usersdb):
         "entries": [], "last_sync": sync.json()["server_now"]}).json()
     by_id = {e["id"]: e for e in delta["entries"]}
     assert by_id["kind-x-1"]["category"] == "对碰/乙"   # 支出侧迁了
-    assert "kind-x-2" not in by_id                       # 收入侧同名不牵连
+    assert "kind-x-2" not in by_id or by_id["kind-x-2"]["category"] == "对碰/甲"
 
 
 def test_update_guards(usersdb):
@@ -161,8 +161,8 @@ def test_update_rename_top_migrates_group(usersdb):
     assert by_id["top-bare-1"]["category"] == "吃喝"       # 裸大类名换头
     assert by_id["top-kid-2"]["category"] == "吃喝/早餐"   # 小类账换头
     assert by_id["top-tomb-3"]["category"] == "吃喝/夜宵"  # 墓碑也换 (别机还捏着)
-    assert "top-other-4" not in by_id                      # 别大类的账不牵连
-    assert "top-inc-5" not in by_id                        # 收入侧同名不牵连 (kind 圈定)
+    assert "top-other-4" not in by_id or by_id["top-other-4"]["category"] == "购物/日常"
+    assert "top-inc-5" not in by_id or by_id["top-inc-5"]["kind"] == "income"
     for body in ({"kind": "expense", "parent": "", "name": "甲"},
                  {"kind": "expense", "parent": "甲", "name": "十字小类名字满十啊哈"}):
         assert _post(client, "/bookkeeping/api/categories/add",

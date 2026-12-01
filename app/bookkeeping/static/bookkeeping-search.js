@@ -1,4 +1,7 @@
-// bookkeeping-search — 搜索页 (2.0 首页矫正批, 二轮取证 2026-10-21)。搜索 =
+// bookkeeping-search — 搜索页 (2.0 首页矫正批, 二轮取证 2026-10-21;
+// 1.16.0 起改远端口径: 每次搜打 /api/search 查库 —— 本地副本在多设备/多
+// 页面并发同步时会滞后甚至丢行, 「记了账搜不到」就是这么来的, 搜真账。
+// 断网/接口失败回落本地副本过滤 (离线优先保留)。其余照旧:)搜索 =
 // 首页顶栏放大镜推进来的层: 字段选择器 (全部匹配/类别/标签/备注/金额 — 挖财
 // 八项里账户/成员/商家我们无此维度, 砍) + 输入框 (取消 = 有字清字, 没字收层)
 // + 日期范围片 (起止各选一回日历) + 搜索历史 (localStorage, 点结果行才记 —
@@ -61,6 +64,7 @@ function renderSearchView(target) {
   const q = s => target.querySelector(s);
   const [defFrom, defTo] = repDefRange();
   const st = { q: "", f: "all", from: defFrom, to: defTo };
+  let seTimer = null;          // 远端查询防抖句柄
 
   target.innerHTML =
     '<div class="se-head">' +
@@ -94,8 +98,42 @@ function renderSearchView(target) {
           : '<div class="se-hist-empty">搜过的词会留在这里</div>') + '</div>';
       return;
     }
-    const list = entries.filter(e => !e.deleted && e.date >= st.from && e.date <= st.to &&
-      seMatch(e, word.toLowerCase(), st.f));
+    // 远端口径: 防抖 300ms (连键/输入法组字只在歇手后打一次服务器)
+    clearTimeout(seTimer);
+    seTimer = setTimeout(seQuery, 300);
+  }
+
+  async function seQuery() {    // 打服务器搜库 (见文件头注释)
+    const word = st.q.trim();
+    const url = `/bookkeeping/api/search?q=${encodeURIComponent(word)}` +
+      `&field=${st.f}&from=${st.from}&to=${st.to}`;
+    try {
+      const r = await fetch(url);
+      if (r.status === 401) { location.replace("/login"); return; }
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const data = await r.json();
+      seRender(data.entries.map(seToLocal), word);
+    } catch (_e) {             // 断网/失败: 回落本地副本 (离线照用)
+      seRender(localFilter(word), word);
+    }
+  }
+
+  function seToLocal(e) {       // EntryOut (snake_case) → 本地形状 (camelCase)
+    return { id: e.id, date: e.date, time: e.time || "", amount: e.amount,
+             kind: e.kind, category: e.category, tags: e.tags || [], note: e.note,
+             deleted: e.deleted, updatedAt: e.updated_at,
+             createdByName: e.created_by_name, updatedByName: e.updated_by_name };
+  }
+
+  function localFilter(word) {  // 离线回落: 旧版同口径筛本地副本
+    const needle = word.toLowerCase();
+    return entries.filter(e => !e.deleted && e.date >= st.from && e.date <= st.to &&
+      seMatch(e, needle, st.f));
+  }
+
+  function seRender(list, word) {
+    if (st.q.trim() !== word) return;   // 字还在输入: 这轮结果作废
+    const body = q(".se-body");
     let inc = 0, exp = 0, nInc = 0, nExp = 0;
     for (const e of list) {
       if (e.kind === "income") { inc += e.amount; nInc++; }
@@ -113,6 +151,7 @@ function renderSearchView(target) {
         ? '<div class="cb-list">' + list.map(e => flatRowHtml(e, true)).join("") + "</div>"
         : '<div class="empty">没有匹配的账单</div>');
   }
+
 
   paintHead();
   paintBody();

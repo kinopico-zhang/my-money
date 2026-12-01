@@ -27,8 +27,10 @@ def sync_entries(session: Session, user_uuid: str, entries: list[EntryIn],
                  last_sync: datetime | None) -> tuple[list[Entry], datetime]:
     """上行合并 + 增量下发, 返回 (该下发的行, 服务端本次时间)。
 
-    last_sync 为 None (首同步) 时全量下发; 否则只给 synced_at 更晚的行
-    (含本次刚收下的 —— 客户端按 LWW 自合并, 回声无害)。
+    last_sync 为 None (首同步) 时全量下发; 否则给 synced_at 不早于游标的行
+    (>= 含等号, 1.16.0: 服务器 server_now 与写入行的 synced_at 同一时刻,
+    严格大于会把「自己刚传的行」恰好卡在游标上 —— 本地副本一旦丢失,
+    那行永远不会再下发; 含等号 = at-least-once, 丢了的能再收到)。
     """
     if len(entries) > MAX_SYNC_UPLOAD:
         raise ValueError(f"单次最多同步 {MAX_SYNC_UPLOAD} 条")
@@ -60,6 +62,6 @@ def sync_entries(session: Session, user_uuid: str, entries: list[EntryIn],
     session.commit()
     query = select(Entry).order_by(Entry.date.desc(), Entry.created_at)
     if last_sync is not None:
-        query = query.where(Entry.synced_at > _naive_utc(last_sync))
+        query = query.where(Entry.synced_at >= _naive_utc(last_sync))
     rows = list(session.execute(query).scalars().all())
     return rows, now

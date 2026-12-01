@@ -40,9 +40,9 @@ def test_tab_bar_push_layers():
                 "bookkeeping-settings.js?v=10", "bookkeeping-stats.js?v=45",
                 "bookkeeping-report-shot.js?v=5", "bookkeeping-categories.js?v=11",
                 "bookkeeping-tags.js?v=2", "bookkeeping-ledger.js?v=7",
-                "bookkeeping-search.js?v=2", "bookkeeping-entry-sheet.js?v=40",
+                "bookkeeping-search.js?v=3", "bookkeeping-entry-sheet.js?v=40",
                 "bookkeeping-render.js?v=55", "bookkeeping-push.js?v=23",
-                "bookkeeping-boot.js?v=14"):
+                "bookkeeping-boot.js?v=15"):
         assert f'src="/bookkeeping/static/{src}"' in html or \
             f'href="/bookkeeping/static/{src}"' in html, f"主页没装 {src}"
     assert "bookkeeping-plan.js" not in html   # 计划页脚本随 tab 根层拆除

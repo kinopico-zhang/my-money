@@ -5,8 +5,8 @@
 // 2.0 导航重排批: 主页滚动侧的接线全退役 (滚动冷凝 morph/月统计钉条/流水
 // 懒加载哨兵都随蓝封面版面一起拆了 — 首页即明细, 只铺当月不设窗口)。
 "use strict";
-/* global $, render, loadCategories, syncNow, catTree, setCatColors,
-          bindEntryList, pushView */
+/* global $, render, loadCategories, syncNow, maybeFullResync, catTree,
+          setCatColors, bindEntryList, pushView */
 
 /* ---------- 主页接线 (装在最后: bindEntryList 住 entry-sheet / pushView 住
    push, 都比 render 晚几辆 — 跨模块的顶层调用只能放这) ---------- */
@@ -18,6 +18,7 @@ $("#ht-search").addEventListener("click", () => pushView("search"));
 setCatColors(catTree);          // 缓存树里的自选图标色先灌上 (刷新前也带色)
 render();
 loadCategories();
+maybeFullResync(); // 开机全量对账自愈 (1.16.0, 住在 sync.js — 见那边注释)
 syncNow();         // 首同步静默 (1.11.1: 亮条只归下拉 — 进页不再闪条)
 
 // 全应用禁双指缩放 (跟 My Music / My Tesla 一致): body 的 touch-action: pan-y

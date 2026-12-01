@@ -17,6 +17,7 @@ from ..home.staticfiles import VersionedStaticFiles
 from ..models import User
 from ..schemas import ChangelogVersion
 from . import changelog, store
+from .search_api import router as search_router
 from .category_admin import admin as category_admin
 from .recurring_admin import admin as recurring_admin
 from .schemas import (CategoryTree, EntryOut, SyncRequest, SyncResponse)
@@ -164,6 +165,7 @@ def bookkeeping_sync(body: SyncRequest, request: Request,
 
 
 bk_app.include_router(api)
+bk_app.include_router(search_router)
 bk_app.include_router(category_admin)
 bk_app.include_router(recurring_admin)
 # 记账静态: 带 ?v= 的回一年 immutable (?v= 家规配套 — 手机公网导航提速的主修)

@@ -172,3 +172,24 @@ def test_bookkeeping_sync_strip_failure_state():
     assert "syncFailed = true;" in js and "syncFailed = false;" in js
     assert "没连上 · 稍后自动重试" in js
     assert js.index("syncFailed)") < js.index("`已同步 ·")   # 失败态排在已同步前面
+
+
+def test_bookkeeping_search_remote_and_boot_fullsync():
+    """1.16.0 接线钉: 搜索页远端口径 (打 /api/search, 断网回落本地过滤),
+    boot 开机按「协议版本/跨天」清游标做全量对账; 两件升号齐。"""
+    base = Path(__file__).parent.parent / "app" / "bookkeeping" / "static"
+    html = (base / "bookkeeping.html").read_text(encoding="utf-8")
+    search_js = (base / "bookkeeping-search.js").read_text(encoding="utf-8")
+    boot_js = (base / "bookkeeping-boot.js").read_text(encoding="utf-8")
+    # 远端搜索 + 本地回落都在, 结果映射走 EntryOut → 本地形状
+    assert "/bookkeeping/api/search" in search_js
+    assert "localFilter" in search_js and "seToLocal" in search_js
+    assert "seMatch" in search_js                      # 回落口径与旧版同构
+    # 开机全量对账 (住在 sync.js, boot 调用): 版本令牌 + 跨天令牌 + 清游标
+    sync_js = (base / "bookkeeping-sync.js").read_text(encoding="utf-8")
+    assert '"bk-sync-ver"' in sync_js and '"bk-full-day"' in sync_js
+    assert "lastSync = null" in sync_js
+    assert "maybeFullResync()" in boot_js
+    # 家法: 改过的文件版本号齐升
+    assert 'bookkeeping-search.js?v=3"' in html
+    assert 'bookkeeping-boot.js?v=15"' in html

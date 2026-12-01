@@ -71,6 +71,12 @@ class SyncRequest(BaseModel):
     entries: list[EntryIn] = Field(default_factory=list, max_length=1000)
 
 
+class SearchResponse(BaseModel):
+    """搜索结果: 与同步下行同形的行 (搜索页按远端口径渲染)。"""
+
+    entries: list[EntryOut]
+
+
 class SyncResponse(BaseModel):
     """同步应答: 该下发的条目 + 服务端本次时间 (下次同步的游标)。"""
 

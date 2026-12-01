@@ -17,6 +17,7 @@ from .engine import (
 from .models import Category, Entry, EntryBase, Recurring
 from .recurring import (RecurringIn, RecurringOut, create_rule, delete_rule,
                         list_rules, materialize)
+from .search import search_entries
 from .sync import MAX_SYNC_UPLOAD, sync_entries
 
 __all__ = [
@@ -40,6 +41,7 @@ __all__ = [
     "materialize",
     "migrate_columns",
     "seed_default_categories",
+    "search_entries",
     "session_factory",
     "sync_entries",
 ]

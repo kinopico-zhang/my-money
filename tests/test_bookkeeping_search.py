@@ -99,10 +99,10 @@ def test_row_click_direct_edit():
         and ".field.note { flex: 1 1 auto; }" in sheet_css
     # 版本钉: 整批升号 (2.0 导航重排批)
     assert 'bookkeeping-entry-sheet.js?v=40' in html \
-        and 'bookkeeping-search.js?v=2' in html \
+        and 'bookkeeping-search.js?v=3' in html \
         and 'bookkeeping-push.js?v=23' in html \
         and 'bookkeeping-ledger.js?v=7' in html \
-        and 'bookkeeping-boot.js?v=14' in html
+        and 'bookkeeping-boot.js?v=15' in html
 
 
 def test_push_wiring_search_and_tabs():
@@ -128,7 +128,7 @@ def test_push_wiring_search_and_tabs():
     html = _static("bookkeeping.html")
     assert html.index("bookkeeping-ledger.js") < html.index("bookkeeping-search.js") \
         < html.index("bookkeeping-push.js")
-    assert 'bookkeeping-search.js?v=2' in html \
+    assert 'bookkeeping-search.js?v=3' in html \
         and "bookkeeping-plan.js" not in html \
         and "bookkeeping-accounts.js" not in html
     # 顶栏搜索入口 (boot.js — 跨模块顶层接线住装车序最后一位) + 三槽

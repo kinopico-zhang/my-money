@@ -74,6 +74,17 @@ def test_sync_echoes_own_upload(usersdb):
     assert {e["id"] for e in second["entries"]} == {"aaaa1111"}
 
 
+def test_sync_cursor_inclusive_boundary(usersdb):
+    """游标含等号 (1.16.0 修复钉): 上传返回的 server_now 与写入行的
+    synced_at 同一时刻 —— 拿这个游标再来, 自己刚传的行也必须下发。
+    (旧口径严格大于会把行卡在游标上: 本地副本一丢就永远拿不回。)"""
+    jia, _ = _user(usersdb, "记账人甲")
+    up = _sync(jia, [_entry("aaaa1111", "2026-09-13T08:00:00Z", note="公积金")])
+    # 游标 == 自己刚写行的 synced_at: 仍然要收到 (本地副本丢失的自愈路)
+    again = _sync(jia, last_sync=up["server_now"])
+    assert {e["id"] for e in again["entries"]} == {"aaaa1111"}
+
+
 def test_sync_amount_rounding_and_ordering(usersdb):
     """金额取两位 (12.345 → 12.35); 下行按日期倒序。"""
     jia, _ = _user(usersdb, "记账人甲")

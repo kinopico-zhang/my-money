@@ -10,9 +10,11 @@
 // 个交代), 但降为 hush 弱化样式钉在顶沿, 问题解除自己收 — 想看报时下拉。
 "use strict";
 /* global $, entries: writable, dirty: writable, lastSync: writable,
-          catTree: writable, persist, saveLS, loadLS, pad, render, fillChips,
-          mergeEntries, entriesToUpload, setCatColors, flushCycleQueue */
-/* exported renderSyncStrip, syncNow, scheduleSync, loadCategories */
+          catTree: writable, persist, saveLS, loadLS, pad, todayStr, render,
+          fillChips, mergeEntries, entriesToUpload, setCatColors,
+          flushCycleQueue */
+/* exported renderSyncStrip, syncNow, scheduleSync, loadCategories,
+            maybeFullResync */
 
 // ---------- 同步 ----------
 let syncing = false;
@@ -101,6 +103,18 @@ async function syncNow(show) {   // show 真值 = 下拉手动同步, 亮条报�
     syncing = false;
     renderSyncStrip();        // 结果落定才画: 静默成功=收, 失败/亮条窗口各自态
     syncShown = false;        // 这轮亮完了, 下轮默认静默
+  }
+}
+
+// 同步自愈 (1.16.0): 开机做一次全量对账。多页面/多设备各自同步时本地副本
+// 互相覆盖会丢行, 而增量游标已推过那些行, 光靠增量永远拿不回 —— 按
+// 「同步协议版本变了 / 跨了一天」清空游标 (lastSync=null → 服务器整本
+// 下发, LWW 合并幂等), 本地丢什么都能整本找回来。
+function maybeFullResync() {
+  if (loadLS("bk-sync-ver", "") !== "2" || loadLS("bk-full-day", "") !== todayStr()) {
+    lastSync = null;
+    saveLS("bk-sync-ver", "2");
+    saveLS("bk-full-day", todayStr());
   }
 }
 
