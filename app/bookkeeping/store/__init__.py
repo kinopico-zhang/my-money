@@ -14,7 +14,10 @@ from .engine import (
     migrate_columns,
     session_factory,
 )
-from .models import Category, Entry, EntryBase, Recurring
+from .models import Category, Entry, EntryBase, Receipt, ReceiptToken, Recurring
+from .receipts import (create_receipt, find_receipt_by_md5, get_receipt,
+                       list_pending, mark_done, reset_token, token_for,
+                       user_for_token)
 from .recurring import (RecurringIn, RecurringOut, create_rule, delete_rule,
                         list_rules, materialize)
 from .search import search_entries
@@ -26,7 +29,17 @@ __all__ = [
     "Category",
     "Entry",
     "EntryBase",
+    "Receipt",
+    "ReceiptToken",
     "Recurring",
+    "create_receipt",
+    "find_receipt_by_md5",
+    "get_receipt",
+    "list_pending",
+    "mark_done",
+    "reset_token",
+    "token_for",
+    "user_for_token",
     "RecurringIn",
     "RecurringOut",
     "category_tree",

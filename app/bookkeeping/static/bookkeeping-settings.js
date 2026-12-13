@@ -133,6 +133,7 @@ async function renderSettingsView(target) {
     <input type="file" id="mn-file" accept=".csv,text/csv" hidden>
     <div class="card">
       <button type="button" class="row" data-push="categories"><span class="lbl">类别管理</span><span class="chev">›</span></button>
+      <button type="button" class="row" data-push="receipts"><span class="lbl">截图记账</span><span class="chev">›</span></button>
       <button type="button" class="row" data-push="tags"><span class="lbl">标签管理</span><span class="chev">›</span></button>
       <div class="row"><span class="lbl">月预算</span>
         <input id="mn-budget" class="mn-budget" inputmode="decimal"

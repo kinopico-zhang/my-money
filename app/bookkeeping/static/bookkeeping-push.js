@@ -42,8 +42,8 @@
 // (点 = 收到自己那层, 同 Esc); 搜索页例外 — 顶部件自带取消收层, sticky
 // 头占满顶行。逐月流向推入页同轮退役 (入口钮已拆, 分发/TAB_OF 随之清)。
 "use strict";
-/* global renderCategoriesView, renderChangelogView, renderSettingsView,
-          renderStatsView, renderTagsView, renderCycView,
+/* global renderCategoriesView, renderChangelogView, renderReceiptsView,
+          renderSettingsView, renderStatsView, renderTagsView, renderCycView,
           renderLedgerView, renderBillCalView,
           renderCatTrendView, renderCatBillView, renderDayBillView,
           renderPickView, renderRecycleView,
@@ -57,7 +57,7 @@ const pushStack = [];   // [{view, pane}] — 设置→类别管理会叠两层
 // 页里再推的层, 高亮归报表; 明细层 (ledger) 是我的页快捷行的下钻层 (七轮
 // 起唯一入口, 自带底栏让主栏让位 — 归口只在收层回我的时显形), 高亮归我的;
 // 账单日历/搜索归首页 (首页的账单列表并进首页本体, 不再推层)
-const TAB_OF = { stats: "stats", mine: "mine",
+const TAB_OF = { stats: "stats", mine: "mine", receipts: "home",
                  categories: "mine", changelog: "mine",
                  tags: "mine", cyc: "mine",
                  "cat-trend": "stats", "cat-bill": "stats",
@@ -76,6 +76,7 @@ function renderView(view, target) {
   else if (view === "stats") renderStatsView(target);
   else if (view === "ledger") renderLedgerView(target);   // 报表「明细」方块的下钻层
   else if (view === "bill-cal") renderBillCalView(target);
+  else if (view === "receipts") renderReceiptsView(target);   // 截图记账 (1.17.0): 首页卡/我的行都进
   else if (view === "search") renderSearchView(target);
   else if (view === "categories") renderCategoriesView(target);
   else if (view === "tags") renderTagsView(target);

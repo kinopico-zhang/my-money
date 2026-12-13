@@ -89,3 +89,37 @@ class Category(EntryBase):
     sort: Mapped[int] = mapped_column(default=0)          # 同层展示顺序
     color: Mapped[str | None] = mapped_column(default=None)   # 图标自选色 #rrggbb (空 = 方向色)
     icon: Mapped[str | None] = mapped_column(default=None)    # 图标自选 slug (空 = 按名字映射)
+
+
+class Receipt(EntryBase):
+    """截图记账草稿 (1.17.0): 快捷指令「双击背面截图记账」传上来的支付图,
+    本地 OCR 解析后待确认。
+
+    只备草稿不入账 —— 账行必须客户端生成 (离线 LWW 架构, 见 Entry 头注):
+    用户在 app 里看图 (金额/商户已预填进记一笔) 选类目入账, 那笔账走正常
+    建账路; 记好后草稿收档 (status=done)。amount 0 / merchant 空 = 没认
+    出来, 待人工填。md5 是图指纹: 手抖双击两下只落一张草稿。"""
+
+    __tablename__ = "receipts"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    user: Mapped[str]                                     # 草稿主人 (账号 uuid)
+    created_at: Mapped[datetime]                          # 收图时刻 (双击那拍)
+    image: Mapped[str]                                    # 文件名 (data/receipts/ 下)
+    md5: Mapped[str]                                      # 图指纹 (去重)
+    amount: Mapped[float] = mapped_column(default=0.0)    # 认出的金额 (0 = 待人工)
+    merchant: Mapped[str] = mapped_column(default="")     # 商户名 (空 = 待人工)
+    ocr_text: Mapped[str] = mapped_column(default="")     # OCR 全文 (复核/排障)
+    status: Mapped[str] = mapped_column(default="pending")   # pending / done
+
+
+class ReceiptToken(EntryBase):
+    """截图上传令牌 (1.17.0): 快捷指令没有会话 cookie, 在请求头里带这枚
+    令牌调收图接口。设置页生成/换新 (泄露了换一枚, 旧的即废); 权限只有
+    「交一张图成草稿」, 碰不了账。"""
+
+    __tablename__ = "receipt_tokens"
+
+    user: Mapped[str] = mapped_column(primary_key=True)   # 谁的令牌 (账号 uuid)
+    token: Mapped[str]                                     # 令牌 (hex, 生成见 store)
+    created_at: Mapped[datetime]

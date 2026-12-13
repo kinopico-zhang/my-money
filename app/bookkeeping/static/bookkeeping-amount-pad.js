@@ -10,7 +10,7 @@
 /* global $, entries, dirty, persist, render, scheduleSync,
           uuid, sheetKind, sheetCat, sheetTags, editingId: writable, closeSheet,
           whenPicked, evaluateAmount, applyAmountKey, treeFor,
-          cyc, submitCycle, resetCyclePanel */
+          cyc, submitCycle, resetCyclePanel, noteReceiptSaved */
 /* exported amtTail, saveEntry */
 
 function amtTail() {                   // 金额栏长串恒露尾 (十六轮): 写完滚到最右 —
@@ -129,5 +129,6 @@ function saveEntry() {
   render();
   scheduleSync();
   if (cyc.on) submitCycle(entry);   // 周期账: 首账 (这一笔) 落本地, 规则紧跟上服务端
+  noteReceiptSaved();   // 截图记账 (1.17.0): 这笔记自草稿的话, 收档那张 (receipts.js)
   return true;
 }

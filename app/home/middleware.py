@@ -22,6 +22,8 @@ _PUBLIC_PATHS = frozenset((
     "/api/login", "/api/logout",
     "/api/register", "/api/invite-status",
     "/bookkeeping/api/logout",
+    # 截图收图 (1.17.0): 快捷指令没有会话 cookie —— 令牌鉴权在端点本体
+    "/bookkeeping/api/receipt",
     # 首启引导: 真开口的判据 (无管理员) 在页面/接口内部自验, 中间件不碰库
     "/setup", "/api/setup-status", "/api/setup-admin"))
 _STATIC_PREFIXES = ("/static/", "/bookkeeping/static/")

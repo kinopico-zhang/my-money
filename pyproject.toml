@@ -14,6 +14,11 @@ files = ["app", "tests"]
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
+# OCR 引擎无类型桩 (第三方 onnx 封装): 忽略其导入, 我们自己包一层带类型
+module = "rapidocr_onnxruntime"
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
 # 测试层放宽: 测试函数/桩的 fixture 形参标注是纯仪式 (pytest 注入), 无安全增益
 module = "tests.*"
 strict = false

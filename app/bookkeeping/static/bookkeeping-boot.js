@@ -6,7 +6,7 @@
 // 懒加载哨兵都随蓝封面版面一起拆了 — 首页即明细, 只铺当月不设窗口)。
 "use strict";
 /* global $, render, loadCategories, syncNow, maybeFullResync, catTree,
-          setCatColors, bindEntryList, pushView */
+          setCatColors, bindEntryList, pushView, refreshReceipts */
 
 /* ---------- 主页接线 (装在最后: bindEntryList 住 entry-sheet / pushView 住
    push, 都比 render 晚几辆 — 跨模块的顶层调用只能放这) ---------- */
@@ -18,6 +18,7 @@ $("#ht-search").addEventListener("click", () => pushView("search"));
 setCatColors(catTree);          // 缓存树里的自选图标色先灌上 (刷新前也带色)
 render();
 loadCategories();
+refreshReceipts();   // 截图记账 (1.17.0): 有待记草稿就在首页亮卡
 maybeFullResync(); // 开机全量对账自愈 (1.16.0, 住在 sync.js — 见那边注释)
 syncNow();         // 首同步静默 (1.11.1: 亮条只归下拉 — 进页不再闪条)
 
