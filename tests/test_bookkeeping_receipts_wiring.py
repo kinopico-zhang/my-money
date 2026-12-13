@@ -24,13 +24,12 @@ def test_receipts_view_and_home_card_wiring():
     assert 'renderReceiptsView(target);' in push
     assert 'data-push="receipts"' in settings
     assert "截图记账" in settings
-    # 首页卡: 刷新拉列表, 有草稿才亮, 挂在统计卡后面
+    # 首页卡退役 (1.18.7 用户令「当时没记就忽略」): 不插卡不提醒
     assert "async function refreshReceipts()" in receipts
-    assert '$("#hm-stats").after(card);' in receipts
-    assert 'pushView("receipts")' in receipts
+    assert "hm-stats" not in receipts and "rc-card" not in receipts
     # 装车序: receipts.js 在 entry-sheet 之前 (noteReceiptSaved 定义先于调用方)
     assert html.index("bookkeeping-receipts.js") < html.index("bookkeeping-entry-sheet.js")
-    assert 'bookkeeping-receipts.js?v=10"' in html
+    assert 'bookkeeping-receipts.js?v=12"' in html
 
 
 def test_receipt_to_entry_prefill_and_done_hook():
@@ -108,7 +107,7 @@ def test_receipts_styles_present():
     panes.css —— 卡隐藏态有 [hidden] 收口。"""
     page_css = (_STATIC / "css" / "bookkeeping-page.css").read_text(encoding="utf-8")
     panes_css = (_STATIC / "css" / "bookkeeping-panes.css").read_text(encoding="utf-8")
-    assert "#rc-card {" in page_css and "#rc-card[hidden] { display: none; }" in page_css
+    assert "#rc-card" not in page_css           # 首页卡样式随卡退役拆净
     for sel in (".rc-token-row {", ".rc-row {", ".rc-thumb {",
                 "#rc-zoom {", "#rc-toast {"):
         assert sel in panes_css
@@ -155,3 +154,30 @@ def test_receipt_time_meal_learning_wiring():
     models = (Path(__file__).resolve().parent.parent
               / "app" / "bookkeeping" / "store" / "models.py").read_text(encoding="utf-8")
     assert "ai_raw: Mapped[str]" in models and "submitted: Mapped[str]" in models
+
+
+def test_receipt_receipt_image_in_bill_wiring():
+    """账单里能看截图 (1.18.7 用户令): entry 带 receipt_id (上行下行全链),
+    编辑层亮缩略图 (点击放大) —— 手记的行不受影响。"""
+    pad = _js("bookkeeping-amount-pad.js")
+    sheet = _js("bookkeeping-entry-sheet.js")
+    merge = _js("bookkeeping-merge.js")
+    sync = _js("bookkeeping-sync.js")
+    models = (Path(__file__).resolve().parent.parent / "app" / "bookkeeping"
+              / "store" / "models.py").read_text(encoding="utf-8")
+    sync_py = (Path(__file__).resolve().parent.parent / "app" / "bookkeeping"
+               / "store" / "sync.py").read_text(encoding="utf-8")
+    schemas = (Path(__file__).resolve().parent.parent / "app" / "bookkeeping"
+               / "schemas.py").read_text(encoding="utf-8")
+    css = (_STATIC / "css" / "bookkeeping-entry-sheet.css").read_text(encoding="utf-8")
+    assert "receiptId: rcState.sheetReceiptId || 0" in pad    # saveEntry 带关联
+    assert "receipt_id: receiptId || 0" in merge              # 上行
+    assert "receiptId: e.receipt_id || 0" in sync             # 下行
+    assert "renderReceiptThumb(entry);" in sheet              # 编辑层缩略图
+    assert "function openReceiptZoom" in _js("bookkeeping-receipts.js")
+    assert "receipt_id: Mapped[int]" in models                # 落库
+    assert "receipt_id=entry.receipt_id" in sync_py           # 新行
+    assert "stored.receipt_id = entry.receipt_id" in sync_py  # LWW 覆盖
+    assert "receipt_id: int = Field(default=0" in schemas     # EntryIn
+    assert "receipt_id: int = 0" in schemas                   # EntryOut
+    assert "#sheet-receipt-thumb {" in css

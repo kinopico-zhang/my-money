@@ -369,3 +369,14 @@ body[data-kind="income"] { --kind: var(--green); }
   color: var(--ink-1); font: inherit; font-size: 16px; caret-color: var(--accent);   /* 光标 = 蓝 (my-music 同款) */
 }
 #note-kb input::placeholder { color: var(--ink-3); }
+
+/* ---------- 截图关联缩略图 (1.18.7): 编辑层顶上, 点开放大对照 */
+#sheet-receipt-thumb {
+  display: block; margin: 6px auto 2px; padding: 0; border: none;
+  background: none; cursor: zoom-in; line-height: 0;
+}
+#sheet-receipt-thumb[hidden] { display: none; }
+#sheet-receipt-thumb img {
+  height: 64px; max-width: 42%; object-fit: cover;
+  border-radius: 8px; box-shadow: 0 1px 4px rgba(0, 0, 0, .12);
+}

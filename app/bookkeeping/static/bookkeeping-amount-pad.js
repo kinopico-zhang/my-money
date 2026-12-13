@@ -10,7 +10,7 @@
 /* global $, entries, dirty, persist, render, scheduleSync,
           uuid, sheetKind, sheetCat, sheetTags, editingId: writable, closeSheet,
           whenPicked, evaluateAmount, applyAmountKey, treeFor,
-          cyc, submitCycle, resetCyclePanel, noteReceiptSaved */
+          cyc, rcState, submitCycle, resetCyclePanel, noteReceiptSaved */
 /* exported amtTail, saveEntry */
 
 function amtTail() {                   // 金额栏长串恒露尾 (十六轮): 写完滚到最右 —
@@ -116,6 +116,7 @@ function saveEntry() {
   const prev = entries.find(x => x.id === editingId);
   const entry = {
     id: editingId || uuid(),
+    receiptId: rcState.sheetReceiptId || 0,   // 截图记账的行带上关联 (1.18.7)
     date, time, amount, tags,
     kind: sheetKind, category: sheetCat, note,
     deleted: false, updatedAt: now,

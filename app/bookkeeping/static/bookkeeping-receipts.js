@@ -1,15 +1,12 @@
-// bookkeeping-receipts — 截图记账 (1.17.0): iOS 双击背面 → 快捷指令截图
-// → POST /api/receipt (令牌鉴权) → 本地 OCR 解析 → 草稿待确认。
-// 三件: ① 首页待记卡 (有待记才亮, 点开截图记账层); ② 「截图记账」推入层
-// (令牌卡 + 草稿列表 + 从相册导入兜底); ③ 记一笔预填 —— 点草稿行直开
-// 记一笔 (金额/商户/日期时刻已预填, 原图可放大对照), 保存走正常建账路
-// (amount-pad 的 saveEntry 落账后调 noteReceiptSaved 收档这张草稿)。
-// 从相册导入: 出门令牌过期/网络失败时, 图还在相册 —— 页内选图走同一
-// 个收图接口 (有会话 cookie, 令牌只给快捷指令用)。
-"use strict";
-/* global $, esc, openSheet, pushView, pushStack */
-/* exported noteReceiptSaved, openReceiptFromUrl, rcState, refreshReceipts,
-            renderReceiptsView */
+// bookkeeping-receipts — 截图记账: iOS 双击背面 → 快捷指令截图 → POST
+// /api/receipt (令牌鉴权) → AI 识别 → 表单流 (?rc= 弹预填表单, 保存后
+// noteReceiptSaved 收档)。「截图记账」推入层: 令牌/复制网址 + 草稿列表
+// + 相册导入。首页待记卡已退役 (1.18.7 用户令「当时没记就忽略」)。
+// 账单↔截图关联 (1.18.7): saveEntry 带 receiptId, 编辑层显缩略图
+// (openReceiptZoom 放大对照)。"use strict";
+/* global esc, openSheet, pushStack */
+/* exported noteReceiptSaved, openReceiptFromUrl, openReceiptZoom,
+            rcState, refreshReceipts, renderReceiptsView */
 
 const rcState = { rows: [], sheetReceiptId: null };   // 草稿列表 + 正在记的那张
 let rcToastTimer = 0;                                // 小提示的自收定时器
@@ -20,30 +17,12 @@ async function refreshReceipts() {
     const r = await fetch("/bookkeeping/api/receipts");
     if (r.status === 401) return;               // 登录墙的归中间件管, 这里不折腾
     rcState.rows = r.ok ? await r.json() : [];
-  } catch (_e) { rcState.rows = []; }           // 断网: 卡不亮 (回网再刷)
-  renderHomeReceiptCard();
+  } catch (_e) { rcState.rows = []; }           // 断网: 页内列表空 (回网再刷)
 }
 
-/** 首页待记卡: 有草稿才出现 (日历卡与流水之间), 点开截图记账层。 */
-function renderHomeReceiptCard() {
-  let card = document.getElementById("rc-card");
-  if (!rcState.rows.length) {
-    if (card) card.hidden = true;
-    return;
-  }
-  if (!card) {
-    card = document.createElement("button");
-    card.type = "button";
-    card.id = "rc-card";
-    card.innerHTML = `<i class="rc-cam" aria-hidden="true"></i>
-      <span class="rc-lbl"></span><span class="chev">›</span>`;
-    card.addEventListener("click", () => pushView("receipts"));
-    $("#hm-stats").after(card);
-  }
-  card.hidden = false;
-  const n = rcState.rows.length;
-  card.querySelector(".rc-lbl").textContent = `${n} 张支付截图待记`;
-}
+// 首页待记卡退役 (1.18.7 用户令「x 张截图待记去掉, 当时没记就忽略」):
+// 没记的草稿不提醒 —— 默默躺在「截图记账」页的列表里, 想找回再看。
+// rcState.rows 照拉 (页内列表用), 只是不再往首页插卡。
 
 /** 截图记账层: 令牌卡 (快捷指令怎么配 + 换新) + 草稿列表 + 相册导入。 */
 async function renderReceiptsView(target) {
@@ -257,6 +236,11 @@ async function importReceiptFile(file) {
   } else {
     rcToast("没传上 (图太大或格式不对)");
   }
+}
+
+/** 编辑层缩略图的放大口 (1.18.7 账单里看截图): 按草稿号现挂图。 */
+function openReceiptZoom(receiptId) {
+  showReceiptImage({ image_url: `/bookkeeping/api/receipts/${receiptId}/image` });
 }
 
 /** 放大看原图 (点缩略图): 全屏浮层, 点任意处收。 */

@@ -82,7 +82,8 @@ async function syncNow(show) {   // show 真值 = 下拉手动同步, 亮条报�
     const data = await r.json();
     // EntryOut (snake_case) → 本地条目形状 (camelCase)
     const remote = data.entries.map(e => ({
-      id: e.id, date: e.date, time: e.time || "", amount: e.amount, kind: e.kind,
+      id: e.id, receiptId: e.receipt_id || 0, date: e.date,
+      time: e.time || "", amount: e.amount, kind: e.kind,
       category: e.category, tags: e.tags || [], note: e.note, deleted: e.deleted,
       updatedAt: e.updated_at,
       createdByName: e.created_by_name, updatedByName: e.updated_by_name,

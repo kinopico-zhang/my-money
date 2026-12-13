@@ -48,7 +48,8 @@ def bookkeeping_search(q: str, request: Request,
     names = {u.uuid: u.name for u in account_store.list_users(users)}
     return SearchResponse(entries=[
         EntryOut(
-            id=row.id, date=row.date, time=row.time, amount=row.amount,
+            id=row.id, receipt_id=row.receipt_id,
+            date=row.date, time=row.time, amount=row.amount,
             kind=row.kind, category=row.category,
             tags=row.tags.split(",") if row.tags else [],
             note=row.note, deleted=row.deleted,

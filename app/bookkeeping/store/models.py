@@ -40,6 +40,7 @@ class Entry(EntryBase):
     updated_at: Mapped[datetime]                          # 客户端版本时间
     synced_at: Mapped[datetime]                           # 服务端接收时间
     deleted: Mapped[bool] = mapped_column(default=False)
+    receipt_id: Mapped[int] = mapped_column(default=0)    # 出自截图记账的行 (1.18.7: 账单里能看原图; 0 = 手记)
 
 
 class Recurring(EntryBase):

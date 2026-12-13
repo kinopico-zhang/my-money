@@ -45,6 +45,7 @@ def sync_entries(session: Session, user_uuid: str, entries: list[EntryIn],
                 kind=entry.kind, category=entry.category, note=entry.note,
                 tags=",".join(entry.tags),
                 deleted=entry.deleted,
+                receipt_id=entry.receipt_id,
                 created_by=user_uuid, created_at=now,
                 updated_by=user_uuid, updated_at=updated_at, synced_at=now))
         elif updated_at > stored.updated_at:      # LWW: 客户端版本更新才覆盖
@@ -56,6 +57,7 @@ def sync_entries(session: Session, user_uuid: str, entries: list[EntryIn],
             stored.note = entry.note
             stored.tags = ",".join(entry.tags)
             stored.deleted = entry.deleted
+            stored.receipt_id = entry.receipt_id
             stored.updated_by = user_uuid
             stored.updated_at = updated_at
             stored.synced_at = now

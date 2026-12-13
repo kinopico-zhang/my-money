@@ -34,9 +34,11 @@ function entriesToUpload(localEntries, dirtyIds) {
   const dirty = new Set(dirtyIds);
   return localEntries
     .filter(e => dirty.has(e.id))
-    .map(({ id, date, time, amount, kind, category, tags, note, deleted, updatedAt }) =>
-      ({ id, date, time: time || "", amount, kind, category, tags: tags || [],
-         note, deleted, updated_at: updatedAt }));
+    .map(({ id, receiptId, date, time, amount, kind, category, tags,
+           note, deleted, updatedAt }) =>
+      ({ id, receipt_id: receiptId || 0, date, time: time || "", amount,
+         kind, category, tags: tags || [], note, deleted,
+         updated_at: updatedAt }));
 }
 
 // 从完整条目里挑出该展示的 (未删除) —— 瀑布流看全月份, 不再按月切

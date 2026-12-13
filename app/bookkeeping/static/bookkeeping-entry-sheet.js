@@ -14,7 +14,7 @@
 // 周期账面板 (bookkeeping-recurring.js) 开层回零/关层收面板挂在这。
 // 拆自 bookkeeping.js (结构化重构, 经典脚本按 bookkeeping.html 里的顺序加载, 跨模块引用走全局)。
 "use strict";
-/* global $, esc, entries, dirty, persist, render, scheduleSync,
+/* global $, esc, entries, dirty, persist, render, scheduleSync, openReceiptZoom,
           parseTags, todayStr, nowTime, pad, catIcon, catTree, loadLS,
           amtTail, matchNoteCategory, buildNoteIndex,
           rankCategories, mealCategoryByHour,
@@ -435,6 +435,7 @@ function openSheet(entry, dayPrefill) {
   sheetTags = entry ? [...(entry.tags || [])] : [];
   updateTagPill();
   resetCyclePanel(entry);       // 周期账面板回零: 新记才开这个口 (初值跟这一笔的日期时刻走)
+  renderReceiptThumb(entry);   // 截图记账的行: 层里亮原图缩略图 (1.18.7)
   $("#sheet-del").hidden = !editingId;      // 改账才亮删除 (新记 id 是 null, 不给删)
   fillChips();
   updateAmtHead();
@@ -443,6 +444,29 @@ function openSheet(entry, dayPrefill) {
   requestAnimationFrame(() => { mask.classList.add("on"); sheet.classList.add("on"); });
   document.body.style.overflow = "hidden";
   amtTail();       // 开层金额栏露尾 (改账带出的长金额也看得见末位)
+}
+
+/** 截图记账关联的原图缩略图 (1.18.7 用户令「能在账单里看到截图」):
+    有 receiptId 的行, 编辑层顶上亮缩略图, 点击放大对照 (zoom 层住
+    bookkeeping-receipts)。手记的行没有, 不占地方。 */
+function renderReceiptThumb(entry) {
+  let thumb = document.getElementById("sheet-receipt-thumb");
+  if (!entry || !entry.receiptId) {
+    if (thumb) thumb.hidden = true;
+    return;
+  }
+  if (!thumb) {
+    thumb = document.createElement("button");
+    thumb.type = "button";
+    thumb.id = "sheet-receipt-thumb";
+    thumb.setAttribute("aria-label", "查看截图");
+    thumb.addEventListener("click", () =>
+      openReceiptZoom(Number(thumb.dataset.receiptId)));
+    $("#grab-zone").after(thumb);
+  }
+  thumb.dataset.receiptId = String(entry.receiptId);
+  thumb.hidden = false;
+  thumb.innerHTML = `<img alt="截图" src="/bookkeeping/api/receipts/${entry.receiptId}/image">`;
 }
 
 function closeSheet() {

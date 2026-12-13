@@ -35,6 +35,7 @@ class EntryIn(_EntryCore):
     谁同步的这版就记谁 (每一笔都记是谁记的)。"""
 
     id: str = Field(min_length=8, max_length=64)
+    receipt_id: int = Field(default=0, ge=0)   # 出自截图记账 (0 = 手记)
     date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")    # 记账日期
     time: str = Field(default="",
                       pattern=r"^$|^([01][0-9]|2[0-3]):[0-5][0-9]$")   # 时刻
@@ -56,6 +57,7 @@ class EntryOut(_EntryOutCore):
     """下发给客户端的账目 (记账人已解析成名称)。"""
 
     id: str
+    receipt_id: int = 0            # 出自截图记账 (编辑层显原图; 0 = 手记)
     date: str
     time: str = ""
     deleted: bool

@@ -85,6 +85,10 @@ def migrate_columns(eng: Engine | None = None) -> None:
         if "tags" not in cols:     # v2.5: 标签 (逗号连接)
             conn.exec_driver_sql(
                 "ALTER TABLE entries ADD COLUMN tags TEXT NOT NULL DEFAULT ''")
+        if "receipt_id" not in cols:   # 1.18.7: 截图记账关联 (0 = 手记)
+            conn.exec_driver_sql(
+                "ALTER TABLE entries ADD COLUMN receipt_id INTEGER "
+                "NOT NULL DEFAULT 0")
         rc_cols = {r[1] for r in
                    conn.exec_driver_sql("PRAGMA table_info(receipts)")}
         if rc_cols and "goods" not in rc_cols:   # 1.18.3: 买的东西 (备注用它)
