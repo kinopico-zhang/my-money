@@ -1104,3 +1104,10 @@
 .rc-bin.on {
   color: var(--red); background: rgba(222, 74, 63, .09);
 }
+
+/* ---------- 一键安装快捷指令 (1.18.0 追加): 复用导入钮的样式面 */
+.rc-install {
+  display: block; margin: 10px 0 4px; text-align: center; text-decoration: none;
+  line-height: inherit;
+}
+.rc-install-note { margin: 0 0 8px; font-size: 12px; line-height: 1.5; color: var(--ink-3); }

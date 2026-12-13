@@ -30,7 +30,7 @@ def test_receipts_view_and_home_card_wiring():
     assert 'pushView("receipts")' in receipts
     # 装车序: receipts.js 在 entry-sheet 之前 (noteReceiptSaved 定义先于调用方)
     assert html.index("bookkeeping-receipts.js") < html.index("bookkeeping-entry-sheet.js")
-    assert 'bookkeeping-receipts.js?v=2"' in html
+    assert 'bookkeeping-receipts.js?v=3"' in html
 
 
 def test_receipt_to_entry_prefill_and_done_hook():
@@ -75,6 +75,20 @@ def test_receipt_llm_first_ocr_fallback_wiring():
     assert "MYMONEY_RECEIPT_LLM_TOKEN" in llm
     assert "MYMONEY_RECEIPT_LLM_MODEL" in llm
     assert "deepseek-v4.1-flash" in llm          # 缺省模型 (每轮现读可换)
+
+
+def test_receipt_shortcut_install_wiring():
+    """一键安装 (1.18.0 追加): 下载钮挂端点 (谁下载烤谁的令牌), 说明
+    带 iOS 信任确认; 模板与烤制钉在 test_bookkeeping_receipt_shortcut。"""
+    receipts = _js("bookkeeping-receipts.js")
+    api = _js_path("../receipt_api.py")
+    css = (_STATIC / "css" / "bookkeeping-panes.css").read_text(encoding="utf-8")
+    assert 'href="/bookkeeping/api/receipt-shortcut"' in receipts
+    assert "不受信任" in receipts                    # iOS 导入信任提示如实说
+    assert "download_receipt_shortcut" in api
+    assert "build_shortcut(token, receipt_url)" in api
+    assert "filename*=UTF-8" in api                 # 中文文件名走 RFC 5987
+    assert ".rc-install {" in css
 
 
 def test_receipts_styles_present():

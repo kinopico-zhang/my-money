@@ -13,10 +13,12 @@ import base64
 import binascii
 import hashlib
 import secrets
+from urllib.parse import quote
 from datetime import timedelta, timezone
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import Response
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -24,6 +26,7 @@ from .. import account_store, database
 from ..models import User
 from . import store
 from .receipt_llm import llm_parse_receipt
+from .receipt_shortcut import build_shortcut
 from .receipt_ocr import ocr_receipt, parse_payment
 from .schemas import ReceiptIn, TokenOut
 from .store.models import Receipt
@@ -154,6 +157,27 @@ def _recognize(path: str, bk: Session) -> tuple[float, str, str, str]:
     text = ocr_receipt(path)
     amount, merchant = parse_payment(text)
     return amount, merchant, "expense", ""
+
+
+@router.get("/receipt-shortcut")
+def download_receipt_shortcut(request: Request,
+                              users: Session = Depends(database.get_users_db),
+                              bk: Session = Depends(store.get_db)) -> Response:
+    """下载「双击记账」快捷指令 (.shortcut, 未签名二进制 plist)。
+
+    谁下载就烤谁的令牌 (装完即用零配置); 地址按本次请求的访问口径现算
+    (公网域名/局域网 IP 都对)。iOS 导入时弹「不受信任的快捷指令」确认
+    一次即可 (家庭自用文件)。"""
+    user = _require_user(request, users)
+    token = store.token_for(bk, user.uuid)
+    here = str(request.url)                    # …/bookkeeping/api/receipt-shortcut
+    receipt_url = here[: here.rfind("/")] + "/receipt"
+    content = build_shortcut(token, receipt_url)
+    return Response(
+        content, media_type="application/octet-stream",
+        headers={"Content-Disposition":
+                 'attachment; filename="bookkeeping-shortcut.shortcut"; '
+                 f"filename*=UTF-8''{quote('双击记账.shortcut')}"})
 
 
 @router.get("/receipt-token", response_model=TokenOut)

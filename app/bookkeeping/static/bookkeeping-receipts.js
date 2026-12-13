@@ -49,13 +49,10 @@ async function renderReceiptsView(target) {
   target.innerHTML = `
     <div class="rc-head">
       <h2>截图记账</h2>
-      <p>iPhone 上配一条快捷指令: ① 截取屏幕截图 ② Base64 编码 ③ 获取
-      URL 内容 (地址和令牌在下面, POST + JSON 里 image 一项) ④ 如果回执的
-      category 是空的 (AI 没认出类别), 从列表中选取 (取回执的 categories)
-      → 再 POST /bookkeeping/api/receipts/草稿号/confirm (JSON 里
-      category 一项) ⑤ 显示通知。绑到 设置→辅助功能→触控→轻点背面→轻点
-      两下 —— 付完款双击背面: 类别认出来了直接入账 (通知报金额), 没认出
-      会当场弹类别列表, 点一下就记完。</p>
+      <p>iPhone 上用下面的按钮一键装快捷指令 (含你的令牌), 装完绑到
+      设置→辅助功能→触控→轻点背面→轻点两下 —— 付完款双击背面: 类别
+      认出来了直接入账 (通知报金额), 没认出会当场弹类别列表, 点一下
+      就记完。想手搓或换手机平台, 下面的地址和令牌照旧可用。</p>
       <div class="rc-token-row">
         <code id="rc-url"></code>
         <button type="button" class="rc-copy" id="rc-copy-url">复制</button>
@@ -65,6 +62,11 @@ async function renderReceiptsView(target) {
         <button type="button" class="rc-copy" id="rc-copy">复制</button>
         <button type="button" class="rc-reset" id="rc-reset">换新</button>
       </div>
+      <a class="rc-import rc-install" href="/bookkeeping/api/receipt-shortcut"
+         download>下载「双击记账」快捷指令 (令牌已内置, 装完即用)</a>
+      <p class="rc-install-note">下载后到「文件」里点开它 → 添加快捷指令 →
+      绑到 轻点背面 即可; 首次导入 iOS 会问一次「不受信任的快捷指令」,
+      确认即可 (家庭自用文件)。</p>
     </div>
     <div class="card rc-list-card">
       <div class="rc-list-title">待记草稿</div>
