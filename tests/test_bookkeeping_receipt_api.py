@@ -6,7 +6,7 @@ import base64
 from fastapi.testclient import TestClient
 
 import app.main as m_app
-from app.bookkeeping import receipt_api
+from app.bookkeeping import receipt_api, receipt_draft_api
 from tests.bookkeeping_sync_helpers import _user
 
 _RC = "/bookkeeping/api/receipt"
@@ -16,6 +16,7 @@ _TOKEN = "/bookkeeping/api/receipt-token"
 _PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64          # 1x1 占位 (OCR 桩不看内容)
 _JPG = b"\xff\xd8\xff\xe0" + b"\x00" * 64         # 第二张 (去重口径分开)
 _OCR_TEXT = "支付成功\n￥12.50\n给·瑞幸咖啡(上梅林店)"
+_LLM_NOCAT = (12.5, "瑞幸咖啡(上梅林店)", "expense", "")   # 类别没猜中: 待选路
 
 
 def _b64(raw: bytes) -> str:
@@ -25,6 +26,9 @@ def _b64(raw: bytes) -> str:
 def _setup(monkeypatch, tmp_path, ocr_text: str = _OCR_TEXT):
     """图落临时目录 + OCR 桩 (真引擎的口径在解析测试/E2E 那头盖)。"""
     monkeypatch.setattr(receipt_api, "_receipts_dir", lambda: tmp_path / "receipts")
+    # draft 路由是按值导入的 _receipts_dir (导入绑定坑): 两个名字都要补桩
+    monkeypatch.setattr(receipt_draft_api, "_receipts_dir",
+                        lambda: tmp_path / "receipts")
     monkeypatch.setattr(receipt_api, "ocr_receipt", lambda path: ocr_text)
     return tmp_path / "receipts"
 
@@ -82,17 +86,19 @@ def test_receipt_rejects_non_image(client, auth, monkeypatch, tmp_path):
 
 
 def test_receipt_roundtrip_persists_draft(usersdb, monkeypatch, tmp_path):
-    """全链: 令牌 → 收图 (OCR 桩) → 草稿行 (金额/商户) → 图文件在 →
-    列表 → 看图 → 收档后列表空。"""
+    """全链: 令牌 → 收图 (LLM 没猜中类别) → 待选回执 (候选大类) → 草稿行 →
+    图文件在 → 列表 → 看图 → 收档后列表空。"""
     folder = _setup(monkeypatch, tmp_path)
+    monkeypatch.setattr(receipt_api, "llm_parse_receipt", lambda *a: _LLM_NOCAT)
     client, _ = _user(usersdb, "记账人甲")
     token = {"x-receipt-token": _token_of(client)}
     r = client.post(_RC, json={"image": _b64(_PNG)}, headers=token)
     assert r.status_code == 200, r.text
     body = r.json()
-    assert body["ok"] and not body["duplicate"]
+    assert body["ok"] and not body["duplicate"] and not body["entered"]
     assert body["amount"] == 12.5
     assert body["merchant"] == "瑞幸咖啡(上梅林店)"
+    assert body["categories"]                # 候选大类给了 (弹列表用)
     assert (folder / f"{body['receipt_id']}.png").exists() or \
         any(p.suffix == ".png" for p in folder.iterdir())    # 图真落盘
     rows = client.get(_LIST).json()
@@ -170,19 +176,19 @@ def test_receipt_done_and_image_are_owner_only(usersdb, monkeypatch, tmp_path):
 
 
 def test_receipt_llm_first_ocr_fallback(usersdb, monkeypatch, tmp_path):
-    """识别两路 (1.17.0): 视觉模型优先 (llm_parse_receipt 有结果就用它,
-    OCR 不跑); LLM 空手 → 降级本地 OCR。留档文本带 llm: 前缀可辨来源。"""
+    """识别两路: 视觉模型优先 (llm_parse_receipt 有结果就用它, OCR 不跑);
+    LLM 空手 → 降级本地 OCR。"""
     _setup(monkeypatch, tmp_path)
     jia, _ = _user(usersdb, "记账人甲")
     token = {"x-receipt-token": _token_of(jia)}
     monkeypatch.setattr(receipt_api, "llm_parse_receipt",
-                        lambda path: (25.0, "星巴克"))
+                        lambda *a: (25.0, "星巴克", "expense", ""))
     r = jia.post(_RC, json={"image": _b64(_PNG)}, headers=token)
     assert r.json()["amount"] == 25.0 and r.json()["merchant"] == "星巴克"
     rows = jia.get(_LIST).json()
     assert rows[0]["amount"] == 25.0
     # LLM 不认 → OCR 桩接手 (金额走桩文本)
-    monkeypatch.setattr(receipt_api, "llm_parse_receipt", lambda path: None)
+    monkeypatch.setattr(receipt_api, "llm_parse_receipt", lambda *a: None)
     r2 = jia.post(_RC, json={"image": _b64(_JPG)}, headers=token)
     assert r2.json()["amount"] == 12.5
     assert r2.json()["merchant"] == "瑞幸咖啡(上梅林店)"

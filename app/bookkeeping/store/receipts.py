@@ -5,12 +5,13 @@
 hmac.compare_digest (防时序侧信道, 家庭口径下属于顺手做对)。"""
 import hmac
 import secrets
+from uuid import uuid4
 from datetime import datetime, timezone
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .models import Receipt, ReceiptToken
+from .models import Category, Entry, Receipt, ReceiptToken
 
 
 def _now() -> datetime:
@@ -84,3 +85,48 @@ def user_for_token(bk: Session, token: str) -> str | None:
         if hmac.compare_digest(row.token, token):
             return row.user
     return None
+
+
+def category_names(bk: Session, kind: str) -> list[str]:
+    """类别树某方向的全部全名 (大类在前, 大类/子类随后) —— AI 猜类别的
+    候选名单, 也是 confirm 的合法值域。"""
+    rows = bk.execute(select(Category).order_by(Category.sort, Category.id)
+                      ).scalars().all()
+    tops: list[str] = []
+    children: dict[str, list[str]] = {}
+    for row in rows:
+        if row.kind != kind:
+            continue
+        if row.parent:
+            children.setdefault(row.parent, []).append(row.name)
+        else:
+            tops.append(row.name)
+    return tops + [f"{top}/{kid}" for top in tops for kid in children.get(top, [])]
+
+
+def create_entry_from_receipt(bk: Session, user: str, date: str, time_: str,
+                              amount: float, kind: str, category: str, note: str
+                              ) -> Entry:
+    """草稿直接落账 (1.18.0 交互入账): 服务端 uuid + 记账人 = 令牌主人。
+
+    与周期账 materialize 同款的服务端落行 —— 同步协议本来就认 (下行按
+    synced_at 游标发给各端, 客户端收别人的行是正常路)。"""
+    now = _now()
+    entry = Entry(
+        id=str(uuid4()), date=date, time=time_, amount=amount, kind=kind,
+        category=category, tags="", note=note[:200], created_by=user,
+        created_at=now, updated_by=user, updated_at=now, synced_at=now,
+        deleted=False)
+    bk.add(entry)
+    bk.commit()
+    return entry
+
+
+def delete_receipt(bk: Session, receipt_id: int) -> bool:
+    """删草稿 (行删除; 图文件由调用方清); 没这张返回 False。"""
+    row = bk.get(Receipt, receipt_id)
+    if row is None:
+        return False
+    bk.delete(row)
+    bk.commit()
+    return True

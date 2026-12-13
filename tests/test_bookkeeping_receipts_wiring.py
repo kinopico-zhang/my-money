@@ -30,7 +30,7 @@ def test_receipts_view_and_home_card_wiring():
     assert 'pushView("receipts")' in receipts
     # 装车序: receipts.js 在 entry-sheet 之前 (noteReceiptSaved 定义先于调用方)
     assert html.index("bookkeeping-receipts.js") < html.index("bookkeeping-entry-sheet.js")
-    assert 'bookkeeping-receipts.js?v=1"' in html
+    assert 'bookkeeping-receipts.js?v=2"' in html
 
 
 def test_receipt_to_entry_prefill_and_done_hook():
@@ -68,9 +68,9 @@ def test_receipt_llm_first_ocr_fallback_wiring():
     receipt_llm 模块), None 才走本地 OCR; 两头空草稿照落。"""
     api = _js_path("../receipt_api.py")
     llm = _js_path("../receipt_llm.py")
-    assert "parsed = llm_parse_receipt(path)" in api
-    assert api.index("llm_parse_receipt(path)") < api.index("ocr_receipt(path)")
-    assert 'llm: ' in api                        # 留档文本带来源前缀
+    assert "parsed = llm_parse_receipt(path, store.category_names" in api
+    assert api.index("llm_parse_receipt(path") < api.index("ocr_receipt(path)")
+    assert "kind, category = _recognize" in api       # 回执带方向+类别
     assert "MYMONEY_RECEIPT_LLM_URL" in llm
     assert "MYMONEY_RECEIPT_LLM_TOKEN" in llm
     assert "MYMONEY_RECEIPT_LLM_MODEL" in llm
@@ -86,3 +86,33 @@ def test_receipts_styles_present():
     for sel in (".rc-token-row {", ".rc-row {", ".rc-thumb {",
                 "#rc-zoom {", "#rc-toast {"):
         assert sel in panes_css
+
+
+def test_receipt_confirm_and_delete_wiring():
+    """1.18.0 交互入账 + 删草稿 (用户令「通知可交互, 判不出类别让用户选」
+    +「待记草稿支持删除」): 收图端点 AI 猜中树内类别直接落账 (entered/
+    category 回执), 没猜中回候选大类 (categories); confirm 端点落账;
+    delete 端点行+图一起走; 前端行上两击删除。"""
+    api = _js_path("../receipt_api.py")
+    draft = _js_path("../receipt_draft_api.py")
+    receipts = _js("bookkeeping-receipts.js")
+    css = (_STATIC / "css" / "bookkeeping-panes.css").read_text(encoding="utf-8")
+    # AI 猜类别: 树喂进提示词, 幻觉树外名当没猜中
+    assert '"category": "类别"' in api or 'category' in api
+    assert 'if category and category not in store.category_names' in api
+    assert "entered = bool(amount and category)" in api
+    assert "_book_receipt(bk, row, kind, category)" in api
+    # 回执字段: entered / category / categories (快捷指令「如果」分支用)
+    assert "entered: bool = False" in api
+    assert "categories: list[str] = []" in api
+    # confirm / delete 路由 (draft 分家文件)
+    assert '@router.post("/receipts/{receipt_id}/confirm"' in draft
+    assert '@router.delete("/receipts/{receipt_id}")' in draft
+    assert "store.delete_receipt" in draft
+    assert "unlink(missing_ok=True)" in draft            # 图文件跟行一起走
+    # 前端: 行删除钮两击确认 + 样式
+    assert 'class="rc-bin"' in receipts
+    assert "function bindRowDelete(btn, row)" in receipts
+    assert "确认删" in receipts
+    assert ".rc-bin {" in css and ".rc-bin.on {" in css
+    assert ".rc-del" not in css   # 别撞退役字面量 .rc-d 的回魂钉

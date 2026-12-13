@@ -20,27 +20,37 @@ from pathlib import Path
 
 _TIMEOUT_S = 12
 _DEFAULT_MODEL = "deepseek-v4.1-flash"
-_PROMPT = ("这是支付截图。只输出 JSON (不要多余文字): "
-           '{"amount": 金额数字, "merchant": "商户名"}。'
-           "商户名只取店铺主体名 (如「拼多多」「瑞幸咖啡」), "
-           "去掉「小程序」「App」「商户」这类后缀、乱码符号与页面边角字"
-           " (2026-12-13 实报: 拼多多支付页抠出「拼多多川｝J 小程序 拼」)")
+_PROMPT_HEAD = ("这是支付截图。只输出 JSON (不要多余文字): "
+                '{"amount": 金额数字, "merchant": "商户名", '
+                '"kind": "expense或income", "category": "类别"}。'
+                "商户名只取店铺主体名 (如「拼多多」「瑞幸咖啡」), "
+                "去掉「小程序」「App」「商户」这类后缀、乱码符号与页面边角字"
+                " (2026-12-13 实报: 拼多多支付页抠出「拼多多川｝J 小程序 拼」)。"
+                "支付/消费页 kind=expense, 收款/转账到账页 kind=income; "
+                "category 从下面两份列表里选全名, 都不贴切或看不出填空串。"
+                "支出类别: ")
 
 _JSON_OBJ_RE = re.compile(r"\{[^{}]*}")
 
 
-def llm_parse_receipt(image_path: str) -> tuple[float, str] | None:
-    """视觉模型读图 → (金额, 商户); 任何一步不顺利返回 None (降级 OCR)。"""
+def llm_parse_receipt(image_path: str,
+                      categories: list[str],
+                      income_categories: list[str]
+                      ) -> tuple[float, str, str, str] | None:
+    """视觉模型读图 → (金额, 商户, 方向, 类别); 不顺利返回 None (降级 OCR)。
+
+    类别列表由调用方喂 (家里的真树): AI 只能从中选全名, 选不出给空串
+    —— 类别拿不准的走「从列表中选取」让用户点 (1.18.0 交互入账)。"""
     url = _conf("MYMONEY_RECEIPT_LLM_URL")
     token = _conf("MYMONEY_RECEIPT_LLM_TOKEN")
     if not url or not token:
         return None                       # 没配网关: 本地 OCR 就是正路
     try:
         raw = Path(image_path).read_bytes()
-        if raw.startswith(b"\xff\xd8"):
-            media = "image/jpeg"
-        else:
-            media = "image/png"
+        media = "image/jpeg" if raw.startswith(b"\xff\xd8") else "image/png"
+        prompt = (_PROMPT_HEAD + "、".join(categories[:60])
+                  + "。收入类别: " + "、".join(income_categories[:40])
+                  + "。金额单位元。")
         payload = {
             "model": _conf("MYMONEY_RECEIPT_LLM_MODEL") or _DEFAULT_MODEL,
             "max_tokens": 300,
@@ -49,7 +59,7 @@ def llm_parse_receipt(image_path: str) -> tuple[float, str] | None:
                 {"type": "image", "source": {
                     "type": "base64", "media_type": media,
                     "data": base64.b64encode(raw).decode()}},
-                {"type": "text", "text": _PROMPT}]}],
+                {"type": "text", "text": prompt}]}],
         }
         answer = _post_messages(url, token, payload)
     except (OSError, ValueError, urllib.error.URLError):
@@ -82,8 +92,8 @@ def _post_messages(url: str, token: str, payload: dict[str, object]) -> str:
     return "\n".join(texts)
 
 
-def _extract(answer: str) -> tuple[float, str] | None:
-    """从模型答文里抠 {amount, merchant}; 不像话就 None。"""
+def _extract(answer: str) -> tuple[float, str, str, str] | None:
+    """从模型答文里抠 {amount, merchant, kind, category}; 不像话就 None。"""
     match = _JSON_OBJ_RE.search(answer)
     if not match:
         return None
@@ -91,8 +101,12 @@ def _extract(answer: str) -> tuple[float, str] | None:
         obj = json.loads(match.group(0))
         amount = float(obj["amount"])
         merchant = str(obj.get("merchant", "")).strip()
+        kind = str(obj.get("kind", "expense")).strip()
+        category = str(obj.get("category", "")).strip()
     except (KeyError, TypeError, ValueError):
         return None
     if not (0 < amount <= 1e9) or not merchant:
         return None                    # 金额不像钱/商户空: 交给 OCR 再试
-    return amount, merchant[:40]
+    if kind not in ("expense", "income"):
+        kind = "expense"
+    return amount, merchant[:40], kind, category[:24]

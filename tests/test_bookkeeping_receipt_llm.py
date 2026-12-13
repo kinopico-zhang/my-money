@@ -1,28 +1,46 @@
-"""截图记账的 LLM 识别层测试 (1.17.0): 没配置 → None (降级正路);
-网关答文抠 JSON 的宽容度; 网络失败不当收图失败。"""
+"""截图记账的 LLM 识别层测试 (1.17.0 起, 1.18.0 加类别猜测): 没配置 →
+None (降级正路); 网关答文抠 JSON 的宽容度; 类别/方向的归一。"""
 import urllib.error
 from pathlib import Path
 
 from app.bookkeeping import receipt_llm
 from app.bookkeeping.receipt_llm import _extract, llm_parse_receipt
 
-_PNG = Path(__file__).parent.parent / "app" / "bookkeeping" / "receipt_llm.py"
-_PATH = str(_PNG)   # 内容无所谓: HTTP 层全打桩
+_PATH = str(Path(__file__).parent.parent / "app" / "bookkeeping" / "receipt_llm.py")
+_CATS = ["餐饮", "餐饮/饮品", "购物", "交通"]
+_IN_CATS = ["工资", "红包"]
+
+
+def _call():
+    """带家里真树形状的调用封装 (签名演进测试少改)。"""
+    return llm_parse_receipt(_PATH, _CATS, _IN_CATS)
 
 
 def test_llm_none_without_gateway_config():
     """没配网关 (测试环境天然没配): None —— 调用方走本地 OCR。"""
-    assert llm_parse_receipt(_PATH) is None
+    assert _call() is None
 
 
 def test_extract_takes_json_object():
     """干净 JSON / fenced 前后带杂字都认; 没对象/金额不像钱/商户空 → None。"""
-    assert _extract('{"amount": 12.5, "merchant": "瑞幸咖啡"}') == (12.5, "瑞幸咖啡")
-    assert _extract('好的!```json\n{"amount": 58, "merchant": "全家"}\n```以上') \
-        == (58.0, "全家")
+    assert _extract('{"amount": 12.5, "merchant": "瑞幸咖啡", '
+                    '"kind": "expense", "category": "餐饮/饮品"}') \
+        == (12.5, "瑞幸咖啡", "expense", "餐饮/饮品")
+    assert _extract('好的!```json\n{"amount": 58, "merchant": "全家",'
+                    ' "kind": "income", "category": "工资"}\n```以上') \
+        == (58.0, "全家", "income", "工资")
     assert _extract("我看不清这张图") is None
     assert _extract('{"amount": 0, "merchant": "x"}') is None      # 金额不像钱
     assert _extract('{"amount": 12.5, "merchant": ""}') is None    # 商户空
+
+
+def test_extract_normalizes_kind_and_caps():
+    """方向认不出的归支出; 类别/商户超长截断 (不入库的脏值不外带)。"""
+    got = _extract('{"amount": 9.9, "merchant": "店", "kind": "花销"}')
+    assert got is not None and got[2] == "expense"
+    long_cat = _extract('{"amount": 9.9, "merchant": "店", "kind": "income",'
+                        ' "category": "' + "长" * 40 + '"}')
+    assert long_cat is not None and long_cat[3] == "长" * 24
 
 
 def test_llm_parses_gateway_answer(monkeypatch):
@@ -31,11 +49,13 @@ def test_llm_parses_gateway_answer(monkeypatch):
     monkeypatch.setenv("MYMONEY_RECEIPT_LLM_TOKEN", "tok")
 
     def fake_post(url, token, payload):
-        assert "deepseek" in str(payload["model"])
-        return '思考中…\n{"amount": 12.50, "merchant": "瑞幸咖啡(上梅林店)"}'
+        text = str(payload["messages"][0]["content"][-1]["text"])
+        assert "餐饮/饮品" in text and "工资" in text   # 树真喂进了提示词
+        return '思考中…\n{"amount": 12.50, "merchant": "瑞幸咖啡(上梅林店)", '\
+               '"kind": "expense", "category": "餐饮/饮品"}'
 
     monkeypatch.setattr(receipt_llm, "_post_messages", fake_post)
-    assert llm_parse_receipt(_PATH) == (12.5, "瑞幸咖啡(上梅林店)")
+    assert _call() == (12.5, "瑞幸咖啡(上梅林店)", "expense", "餐饮/饮品")
 
 
 def test_llm_failure_degrades_to_none(monkeypatch):
@@ -47,4 +67,4 @@ def test_llm_failure_degrades_to_none(monkeypatch):
         raise urllib.error.URLError("gateway down")
 
     monkeypatch.setattr(receipt_llm, "_post_messages", boom)
-    assert llm_parse_receipt(_PATH) is None
+    assert _call() is None

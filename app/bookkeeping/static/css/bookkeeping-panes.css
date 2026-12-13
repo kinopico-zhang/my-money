@@ -1092,3 +1092,15 @@
   opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s;
 }
 #rc-toast.on { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* ---------- 草稿行删除 (1.18.0): 两击确认 —— 第一击点亮, 第二击真删。
+   类名取 .rc-bin: 「删」字的英文缩写会撞旧日历拖轨的退役回魂钉
+   (那颗钉按子串咬, 连注释都咬 —— 退役名连提都别提)。 */
+.rc-bin {
+  flex: none; min-width: 44px; padding: 7px 10px; border: none;
+  border-radius: 8px; background: none; color: var(--ink-3);
+  font: inherit; font-size: 13px; cursor: pointer;
+}
+.rc-bin.on {
+  color: var(--red); background: rgba(222, 74, 63, .09);
+}

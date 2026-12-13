@@ -49,9 +49,13 @@ async function renderReceiptsView(target) {
   target.innerHTML = `
     <div class="rc-head">
       <h2>截图记账</h2>
-      <p>iPhone 上配一条快捷指令: 「截取屏幕截图 → Base64 编码 → 获取 URL
-      内容」, 粘贴下面的地址和令牌, 再把 设置→辅助功能→触控→轻点背面→轻点
-      两下 绑到这条指令 —— 付完款双击手机背面, 一声通知金额就到。</p>
+      <p>iPhone 上配一条快捷指令: ① 截取屏幕截图 ② Base64 编码 ③ 获取
+      URL 内容 (地址和令牌在下面, POST + JSON 里 image 一项) ④ 如果回执的
+      category 是空的 (AI 没认出类别), 从列表中选取 (取回执的 categories)
+      → 再 POST /bookkeeping/api/receipts/草稿号/confirm (JSON 里
+      category 一项) ⑤ 显示通知。绑到 设置→辅助功能→触控→轻点背面→轻点
+      两下 —— 付完款双击背面: 类别认出来了直接入账 (通知报金额), 没认出
+      会当场弹类别列表, 点一下就记完。</p>
       <div class="rc-token-row">
         <code id="rc-url"></code>
         <button type="button" class="rc-copy" id="rc-copy-url">复制</button>
@@ -114,14 +118,51 @@ function renderReceiptList(scope) {
         <span class="rc-who">${esc(row.merchant || "商户待填")} ·
           ${when.getMonth() + 1}/${when.getDate()} ${String(when.getHours()).padStart(2, "0")}:${String(when.getMinutes()).padStart(2, "0")}</span>
       </div>
+      <button type="button" class="rc-bin" aria-label="删除草稿">删</button>
       <span class="chev">›</span>`;
     item.querySelector(".rc-thumb").addEventListener("click", (e) => {
       e.stopPropagation();
       showReceiptImage(row);
     });
+    bindRowDelete(item.querySelector(".rc-bin"), row);
     item.addEventListener("click", () => openReceiptSheet(row));
     list.appendChild(item);
   }
+}
+
+/** 行删除 (1.18.0 用户点名「待记草稿支持删除」): 两击确认 —— 第一击
+    点亮「确认删」, 3 秒内再击才真删 (行+图一起走, 无弹层不挡手)。 */
+function bindRowDelete(btn, row) {
+  let armed = false, timer = 0;
+  btn.addEventListener("click", async (e) => {
+    e.stopPropagation();           // 别顺手开记一笔
+    if (!armed) {
+      armed = true;
+      btn.classList.add("on");
+      btn.textContent = "确认删";
+      timer = setTimeout(() => {    // 走神 3 秒自动解除
+        armed = false;
+        btn.classList.remove("on");
+        btn.textContent = "删";
+      }, 3000);
+      return;
+    }
+    clearTimeout(timer);
+    try {
+      const r = await fetch(`/bookkeeping/api/receipts/${row.id}`,
+                            { method: "DELETE" });
+      if (r.ok) {
+        rcToast("草稿已删");
+        await refreshReceipts();
+        const top = pushStack[pushStack.length - 1];
+        if (top && top.view === "receipts") renderReceiptList(top.pane);
+      } else {
+        rcToast("没删成, 再试一下");
+      }
+    } catch (_e) {
+      rcToast("没删成, 断网了?");
+    }
+  });
 }
 
 /** 草稿 → 记一笔: 预填金额/备注(商户)/日期时刻, 保存后收档。 */
