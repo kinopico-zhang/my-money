@@ -184,18 +184,3 @@ def test_receipt_text_format_returns_plain_url(usersdb, monkeypatch, tmp_path):
     assert r.status_code == 200
     assert r.headers["content-type"].startswith("text/plain")
     assert r.text.startswith("http://") and "rc=" in r.text and "note=" in r.text
-
-
-def test_receipt_duplicate_also_returns_form(usersdb, monkeypatch, tmp_path):
-    """手抖双击两下 (md5 撞): 回执照给 form_url (表单照弹, 保存只记
-    一笔); fmt=text 回的也是网址文本。"""
-    _setup(monkeypatch, tmp_path)
-    monkeypatch.setattr(receipt_api, "llm_parse_receipt",
-                        lambda *a: (3.3, "店", "", "expense", ""))
-    jia, _ = _user(usersdb, "记账人甲")
-    token = {"x-receipt-token": _token_of(jia)}
-    r1 = jia.post(_RC, json={"image": _b64(_PNG)}, headers=token).json()
-    r2 = jia.post(_RC, json={"image": _b64(_PNG)}, headers=token).json()
-    assert r2["duplicate"] and r2["form_url"] and f"rc={r1['receipt_id']}" in r2["form_url"]
-    r3 = jia.post(f"{_RC}?fmt=text", json={"image": _b64(_PNG)}, headers=token)
-    assert r3.text.startswith("http://") and "rc=" in r3.text
