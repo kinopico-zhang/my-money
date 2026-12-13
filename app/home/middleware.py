@@ -71,7 +71,9 @@ async def auth_middleware(
     elif path in _APP_LOGIN_ROOTS and token_ok:
         # 应用自己的登录页: 已登录直接回该应用
         resp = RedirectResponse(_APP_LOGIN_ROOTS[path], status_code=302)
-    elif (path in _PUBLIC_PATHS or path.startswith(_STATIC_PREFIXES)):
+    elif (path in _PUBLIC_PATHS or path.startswith(_STATIC_PREFIXES)
+          # 截图记账表单通行证跳板 (1.18.6): 带签名票据, 自验自发会话
+          or path.startswith("/bookkeeping/form/")):
         resp = await call_next(request)
     elif is_api and not token_ok:
         resp = JSONResponse({"detail": "未登录"}, status_code=401)

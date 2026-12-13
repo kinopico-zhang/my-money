@@ -1,13 +1,7 @@
-"""截图记账接口 (1.17.0 起, 1.18.0 交互入账): 快捷指令「双击背面 → 截图
-→ 上传」的收图端点 + 令牌管理。
+"""截图记账接口: 快捷指令「双击背面 → 截图 → 上传」的收图端点 + 令牌管理。
 
 两套鉴权: POST /api/receipt 走令牌头 (X-Receipt-Token) 或会话 cookie
-(页内相册导入), 两条路都落到上传者名下; 令牌管理走会话。
-
-1.18.0 交互入账: AI 连类别一起猜 (从家里的真树里选) —— 猜中了收图时
-直接落账 (回执 entered=true, 通知一句完事); 没猜中回执带候选类别
-(categories), 快捷指令「从列表中选取」弹给用户点, 点完 POST confirm
-落账。草稿的列/确认/删/看图住 receipt_draft_api (200 行帽分家)。
+(页内相册导入); 令牌管理走会话。草稿管理住 receipt_draft_api (分家)。
 """
 import hashlib
 import json
@@ -25,6 +19,7 @@ from .. import account_store, database
 from ..models import User
 from . import store
 from .receipt_body import decode_bytes, read_image
+from .receipt_form import make_form_pass
 from .receipt_llm import ReceiptVision, llm_parse_receipt
 from .receipt_ocr import ocr_receipt, parse_payment
 from .schemas import TokenOut
@@ -111,8 +106,7 @@ async def upload_receipt(request: Request,
                             vision.kind, vision.clock, vision.day))
     # 表单流 (1.18.3 用户定稿): 不自动入账, 回执带 form_url, 快捷指令
     # 末步「显示 Web 视图/打开 URL」弹预填表单, 用户过目保存才入账。
-    # ?fmt=text: 回纯文本整条网址 (JSON 字符串被 iOS 当多信息文本,
-    # 打开 URL 拒转 — 2026-12-13 用户实报)。
+    # ?fmt=text: 回纯文本整条网址 (iOS 的打开 URL 不认 JSON 字符串)。
     report = _report(row, vision.kind, category, request)
     if request.query_params.get("fmt") == "text":
         return Response(report.form_url, media_type="text/plain; charset=utf-8")
@@ -121,8 +115,7 @@ async def upload_receipt(request: Request,
 
 def _report(row: Receipt, kind: str, category: str,
             request: Request) -> ReceiptReport:
-    """收图回执 (表单流): form_url 打开即预填的记一笔表单 —— 金额/备注
-    (买的东西)/类别/日期时刻全带, 快捷指令「打开 URL」一步弹给用户,
+    """收图回执 (表单流): form_url 带通行证, 打开即预填的记一笔表单,
     检查调整后保存才入账 (填好之后再提交)。"""
     when = _form_when(row)
     display = row.goods or row.merchant          # 备注口径: 买的东西优先
@@ -131,10 +124,13 @@ def _report(row: Receipt, kind: str, category: str,
         "merch": row.merchant, "cat": category, "kind": kind,
         "d": when.strftime("%Y-%m-%d"), "t": when.strftime("%H:%M")})
     origin = f"{request.url.scheme}://{request.url.netloc}"   # 打开 URL 要绝对地址
+    # 通行证跳板 (1.18.6): 快捷指令的 Web 视图/新设备不带登录态, 直接
+    # /bookkeeping/ 会被登录墙 302 —— 跳板验票换会话再落表单, 全程无感
+    st = make_form_pass(row.id, row.user)
     return ReceiptReport(
         receipt_id=row.id, amount=row.amount, merchant=row.merchant,
         goods=row.goods, kind=kind, category=category,
-        form_url=f"{origin}/bookkeeping/?{form}")
+        form_url=f"{origin}/bookkeeping/form/{row.id}?st={st}&{form}")
 
 
 def _ai_raw_dump(amount: float, goods: str, category: str, kind: str,

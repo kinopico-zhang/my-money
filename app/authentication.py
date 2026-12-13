@@ -80,6 +80,17 @@ def make_token(user_uuid: str) -> str:
     return f"{payload}.{sig}"
 
 
+def sign_payload(payload: str) -> str:
+    """通用载荷签名 (hex): 会话 cookie 之外的一次性/短时票据共用同一密钥
+    (如截图记账的表单通行证, 1.18.6)。"""
+    return hmac.new(_secret.value, payload.encode(), hashlib.sha256).hexdigest()
+
+
+def verify_payload(payload: str, sig: str) -> bool:
+    """载荷签名校验 (常量时间比较)。"""
+    return hmac.compare_digest(sign_payload(payload), sig)
+
+
 def check_token(token: str) -> str | None:
     """校验 cookie → 用户 uuid (旧版 cookie → LEGACY_ADMIN; 无效 → None)。"""
     try:

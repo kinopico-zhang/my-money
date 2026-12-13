@@ -50,7 +50,8 @@ def test_receipt_form_flow_when_category_guessed(usersdb, monkeypatch, tmp_path)
     body = r.json()
     assert body["category"] == "购物"
     form = body["form_url"]
-    assert form.startswith("http://") and "/bookkeeping/?" in form
+    assert form.startswith("http://") and "/bookkeeping/form/" in form
+    assert "st=" in form                        # 通行证在 (1.18.6 免登录跳板)
     for frag in ("rc=", "amt=15.99", "note=%E6%8B%96%E6%8A%8A", "cat="):
         assert frag in form, frag              # 金额/买的东西/类别全带
     assert _sync(jia)["entries"] == []         # 没自动入账 (等表单保存)
