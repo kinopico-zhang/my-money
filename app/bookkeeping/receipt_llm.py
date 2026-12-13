@@ -21,7 +21,10 @@ from pathlib import Path
 _TIMEOUT_S = 12
 _DEFAULT_MODEL = "deepseek-v4.1-flash"
 _PROMPT = ("这是支付截图。只输出 JSON (不要多余文字): "
-           '{"amount": 金额数字, "merchant": "商户名"}')
+           '{"amount": 金额数字, "merchant": "商户名"}。'
+           "商户名只取店铺主体名 (如「拼多多」「瑞幸咖啡」), "
+           "去掉「小程序」「App」「商户」这类后缀、乱码符号与页面边角字"
+           " (2026-12-13 实报: 拼多多支付页抠出「拼多多川｝J 小程序 拼」)")
 
 _JSON_OBJ_RE = re.compile(r"\{[^{}]*}")
 
