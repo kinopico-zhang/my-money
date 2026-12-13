@@ -4,6 +4,7 @@
 是快捷指令那头的鉴权 (没 cookie, 头里带过来)。令牌比对走
 hmac.compare_digest (防时序侧信道, 家庭口径下属于顺手做对)。"""
 import hmac
+import json
 import secrets
 from uuid import uuid4
 from datetime import datetime, timezone
@@ -26,12 +27,12 @@ def find_receipt_by_md5(bk: Session, user: str, md5: str) -> Receipt | None:
 
 
 def create_receipt(bk: Session, user: str, image: str, md5: str,
-                   amount: float, merchant: str, goods: str,
-                   ocr_text: str) -> Receipt:
+                   amount: float, merchant: str, goods: str, ocr_text: str,
+                   ai_raw: str = "") -> Receipt:
     """落一张草稿 (草稿不删行: 记好的收档成 done, 图供回看)。"""
     row = Receipt(user=user, created_at=_now(), image=image, md5=md5,
                   amount=amount, merchant=merchant[:60], goods=goods[:60],
-                  ocr_text=ocr_text[:4000])
+                  ocr_text=ocr_text[:4000], ai_raw=ai_raw[:500])
     bk.add(row)
     bk.commit()
     return row
@@ -132,3 +133,54 @@ def delete_receipt(bk: Session, receipt_id: int) -> bool:
     bk.delete(row)
     bk.commit()
     return True
+
+
+def record_submission(bk: Session, receipt_id: int,
+                       values: dict[str, object]) -> None:
+    """用户最终提交的表单值 (1.18.4 学习闭环): {amount, note, category,
+    kind, date, time} — 与 ai_raw 对照着看, 用户改了什么一目了然。"""
+    row = bk.get(Receipt, receipt_id)
+    if row is None:
+        return
+    row.submitted = json.dumps({k: str(values.get(k, ""))[:60] for k in
+                                ("amount", "note", "category", "kind",
+                                 "date", "time")}, ensure_ascii=False)
+    bk.commit()
+
+
+
+def learned_category(bk: Session, user: str, merchant: str) -> str:
+    """学习覆盖 (1.18.4): 同商户用户最近提交的类别 —— AI 认完直接用它
+    (用户改过的类别不再让 AI 重犯); 没历史返回空串 (照 AI 的)。备注不学
+    (商品每笔不同), 只学类别。"""
+    if not merchant:
+        return ""
+    rows = list(bk.scalars(select(Receipt).where(
+        Receipt.user == user, Receipt.merchant == merchant,
+        Receipt.submitted != "")))
+    if not rows:
+        return ""
+    rows.sort(key=lambda r: r.created_at, reverse=True)
+    try:
+        return str(json.loads(rows[0].submitted).get("category", ""))[:24]
+    except ValueError:
+        return ""
+
+
+def meal_detail(bk: Session, kind: str, category: str,
+                clock: str) -> str:
+    """餐饮按钟点细分 (1.18.4 用户点名): AI 只给到「餐饮」大类时, 照页面
+    时刻落早/午/晚/夜宵子类 (口径与 app 钟点餐段同款; 树里没有该子类
+    或没认出时刻就保持大类)。"""
+    if kind != "expense" or category != "餐饮" or not clock:
+        return category
+    hour = int(clock[:2])
+    if hour < 2 or hour >= 20:
+        detail = "餐饮/夜宵"
+    elif hour < 10:
+        detail = "餐饮/早餐"
+    elif hour < 14:
+        detail = "餐饮/午餐"
+    else:
+        detail = "餐饮/晚餐"
+    return detail if detail in category_names(bk, "expense") else category

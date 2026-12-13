@@ -129,6 +129,8 @@ function saveEntry() {
   render();
   scheduleSync();
   if (cyc.on) submitCycle(entry);   // 周期账: 首账 (这一笔) 落本地, 规则紧跟上服务端
-  noteReceiptSaved();   // 截图记账 (1.17.0): 这笔记自草稿的话, 收档那张 (receipts.js)
+  // 截图记账 (1.18.4 学习闭环): 这笔记自草稿的话, 收档那张并把
+  // 用户最终提交的值带回服务器 (与 AI 原始识别对照, 同商户学习修正)
+  noteReceiptSaved(entry);
   return true;
 }

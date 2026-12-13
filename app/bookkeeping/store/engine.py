@@ -90,6 +90,12 @@ def migrate_columns(eng: Engine | None = None) -> None:
         if rc_cols and "goods" not in rc_cols:   # 1.18.3: 买的东西 (备注用它)
             conn.exec_driver_sql(
                 "ALTER TABLE receipts ADD COLUMN goods TEXT NOT NULL DEFAULT ''")
+        if rc_cols and "ai_raw" not in rc_cols:   # 1.18.4: AI 原始值 (学习对照面)
+            conn.exec_driver_sql(
+                "ALTER TABLE receipts ADD COLUMN ai_raw TEXT NOT NULL DEFAULT ''")
+        if rc_cols and "submitted" not in rc_cols:  # 1.18.4: 用户最终提交 (修正史)
+            conn.exec_driver_sql(
+                "ALTER TABLE receipts ADD COLUMN submitted TEXT NOT NULL DEFAULT ''")
         cat_cols = {r[1] for r in
                     conn.exec_driver_sql("PRAGMA table_info(categories)")}
         if cat_cols and "color" not in cat_cols:   # 1.4.0: 图标自选色 (空 = 方向色);

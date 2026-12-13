@@ -16,7 +16,7 @@ _TOKEN = "/bookkeeping/api/receipt-token"
 _PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64          # 1x1 占位 (OCR 桩不看内容)
 _JPG = b"\xff\xd8\xff\xe0" + b"\x00" * 64         # 第二张 (去重口径分开)
 _OCR_TEXT = "支付成功\n￥12.50\n给·瑞幸咖啡(上梅林店)"
-_LLM_NOCAT = (12.5, "瑞幸(上梅林店)", "生椰拿铁", "expense", "")  # 类别没猜中: 待选路
+_LLM_NOCAT = (12.5, "瑞幸(上梅林店)", "生椰拿铁", "expense", "", "14:23")  # 类别没猜中: 待选路
 
 
 def _b64(raw: bytes) -> str:
@@ -158,7 +158,7 @@ def test_receipt_llm_first_ocr_fallback(usersdb, monkeypatch, tmp_path):
     jia, _ = _user(usersdb, "记账人甲")
     token = {"x-receipt-token": _token_of(jia)}
     monkeypatch.setattr(receipt_api, "llm_parse_receipt",
-                        lambda *a: (25.0, "星巴克", "美式咖啡", "expense", ""))
+                        lambda *a: (25.0, "星巴克", "美式咖啡", "expense", "", ""))
     r = jia.post(_RC, json={"image": _b64(_PNG)}, headers=token)
     assert r.json()["amount"] == 25.0 and r.json()["merchant"] == "星巴克"
     rows = jia.get(_LIST).json()

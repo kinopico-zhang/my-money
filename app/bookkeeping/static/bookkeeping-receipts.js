@@ -214,12 +214,20 @@ function openReceiptFromUrl() {
   openReceiptSheet(row);
 }
 
-/** saveEntry 落账后的收档钩 (amount-pad 调): 这笔记自草稿 → 收档 + 刷新。 */
-function noteReceiptSaved() {
+/** saveEntry 落账后的收档钩 (amount-pad 调): 这笔记自草稿 → 收档 +
+    提交值带回 (1.18.4 学习闭环: 与 AI 原始识别对照, 同商户学修正)。 */
+function noteReceiptSaved(entry) {
   const id = rcState.sheetReceiptId;
   if (!id) return;
   rcState.sheetReceiptId = null;
-  fetch(`/bookkeeping/api/receipts/${id}/done`, { method: "POST" })
+  const body = entry ? JSON.stringify({
+    amount: String(entry.amount), note: entry.note || "",
+    category: entry.category || "", kind: entry.kind || "",
+    date: entry.date || "", time: entry.time || "",
+  }) : "{}";
+  fetch(`/bookkeeping/api/receipts/${id}/done`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body,
+  })
     .then(() => refreshReceipts())
     .then(() => {                              // 层还开着就现铺新列表
       const top = pushStack[pushStack.length - 1];

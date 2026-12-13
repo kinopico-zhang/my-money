@@ -28,6 +28,19 @@ class ConfirmIn(BaseModel):
     category: str = Field(min_length=1, max_length=24)
 
 
+class ReceiptDoneIn(BaseModel):
+    """收档请求 (1.18.4 学习闭环): 用户最终提交的表单值 —— 与草稿上的
+    AI 原始识别 (ai_raw) 对照, 同商户的修正史喂回 AI 预填。全字段可选
+    (老客户端不带也能收档)。"""
+
+    amount: str = ""
+    note: str = Field(default="", max_length=60)
+    category: str = Field(default="", max_length=24)
+    kind: str = ""
+    date: str = ""
+    time: str = ""
+
+
 @router.get("/receipts", response_model=list[ReceiptOut])
 def list_receipts(request: Request,
                   users: Session = Depends(database.get_users_db),
@@ -96,12 +109,18 @@ def receipt_delete(receipt_id: int, request: Request,
 
 @router.post("/receipts/{receipt_id}/done")
 def receipt_done(receipt_id: int, request: Request,
+                 body: ReceiptDoneIn | None = None,
                  users: Session = Depends(database.get_users_db),
                  bk: Session = Depends(store.get_db)) -> dict[str, bool]:
-    """草稿收档 (页内记一笔保存完调): 图留着, 列表里不再出现。"""
+    """草稿收档 (页内记一笔保存完调): 图留着, 列表里不再出现。
+
+    body 带用户最终提交的表单值 (1.18.4 学习闭环): 存进 submitted ——
+    收图时按同商户查修正史喂 AI, 不重犯用户改过的错。"""
     user = _require_user(request, users)
     if not _own_receipt(bk, user, receipt_id):
         raise HTTPException(404, "没这张草稿")
+    if body is not None:
+        store.record_submission(bk, receipt_id, body.model_dump())
     if not store.mark_done(bk, receipt_id):
         raise HTTPException(404, "没这张草稿")
     return {"ok": True}

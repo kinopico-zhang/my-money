@@ -110,6 +110,8 @@ class Receipt(EntryBase):
     amount: Mapped[float] = mapped_column(default=0.0)    # 认出的金额 (0 = 待人工)
     merchant: Mapped[str] = mapped_column(default="")     # 店铺/收款方 (空 = 待人工)
     goods: Mapped[str] = mapped_column(default="")        # 买的东西 (1.18.3: 备注用它, 空 = 店铺兜底)
+    ai_raw: Mapped[str] = mapped_column(default="")      # AI 原始识别 (JSON, 1.18.4 学习闭环的对照面)
+    submitted: Mapped[str] = mapped_column(default="")   # 用户最终提交 (JSON; 同商户修正史喂回 AI)
     ocr_text: Mapped[str] = mapped_column(default="")     # OCR 全文 (复核/排障)
     status: Mapped[str] = mapped_column(default="pending")   # pending / done
 

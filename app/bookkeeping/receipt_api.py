@@ -10,6 +10,7 @@
 落账。草稿的列/确认/删/看图住 receipt_draft_api (200 行帽分家)。
 """
 import hashlib
+import json
 import secrets
 from urllib.parse import urlencode
 from datetime import timedelta, timezone
@@ -103,11 +104,17 @@ async def upload_receipt(request: Request,
     folder.mkdir(parents=True, exist_ok=True)
     fname = f"{secrets.token_hex(8)}{ext}"
     (folder / fname).write_bytes(raw)
-    amount, merchant, goods, kind, category = _recognize(str(folder / fname), bk)
+    amount, merchant, goods, kind, category, clock = _recognize(
+        str(folder / fname), bk)
     if category and category not in store.category_names(bk, kind):
         category = ""                       # AI 幻觉的树外名: 当没认出
+    category = _final_category(bk, user, merchant, kind, category, clock)
     row = store.create_receipt(bk, user, fname, md5, amount, merchant, goods,
-                               f"{amount} {merchant} {goods} {kind} {category}")
+                               f"{amount} {merchant} {goods} {kind} {category}",
+                               ai_raw=json.dumps(
+                                   {"amount": amount, "note": goods,
+                                    "category": category, "kind": kind,
+                                    "time": clock}, ensure_ascii=False))
     # 表单流 (1.18.3 用户定稿「弹出表单, 填好之后再提交」): 不自动入账,
     # 回执带 form_url —— 快捷指令最后一步「打开 URL」弹出记一笔表单,
     # 全部预填, 用户过目调整后点保存才入账 (走正常建账路)。
@@ -125,7 +132,15 @@ def _report(row: Receipt, kind: str, category: str,
     """收图回执 (表单流): form_url 打开即预填的记一笔表单 —— 金额/备注
     (买的东西)/类别/日期时刻全带, 快捷指令「打开 URL」一步弹给用户,
     检查调整后保存才入账 (填好之后再提交)。"""
+    # 时刻口径 (1.18.4 用户点名): 页面上的交易钟点优先, 认不出回落当前
     when = row.created_at.astimezone(_HOME_TZ)
+    if row.ai_raw:
+        try:
+            clock = json.loads(row.ai_raw).get("time", "")
+        except ValueError:
+            clock = ""
+        if clock:
+            when = when.replace(hour=int(clock[:2]), minute=int(clock[3:5]))
     display = row.goods or row.merchant          # 备注口径: 买的东西优先
     form = urlencode({
         "rc": row.id, "amt": row.amount or "", "note": display,
@@ -138,15 +153,31 @@ def _report(row: Receipt, kind: str, category: str,
         form_url=f"{origin}/bookkeeping/?{form}")
 
 
-def _recognize(path: str, bk: Session) -> tuple[float, str, str, str, str]:
-    """识别: AI 优先 (喂家里的真树猜类别) → 本地 OCR 兜底 (不猜类别/商品)。"""
+def _final_category(bk: Session, user: str, merchant: str, kind: str,
+                    category: str, clock: str) -> str:
+    """类别三关 (1.18.4): 学习覆盖 (同商户用户改过的直接生效, 不让 AI
+    重犯) → 树内校验 (幻觉当没认出) → 餐饮按钟点细分早/午/晚/夜宵。"""
+    for pick in (store.learned_category(bk, user, merchant), category):
+        if pick and pick in store.category_names(bk, kind):
+            category = pick
+            break
+    return store.meal_detail(bk, kind, category, clock)
+
+
+def _recognize(path: str, bk: Session
+               ) -> tuple[float, str, str, str, str, str]:
+    """识别: AI 优先 (真树猜类别 + 同商户修正史喂习惯) → OCR 兜底。
+
+    第六位是页面上的交易钟点 (HH:MM), 认不出空串 (回落当前时刻)。"""
     parsed = llm_parse_receipt(path, store.category_names(bk, "expense"),
                                store.category_names(bk, "income"))
     if parsed is not None:
-        return parsed
+        return parsed                    # 学习在调用方做覆盖 (learned_category)
     text = ocr_receipt(path)
     amount, merchant = parse_payment(text)
-    return amount, merchant, "", "expense", ""
+    return amount, merchant, "", "expense", "", ""
+
+
 
 
 @router.get("/receipt-token", response_model=TokenOut)

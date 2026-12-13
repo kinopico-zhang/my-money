@@ -62,7 +62,7 @@ def test_receipt_duplicate_also_returns_form(usersdb, monkeypatch, tmp_path):
     一笔); fmt=text 回的也是网址文本。"""
     _setup(monkeypatch, tmp_path)
     monkeypatch.setattr(receipt_api, "llm_parse_receipt",
-                        lambda *a: (3.3, "店", "", "expense", ""))
+                        lambda *a: (3.3, "店", "", "expense", "", ""))
     jia, _ = _user(usersdb, "记账人甲")
     token = {"x-receipt-token": _token_of(jia)}
     r1 = jia.post(_RC, json={"image": _b64(_PNG)}, headers=token).json()
@@ -70,3 +70,38 @@ def test_receipt_duplicate_also_returns_form(usersdb, monkeypatch, tmp_path):
     assert r2["duplicate"] and r2["form_url"] and f"rc={r1['receipt_id']}" in r2["form_url"]
     r3 = jia.post(f"{_RC}?fmt=text", json={"image": _b64(_PNG)}, headers=token)
     assert r3.text.startswith("http://") and "rc=" in r3.text
+
+
+def test_receipt_uses_page_clock_and_meal_detail(usersdb, monkeypatch, tmp_path):
+    """时刻与餐饮细分 (1.18.4 用户点名): 页面钟点 14:23 进表单 (不是收图
+    时刻); AI 只给「餐饮」大类时按钟点落子类 (14:23 → 午餐)。"""
+    _setup(monkeypatch, tmp_path)
+    monkeypatch.setattr(receipt_api, "llm_parse_receipt",
+                        lambda *a, **k: (6.0, "面馆", "牛肉面", "expense",
+                                         "餐饮", "12:30"))
+    jia, _ = _user(usersdb, "记账人甲")
+    token = {"x-receipt-token": _token_of(jia)}
+    r = jia.post(_RC, json={"image": _b64(_PNG)}, headers=token).json()
+    assert r["category"] == "餐饮/午餐"          # 钟点 12:30 → 午餐
+    assert "t=12%3A30" in r["form_url"]          # 表单时刻 = 页面钟点
+
+
+
+def test_receipt_learning_loop(usersdb, monkeypatch, tmp_path):
+    """学习闭环 (1.18.4 用户令「要有学习能力」): 用户把 AI 给的类别改掉
+    提交 → 同商户再收图时, 修正史注入 AI 提示词 (hints 进参可验)。"""
+    _setup(monkeypatch, tmp_path)
+    monkeypatch.setattr(receipt_api, "llm_parse_receipt",
+                        lambda *a, **k: (12.0, "面馆", "牛肉面", "expense",
+                                         "餐饮", "12:00"))
+    jia, _ = _user(usersdb, "记账人甲")
+    token = {"x-receipt-token": _token_of(jia)}
+    first = jia.post(_RC, json={"image": _b64(_PNG)}, headers=token).json()
+    assert first["category"] == "餐饮/午餐"      # AI: 大类 + 钟点细分
+    # 用户把类别改成「餐饮/早餐」提交 (学习样本入库)
+    jia.post(f"{_LIST}/{first['receipt_id']}/done", json={
+        "amount": "12", "note": "红烧牛肉面", "category": "餐饮/早餐",
+        "kind": "expense", "date": "2026-12-13", "time": "12:00"})
+    # 同商户再收图: 类别直接用用户改过的 (不再让 AI/钟点重犯)
+    second = jia.post(_RC, json={"image": _b64(_JPG)}, headers=token).json()
+    assert second["category"] == "餐饮/早餐"     # 学习生效

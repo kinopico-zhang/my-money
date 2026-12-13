@@ -30,7 +30,7 @@ def test_receipts_view_and_home_card_wiring():
     assert 'pushView("receipts")' in receipts
     # 装车序: receipts.js 在 entry-sheet 之前 (noteReceiptSaved 定义先于调用方)
     assert html.index("bookkeeping-receipts.js") < html.index("bookkeeping-entry-sheet.js")
-    assert 'bookkeeping-receipts.js?v=8"' in html
+    assert 'bookkeeping-receipts.js?v=9"' in html
 
 
 def test_receipt_to_entry_prefill_and_done_hook():
@@ -43,10 +43,11 @@ def test_receipt_to_entry_prefill_and_done_hook():
     assert 'note: row.goods || row.merchant || ""' in receipts
     assert "row.amount || \"\"" in receipts          # 0 (没认出) = 空着等手填
     assert "rcState.sheetReceiptId = row.id;" in receipts
-    assert "function noteReceiptSaved()" in receipts
+    assert "function noteReceiptSaved(entry)" in receipts
+    assert "amount: String(entry.amount)" in receipts      # 提交值带回
     assert "function importReceiptFile(file)" in receipts   # 相册导入兜底
     assert "/bookkeeping/api/receipts\" &&" not in pad     # 收档逻辑不进键盘模块
-    assert "noteReceiptSaved();" in pad             # 落账后的收档钩在 saveEntry 尾
+    assert "noteReceiptSaved(entry);" in pad       # 落账后带提交值收档 (学习闭环)
     # 令牌接口路径 + 令牌鉴权头
     assert '"/bookkeeping/api/receipt-token"' in receipts
     assert '"x-receipt-token"' not in receipts      # 页内导入走会话, 令牌只给快捷指令
@@ -70,7 +71,7 @@ def test_receipt_llm_first_ocr_fallback_wiring():
     llm = _js_path("../receipt_llm.py")
     assert "parsed = llm_parse_receipt(path, store.category_names" in api
     assert api.index("llm_parse_receipt(path") < api.index("ocr_receipt(path)")
-    assert "amount, merchant, goods, kind, category = _recognize" in api
+    assert "amount, merchant, goods, kind, category, clock = _recognize" in api
     assert "MYMONEY_RECEIPT_LLM_URL" in llm
     assert "MYMONEY_RECEIPT_LLM_TOKEN" in llm
     assert "MYMONEY_RECEIPT_LLM_MODEL" in llm
@@ -140,3 +141,18 @@ def test_receipt_confirm_and_delete_wiring():
     assert "确认删" in receipts
     assert ".rc-bin {" in css and ".rc-bin.on {" in css
     assert ".rc-del" not in css   # 别撞退役字面量 .rc-d 的回魂钉
+
+
+def test_receipt_time_meal_learning_wiring():
+    """1.18.4 (用户三令): 页面钟点识别 (认不出回落当前) / 餐饮按钟点细分
+    / 学习闭环 (提交值落 submitted, 同商户类别覆盖)。"""
+    api = _js_path("../receipt_api.py")
+    store_rs = _js_path("../store/receipts.py")
+    assert "store.learned_category" in api               # 同商户类别覆盖
+    assert "row.ai_raw" in api and "json.loads(row.ai_raw)" in api  # 钟点优先
+    assert "def meal_detail" in store_rs                 # 餐饮钟点细分
+    assert "餐饮/夜宵" in store_rs
+    assert "record_submission" in store_rs               # 提交值入库
+    models = (Path(__file__).resolve().parent.parent
+              / "app" / "bookkeeping" / "store" / "models.py").read_text(encoding="utf-8")
+    assert "ai_raw: Mapped[str]" in models and "submitted: Mapped[str]" in models

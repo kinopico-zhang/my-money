@@ -43,7 +43,7 @@ def test_receipt_form_flow_when_category_guessed(usersdb, monkeypatch, tmp_path)
     树外类别当没认出 (cat 空)。账行只在用户保存后才出现。"""
     _setup(monkeypatch, tmp_path)
     monkeypatch.setattr(receipt_api, "llm_parse_receipt",
-                        lambda *a: (15.99, "拼多多", "拖把", "expense", "购物"))
+                        lambda *a: (15.99, "拼多多", "拖把", "expense", "购物", ""))
     jia, _ = _user(usersdb, "记账人甲")
     token = {"x-receipt-token": _token_of(jia)}
     r = jia.post(_RC, json={"image": _b64(_PNG)}, headers=token)
@@ -58,7 +58,7 @@ def test_receipt_form_flow_when_category_guessed(usersdb, monkeypatch, tmp_path)
     assert len(rows) == 1 and rows[0]["amount"] == 15.99
     # 幻觉类别 (树外): cat 空, 表单照弹
     monkeypatch.setattr(receipt_api, "llm_parse_receipt",
-                        lambda *a: (9.9, "某店", "", "expense", "不存在的类"))
+                        lambda *a: (9.9, "某店", "", "expense", "不存在的类", ""))
     r2 = jia.post(_RC, json={"image": _b64(_JPG)}, headers=token)
     assert "cat=&" in r2.json()["form_url"]
 
@@ -70,7 +70,7 @@ def test_receipt_confirm_books_entry(usersdb, monkeypatch, tmp_path):
     草稿 404; 重复 confirm 400。"""
     _setup(monkeypatch, tmp_path)
     monkeypatch.setattr(receipt_api, "llm_parse_receipt",
-                        lambda *a: (98.0, "全家便利店", "便当", "expense", ""))
+                        lambda *a: (98.0, "全家便利店", "便当", "expense", "", "12:10"))
     jia, _ = _user(usersdb, "记账人甲")
     token = {"x-receipt-token": _token_of(jia)}
     body = jia.post(_RC, json={"image": _b64(_PNG)}, headers=token).json()
@@ -85,7 +85,7 @@ def test_receipt_confirm_books_entry(usersdb, monkeypatch, tmp_path):
     assert jia.post(f"{_LIST}/{rid}/confirm",
                     json={"category": "餐饮"}).status_code == 400
     # 金额没认出: 400 (进表单补)
-    monkeypatch.setattr(receipt_api, "llm_parse_receipt", lambda *a: (0, "", "", "expense", ""))
+    monkeypatch.setattr(receipt_api, "llm_parse_receipt", lambda *a: (0, "", "", "expense", "", ""))
     b2 = jia.post(_RC, json={"image": _b64(_JPG)}, headers=token).json()
     assert jia.post(f"{_LIST}/{b2['receipt_id']}/confirm",
                     json={"category": "餐饮"}).status_code == 400
@@ -101,7 +101,7 @@ def test_receipt_delete_removes_row_and_image(usersdb, monkeypatch, tmp_path):
     收档的也能删 (图不留)。"""
     folder = _setup(monkeypatch, tmp_path)
     monkeypatch.setattr(receipt_api, "llm_parse_receipt",
-                        lambda *a: (5.0, "店", "", "expense", ""))
+                        lambda *a: (5.0, "店", "", "expense", "", ""))
     jia, _ = _user(usersdb, "记账人甲")
     token = {"x-receipt-token": _token_of(jia)}
     body = jia.post(_RC, json={"image": _b64(_PNG)}, headers=token).json()
@@ -122,7 +122,7 @@ def test_receipt_accepts_multipart_and_token_query(usersdb, monkeypatch, tmp_pat
     notify 通知文案 (快捷指令「显示通知」直出)。"""
     _setup(monkeypatch, tmp_path)
     monkeypatch.setattr(receipt_api, "llm_parse_receipt",
-                        lambda *a: (15.99, "拼多多", "拖把", "expense", "购物"))
+                        lambda *a: (15.99, "拼多多", "拖把", "expense", "购物", ""))
     client, _ = _user(usersdb, "记账人甲")
     token = _token_of(client)
     r = client.post(f"{_RC}?token={token}",
@@ -137,7 +137,7 @@ def test_receipt_accepts_multipart_and_token_query(usersdb, monkeypatch, tmp_pat
     assert bad.status_code == 401
     # 类别没猜中: notify 引导进 app
     monkeypatch.setattr(receipt_api, "llm_parse_receipt",
-                        lambda *a: (9.9, "店", "", "expense", ""))
+                        lambda *a: (9.9, "店", "", "expense", "", ""))
     r2 = client.post(f"{_RC}?token={token}",
                      files={"image": ("p2.jpg", _JPG, "image/jpeg")})
     assert "form_url" in r2.json()
@@ -177,7 +177,7 @@ def test_receipt_text_format_returns_plain_url(usersdb, monkeypatch, tmp_path):
     上游输出直接给「打开 URL」吃。"""
     _setup(monkeypatch, tmp_path)
     monkeypatch.setattr(receipt_api, "llm_parse_receipt",
-                        lambda *a: (6.6, "便利店", "咖啡", "expense", "餐饮"))
+                        lambda *a: (6.6, "便利店", "咖啡", "expense", "餐饮", "08:30"))
     jia, _ = _user(usersdb, "记账人甲")
     token = {"x-receipt-token": _token_of(jia)}
     r = jia.post(f"{_RC}?fmt=text", json={"image": _b64(_PNG)}, headers=token)
