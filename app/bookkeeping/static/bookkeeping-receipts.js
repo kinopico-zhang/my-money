@@ -49,24 +49,31 @@ async function renderReceiptsView(target) {
   target.innerHTML = `
     <div class="rc-head">
       <h2>截图记账</h2>
-      <p>iPhone 上用下面的按钮一键装快捷指令 (含你的令牌), 装完绑到
-      设置→辅助功能→触控→轻点背面→轻点两下 —— 付完款双击背面: 类别
-      认出来了直接入账 (通知报金额), 没认出会当场弹类别列表, 点一下
-      就记完。想手搓或换手机平台, 下面的地址和令牌照旧可用。</p>
+      <p>iPhone 上新建一条快捷指令, 四个动作 (下面的网址一点就复制, 含你的
+      令牌):</p>
+      <ol class="rc-steps">
+        <li><b>截取屏幕截图</b></li>
+        <li><b>获取 URL 内容</b>:网址粘贴复制来的那条;方法 POST;展开
+        「显示更多」→ 请求体「自定义」→ 加一个字段:名称 <code>image</code>,
+        类型选「文件」, 值选上游的「截取的屏幕截图」</li>
+        <li><b>获取词典值</b>:取上游「获取 URL 内容的结果」里的
+        <code>notify</code></li>
+        <li><b>显示通知</b>:内容选上游的「词典值」</li>
+      </ol>
       <div class="rc-token-row">
-        <code id="rc-url"></code>
-        <button type="button" class="rc-copy" id="rc-copy-url">复制</button>
+        <code id="rc-url">…</code>
+        <button type="button" class="rc-copy" id="rc-copy-url">复制网址</button>
       </div>
+      <p class="rc-install-note">配完绑到 设置→辅助功能→触控→轻点背面→
+      轻点两下。付完款双击背面: 类别认出来直接入账 (通知报金额), 没认出
+      通知会说「打开账本点一下」。</p>
       <div class="rc-token-row">
         <code id="rc-token">…</code>
-        <button type="button" class="rc-copy" id="rc-copy">复制</button>
+        <button type="button" class="rc-copy" id="rc-copy">复制令牌</button>
         <button type="button" class="rc-reset" id="rc-reset">换新</button>
       </div>
-      <a class="rc-import rc-install" href="/bookkeeping/api/receipt-shortcut"
-         download>下载「双击记账」快捷指令 (令牌已内置, 装完即用)</a>
-      <p class="rc-install-note">下载后到「文件」里点开它 → 添加快捷指令 →
-      绑到 轻点背面 即可; 首次导入 iOS 会问一次「不受信任的快捷指令」,
-      确认即可 (家庭自用文件)。</p>
+      <a class="rc-install" href="/bookkeeping/api/receipt-shortcut"
+         download>试试直接下载快捷指令文件 (iOS 18 起多半被系统拒收, 拒了就照上面四步配)</a>
     </div>
     <div class="card rc-list-card">
       <div class="rc-list-title">待记草稿</div>
@@ -74,12 +81,16 @@ async function renderReceiptsView(target) {
       <button type="button" class="rc-import" id="rc-import">从相册导入</button>
       <input type="file" id="rc-file" accept="image/png,image/jpeg" hidden>
     </div>`;
-  target.querySelector("#rc-url").textContent =
-    `${location.origin}/bookkeeping/api/receipt`;
   const tokenEl = target.querySelector("#rc-token");
   fetch("/bookkeeping/api/receipt-token")
     .then(r => r.ok ? r.json() : null)
-    .then(body => { if (body && tokenEl.isConnected) tokenEl.textContent = body.token; })
+    .then(body => {
+      if (!body || !tokenEl.isConnected) return;
+      tokenEl.textContent = body.token;
+      // 网址带令牌 (动作 2 整条粘贴, 免再配请求头)
+      target.querySelector("#rc-url").textContent =
+        `${location.origin}/bookkeeping/api/receipt?token=${body.token}`;
+    })
     .catch(() => { /* 断网: 令牌行着占位 */ });
   target.querySelector("#rc-copy-url").addEventListener("click", () =>
     copyText(target.querySelector("#rc-url").textContent));

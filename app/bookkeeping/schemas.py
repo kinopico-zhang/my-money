@@ -64,12 +64,6 @@ class EntryOut(_EntryOutCore):
     updated_by_name: str
 
 
-class ReceiptIn(BaseModel):
-    """收图请求 (1.17.0): base64 的整张截图 (快捷指令「Base64 编码」直出)。"""
-
-    image: str = Field(max_length=9_000_000)   # base64 ≈ 原图的 4/3
-
-
 class ReceiptOut(BaseModel):
     """草稿行 (页内列表): 金额 0 = 没认出来待人工。"""
 

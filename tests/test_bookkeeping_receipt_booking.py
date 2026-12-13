@@ -3,6 +3,9 @@
 (超 200 行帽按域分家)。"""
 import base64
 
+from fastapi.testclient import TestClient
+
+import app.main as m_app
 from app.bookkeeping import receipt_api, receipt_draft_api
 from tests.bookkeeping_sync_helpers import _sync, _user
 
@@ -111,3 +114,40 @@ def test_receipt_delete_removes_row_and_image(usersdb, monkeypatch, tmp_path):
     assert jia.get(_LIST).json() == []
     assert not list(folder.iterdir())            # 图文件也删了
     assert jia.delete(f"{_LIST}/{rid}").status_code == 404
+
+
+def test_receipt_accepts_multipart_and_token_query(usersdb, monkeypatch, tmp_path):
+    """快捷指令 4 动作版入参 (2026-12-13 iOS 拒未签名文件后定型): multipart
+    文件字段直传 + 令牌进 URL 查询参数 —— 免请求头免变量插值。回执带
+    notify 通知文案 (快捷指令「显示通知」直出)。"""
+    _setup(monkeypatch, tmp_path)
+    monkeypatch.setattr(receipt_api, "llm_parse_receipt",
+                        lambda *a: (15.99, "拼多多", "expense", "购物"))
+    client, _ = _user(usersdb, "记账人甲")
+    token = _token_of(client)
+    r = client.post(f"{_RC}?token={token}",
+                    files={"image": ("pay.png", _PNG, "image/png")})
+    body = r.json()
+    assert r.status_code == 200, r.text
+    assert body["entered"] and body["category"] == "购物"
+    assert body["notify"] == "已记 拼多多 ¥15.99 → 购物"
+    # 令牌错在 URL 里: 401 (会话兜底没带)
+    bare = TestClient(m_app.app)
+    bad = bare.post(f"{_RC}?token=wrong", files={"image": ("p.png", _PNG, "image/png")})
+    assert bad.status_code == 401
+    # 类别没猜中: notify 引导进 app
+    monkeypatch.setattr(receipt_api, "llm_parse_receipt",
+                        lambda *a: (9.9, "店", "expense", ""))
+    r2 = client.post(f"{_RC}?token={token}",
+                     files={"image": ("p2.jpg", _JPG, "image/jpeg")})
+    assert "打开账本" in r2.json()["notify"]
+
+
+def test_receipt_notify_for_zero_amount(usersdb, monkeypatch, tmp_path):
+    """金额没认出: notify 如实说「打开账本补一下」, 草稿照落。"""
+    _setup(monkeypatch, tmp_path, ocr_text="")
+    client, _ = _user(usersdb, "记账人甲")
+    token = {"x-receipt-token": _token_of(client)}
+    r = client.post(_RC, json={"image": _b64(_PNG)}, headers=token)
+    assert "打开账本" in r.json()["notify"]
+    assert r.json()["amount"] == 0

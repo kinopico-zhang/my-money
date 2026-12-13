@@ -9,32 +9,27 @@
 (categories), 快捷指令「从列表中选取」弹给用户点, 点完 POST confirm
 落账。草稿的列/确认/删/看图住 receipt_draft_api (200 行帽分家)。
 """
-import base64
-import binascii
 import hashlib
 import secrets
-from urllib.parse import quote
 from datetime import timedelta, timezone
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import Response
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from .. import account_store, database
 from ..models import User
 from . import store
+from .receipt_body import decode_bytes, read_image
 from .receipt_llm import llm_parse_receipt
-from .receipt_shortcut import build_shortcut
 from .receipt_ocr import ocr_receipt, parse_payment
-from .schemas import ReceiptIn, TokenOut
+from .schemas import TokenOut
 from .store.models import Receipt
 from .store.engine import PROJECT_DIR
 
 router = APIRouter(prefix="/api")
 
-_MAX_IMAGE_BYTES = 6_500_000        # 截图上限 (≈ 截屏 2~3MB, 留足余量)
 _HOME_TZ = timezone(timedelta(hours=8))   # 家用口径: 入账日期时刻按东八区
 
 
@@ -50,11 +45,14 @@ class ReceiptReport(BaseModel):
     category: str = ""               # AI 认出的类别 (树内全名; 空 = 待选)
     categories: list[str] = []       # 待选时候选 (大类, 快捷指令弹列表用)
     entered: bool = False            # 已直接落账 (通知一句完事)
+    notify: str = ""                 # 通知文案 (快捷指令「显示通知」直出)
 
 
 def _auth_user(request: Request, users: Session, bk: Session) -> str:
     """令牌或会话, 有一条就认 (快捷指令带令牌头; 页内导入带 cookie)。"""
-    token_user = store.user_for_token(bk, request.headers.get("x-receipt-token", ""))
+    token = request.headers.get("x-receipt-token", "") \
+        or request.query_params.get("token", "")
+    token_user = store.user_for_token(bk, token)
     if token_user:
         return token_user
     session_user = account_store.user_for_cookie(
@@ -77,35 +75,20 @@ def _receipts_dir() -> Path:
     return PROJECT_DIR / "data" / "receipts"
 
 
-def _decode_image(body: ReceiptIn) -> tuple[bytes, str]:
-    """base64 → 原始字节 + 扩展名 (PNG/JPEG 魔数认, 别的拒收)。
-
-    宽容化 (2026-12-13 用户实报「通知显示不是合法 base64」): iOS 快捷指令
-    的 Base64 编码输出可能带 MIME 换行 (76 字符一折) 或 data: URL 前缀
-    —— 剥前缀 + 默认解码 (丢弃换行等表外字符), 乱输入由魔数关兜底。"""
-    image = body.image.strip()
-    if image.startswith("data:"):
-        image = image.split(",", 1)[-1]        # data:image/png;base64,xxxx
-    try:
-        raw = base64.b64decode(image)          # validate=False: 容换行
-    except (binascii.Error, ValueError) as exc:
-        raise HTTPException(400, "图不是合法的 base64") from exc
-    if len(raw) > _MAX_IMAGE_BYTES:
-        raise HTTPException(413, "图太大了 (上限约 6MB)")
-    if raw.startswith(b"\x89PNG\r\n\x1a\n"):
-        return raw, ".png"
-    if raw.startswith(b"\xff\xd8"):
-        return raw, ".jpg"
-    raise HTTPException(400, "只收截图 (PNG/JPEG)")
-
-
 @router.post("/receipt", response_model=ReceiptReport)
-def upload_receipt(body: ReceiptIn, request: Request,
-                   users: Session = Depends(database.get_users_db),
-                   bk: Session = Depends(store.get_db)) -> ReceiptReport:
-    """收一张图: 存档 → 识别 (AI 优先/OCR 兜底) → 落草稿; 类别猜中直接落账。"""
+async def upload_receipt(request: Request,
+                         users: Session = Depends(database.get_users_db),
+                         bk: Session = Depends(store.get_db)) -> ReceiptReport:
+    """收一张图: 存档 → 识别 (AI 优先/OCR 兜底) → 落草稿; 类别猜中直接落账。
+
+    三种入参 (2026-12-13 iOS 未签名快捷指令拒导入后定型): JSON body
+    {image: base64} (页内导入/旧快捷指令); multipart 文件字段 image=
+    (快捷指令 4 动作版 —— 请求体选「自定义/文件」, 免变量插值); 令牌
+    可在 X-Receipt-Token 头或 ?token= 查询参数 (URL 里带令牌, 快捷指
+    令的 URL 一行纯文本可复制)。回执多一枚 notify 文案 —— 快捷指令的
+    「显示通知」直接展示它, 不用在指令里拼字段。"""
     user = _auth_user(request, users, bk)
-    raw, ext = _decode_image(body)
+    raw, ext = decode_bytes(await read_image(request))
     md5 = hashlib.md5(raw).hexdigest()      # noqa: S324 (去重指纹, 非安全用途)
     old = store.find_receipt_by_md5(bk, user, md5)
     if old is not None:
@@ -128,15 +111,24 @@ def upload_receipt(body: ReceiptIn, request: Request,
 
 def _report(bk: Session, row: Receipt, kind: str, category: str,
             entered: bool) -> ReceiptReport:
-    """收图回执: 已入账的带类别; 待选的带候选大类 (快捷指令弹列表用)。"""
+    """收图回执: 已入账的带类别; 待选的带候选大类 (快捷指令弹列表用)。
+
+    notify 是给快捷指令「显示通知」的整句文案 —— 4 动作版指令里没有
+    字段拼接, 服务器把话配好直接念。"""
     if entered:
-        return ReceiptReport(receipt_id=row.id, amount=row.amount,
-                             merchant=row.merchant, kind=kind,
-                             category=category, entered=True)
-    tops = [name for name in store.category_names(bk, kind) if "/" not in name]
-    return ReceiptReport(receipt_id=row.id, amount=row.amount,
-                         merchant=row.merchant, kind=kind,
-                         category="", categories=tops)
+        return ReceiptReport(
+            receipt_id=row.id, amount=row.amount, merchant=row.merchant,
+            kind=kind, category=category, entered=True,
+            notify=f"已记 {row.merchant} ¥{row.amount:.2f} → {category}")
+    if row.amount > 0:
+        tops = [name for name in store.category_names(bk, kind) if "/" not in name]
+        return ReceiptReport(
+            receipt_id=row.id, amount=row.amount, merchant=row.merchant,
+            kind=kind, category="", categories=tops,
+            notify=f"¥{row.amount:.2f} {row.merchant} 收到, 类别待选 —— 打开账本点一下")
+    return ReceiptReport(
+        receipt_id=row.id, amount=0, merchant=row.merchant, kind=kind,
+        notify="这张图没认出金额 —— 打开账本补一下")
 
 
 def _book_receipt(bk: Session, row: Receipt, kind: str, category: str) -> None:
@@ -157,27 +149,6 @@ def _recognize(path: str, bk: Session) -> tuple[float, str, str, str]:
     text = ocr_receipt(path)
     amount, merchant = parse_payment(text)
     return amount, merchant, "expense", ""
-
-
-@router.get("/receipt-shortcut")
-def download_receipt_shortcut(request: Request,
-                              users: Session = Depends(database.get_users_db),
-                              bk: Session = Depends(store.get_db)) -> Response:
-    """下载「双击记账」快捷指令 (.shortcut, 未签名二进制 plist)。
-
-    谁下载就烤谁的令牌 (装完即用零配置); 地址按本次请求的访问口径现算
-    (公网域名/局域网 IP 都对)。iOS 导入时弹「不受信任的快捷指令」确认
-    一次即可 (家庭自用文件)。"""
-    user = _require_user(request, users)
-    token = store.token_for(bk, user.uuid)
-    here = str(request.url)                    # …/bookkeeping/api/receipt-shortcut
-    receipt_url = here[: here.rfind("/")] + "/receipt"
-    content = build_shortcut(token, receipt_url)
-    return Response(
-        content, media_type="application/octet-stream",
-        headers={"Content-Disposition":
-                 'attachment; filename="bookkeeping-shortcut.shortcut"; '
-                 f"filename*=UTF-8''{quote('双击记账.shortcut')}"})
 
 
 @router.get("/receipt-token", response_model=TokenOut)

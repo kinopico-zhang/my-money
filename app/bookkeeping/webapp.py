@@ -18,6 +18,7 @@ from ..models import User
 from ..schemas import ChangelogVersion
 from . import changelog, store
 from .receipt_api import router as receipt_router
+from .receipt_shortcut import shortcut_router
 from .receipt_draft_api import router as receipt_draft_router
 from .search_api import router as search_router
 from .category_admin import admin as category_admin
@@ -169,6 +170,7 @@ def bookkeeping_sync(body: SyncRequest, request: Request,
 bk_app.include_router(api)
 bk_app.include_router(search_router)
 bk_app.include_router(receipt_router)
+bk_app.include_router(shortcut_router)
 bk_app.include_router(receipt_draft_router)
 bk_app.include_router(category_admin)
 bk_app.include_router(recurring_admin)

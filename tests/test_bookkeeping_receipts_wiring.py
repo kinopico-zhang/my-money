@@ -30,7 +30,7 @@ def test_receipts_view_and_home_card_wiring():
     assert 'pushView("receipts")' in receipts
     # 装车序: receipts.js 在 entry-sheet 之前 (noteReceiptSaved 定义先于调用方)
     assert html.index("bookkeeping-receipts.js") < html.index("bookkeeping-entry-sheet.js")
-    assert 'bookkeeping-receipts.js?v=3"' in html
+    assert 'bookkeeping-receipts.js?v=4"' in html
 
 
 def test_receipt_to_entry_prefill_and_done_hook():
@@ -81,14 +81,22 @@ def test_receipt_shortcut_install_wiring():
     """一键安装 (1.18.0 追加): 下载钮挂端点 (谁下载烤谁的令牌), 说明
     带 iOS 信任确认; 模板与烤制钉在 test_bookkeeping_receipt_shortcut。"""
     receipts = _js("bookkeeping-receipts.js")
+    sc = _js_path("../receipt_shortcut.py")
     api = _js_path("../receipt_api.py")
     css = (_STATIC / "css" / "bookkeeping-panes.css").read_text(encoding="utf-8")
     assert 'href="/bookkeeping/api/receipt-shortcut"' in receipts
-    assert "不受信任" in receipts                    # iOS 导入信任提示如实说
-    assert "download_receipt_shortcut" in api
-    assert "build_shortcut(token, receipt_url)" in api
-    assert "filename*=UTF-8" in api                 # 中文文件名走 RFC 5987
-    assert ".rc-install {" in css
+    assert "多半被系统拒收" in receipts              # 未签名墙如实说 (18.7 实报)
+    # 4 动作引导 + 带 token 的整条 URL (复制即用, 免请求头)
+    assert "rc-steps" in receipts
+    assert "image" in receipts and "notify" in receipts
+    assert "token=${body.token}" in receipts
+    assert "download_receipt_shortcut" in sc        # 端点住 shortcut 模块
+    assert "build_shortcut(token, receipt_url)" in sc
+    assert "filename*=UTF-8" in sc                  # 中文文件名走 RFC 5987
+    assert ".rc-steps {" in css
+    # iOS 18.7 拒未签名文件后的主推路: 4 动作手工配置 + 带 token 的 URL
+    assert "notify" in api                          # 通知文案服务器配好回传
+    assert 'request.query_params.get("token", "")' in api   # 令牌可进 URL
 
 
 def test_receipts_styles_present():
