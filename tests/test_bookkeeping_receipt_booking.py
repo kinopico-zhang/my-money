@@ -151,3 +151,22 @@ def test_receipt_notify_for_zero_amount(usersdb, monkeypatch, tmp_path):
     r = client.post(_RC, json={"image": _b64(_PNG)}, headers=token)
     assert "打开账本" in r.json()["notify"]
     assert r.json()["amount"] == 0
+
+
+def test_receipt_body_diagnoses_wrong_shapes(usersdb, monkeypatch, tmp_path):
+    """错形态自述 (2026-12-13 用户双击 400 排障): 表单全文本字段 → 第一个
+    值当 base64 兜底认; 真 JSON 缺 image 字段 → 400 带收到的字段名;
+    乱 JSON → 400 自述该配什么。通知里直接可读, 不再靠猜。"""
+    _setup(monkeypatch, tmp_path)
+    client, _ = _user(usersdb, "记账人甲")
+    token = {"x-receipt-token": _token_of(client)}
+    # 表单文本字段装 base64 (快捷指令表单体误配的形态): 也认
+    r = client.post(_RC, data={"image": _b64(_PNG)}, headers=token)
+    assert r.status_code == 200, r.text
+    assert r.json()["amount"] == 12.5
+    # JSON 缺 image 字段: 400 带字段名诊断
+    r2 = client.post(_RC, json={"img": "x"}, headers=token)
+    assert r2.status_code == 400 and "img" in r2.text
+    # 非对象 JSON: 400 自述配置
+    r3 = client.post(_RC, json=["x"], headers=token)
+    assert r3.status_code == 400 and "JSON" in r3.text

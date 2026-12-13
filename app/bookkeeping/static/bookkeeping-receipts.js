@@ -49,13 +49,14 @@ async function renderReceiptsView(target) {
   target.innerHTML = `
     <div class="rc-head">
       <h2>截图记账</h2>
-      <p>iPhone 上新建一条快捷指令, 四个动作 (下面的网址一点就复制, 含你的
+      <p>iPhone 上新建一条快捷指令, 五个动作 (下面的网址一点就复制, 含你的
       令牌):</p>
       <ol class="rc-steps">
         <li><b>截取屏幕截图</b></li>
+        <li><b>Base64 编码</b>:输入选上游的「截取的屏幕截图」</li>
         <li><b>获取 URL 内容</b>:网址粘贴复制来的那条;方法 POST;展开
-        「显示更多」→ 请求体「自定义」→ 加一个字段:名称 <code>image</code>,
-        类型选「文件」, 值选上游的「截取的屏幕截图」</li>
+        「显示更多」→ 请求体选 <code>JSON</code> → 添加字段:名称
+        <code>image</code>,值选上游的「Base64 编码的文本」</li>
         <li><b>获取词典值</b>:取上游「获取 URL 内容的结果」里的
         <code>notify</code></li>
         <li><b>显示通知</b>:内容选上游的「词典值」</li>
@@ -72,8 +73,6 @@ async function renderReceiptsView(target) {
         <button type="button" class="rc-copy" id="rc-copy">复制令牌</button>
         <button type="button" class="rc-reset" id="rc-reset">换新</button>
       </div>
-      <a class="rc-install" href="/bookkeeping/api/receipt-shortcut"
-         download>试试直接下载快捷指令文件 (iOS 18 起多半被系统拒收, 拒了就照上面四步配)</a>
     </div>
     <div class="card rc-list-card">
       <div class="rc-list-title">待记草稿</div>

@@ -30,7 +30,7 @@ def test_receipts_view_and_home_card_wiring():
     assert 'pushView("receipts")' in receipts
     # 装车序: receipts.js 在 entry-sheet 之前 (noteReceiptSaved 定义先于调用方)
     assert html.index("bookkeeping-receipts.js") < html.index("bookkeeping-entry-sheet.js")
-    assert 'bookkeeping-receipts.js?v=4"' in html
+    assert 'bookkeeping-receipts.js?v=5"' in html
 
 
 def test_receipt_to_entry_prefill_and_done_hook():
@@ -84,10 +84,11 @@ def test_receipt_shortcut_install_wiring():
     sc = _js_path("../receipt_shortcut.py")
     api = _js_path("../receipt_api.py")
     css = (_STATIC / "css" / "bookkeeping-panes.css").read_text(encoding="utf-8")
-    assert 'href="/bookkeeping/api/receipt-shortcut"' in receipts
-    assert "多半被系统拒收" in receipts              # 未签名墙如实说 (18.7 实报)
-    # 4 动作引导 + 带 token 的整条 URL (复制即用, 免请求头)
+    # 5 动作引导 (2026-12-13 修: 「自定义+文件字段」在 iOS 上不存在 —
+    # 请求体只有 JSON/表单; JSON+Base64 是用户实证可行的形态) +
+    # 带 token 的整条 URL (复制即用, 免请求头)
     assert "rc-steps" in receipts
+    assert "Base64 编码" in receipts and "JSON" in receipts
     assert "image" in receipts and "notify" in receipts
     assert "token=${body.token}" in receipts
     assert "download_receipt_shortcut" in sc        # 端点住 shortcut 模块
