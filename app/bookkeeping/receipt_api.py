@@ -93,8 +93,12 @@ async def upload_receipt(request: Request,
     md5 = hashlib.md5(raw).hexdigest()      # noqa: S324 (去重指纹, 非安全用途)
     old = store.find_receipt_by_md5(bk, user, md5)
     if old is not None:
-        return ReceiptReport(duplicate=True, receipt_id=old.id,
-                             amount=old.amount, merchant=old.merchant)
+        # 手抖双击两下: 回执也要给表单网址 (照旧弹预填表单, 保存只记一笔)
+        report = _report(old, "expense", "", request)
+        report.duplicate = True
+        if request.query_params.get("fmt") == "text":
+            return Response(report.form_url, media_type="text/plain; charset=utf-8")
+        return report
     folder = _receipts_dir()
     folder.mkdir(parents=True, exist_ok=True)
     fname = f"{secrets.token_hex(8)}{ext}"
