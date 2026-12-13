@@ -21,11 +21,13 @@ from pathlib import Path
 _TIMEOUT_S = 12
 _DEFAULT_MODEL = "deepseek-v4.1-flash"
 _PROMPT_HEAD = ("这是支付截图。只输出 JSON (不要多余文字): "
-                '{"amount": 金额数字, "merchant": "商户名", '
+                '{"amount": 金额数字, "merchant": "店铺", "goods": "买的东西", '
                 '"kind": "expense或income", "category": "类别"}。'
-                "商户名只取店铺主体名 (如「拼多多」「瑞幸咖啡」), "
-                "去掉「小程序」「App」「商户」这类后缀、乱码符号与页面边角字"
-                " (2026-12-13 实报: 拼多多支付页抠出「拼多多川｝J 小程序 拼」)。"
+                "merchant 只填收款的店铺/平台主体名 (如「拼多多」「瑞幸」), "
+                "去掉「小程序」「App」「商户」后缀与乱码符号; goods 填买的"
+                "商品或服务 (页面上的商品名/订单摘要, 如「拖把」「拿铁咖啡」), "
+                "认不出填空串 —— 用户备注要的是买的东西, 不是店铺名"
+                " (2026-12-13 用户点名)。"
                 "支付/消费页 kind=expense, 收款/转账到账页 kind=income; "
                 "category 从下面两份列表里选全名, 都不贴切或看不出填空串。"
                 "支出类别: ")
@@ -36,11 +38,12 @@ _JSON_OBJ_RE = re.compile(r"\{[^{}]*}")
 def llm_parse_receipt(image_path: str,
                       categories: list[str],
                       income_categories: list[str]
-                      ) -> tuple[float, str, str, str] | None:
-    """视觉模型读图 → (金额, 商户, 方向, 类别); 不顺利返回 None (降级 OCR)。
+                      ) -> tuple[float, str, str, str, str] | None:
+    """视觉模型读图 → (金额, 店铺, 买的东西, 方向, 类别); 不顺利返回 None。
 
     类别列表由调用方喂 (家里的真树): AI 只能从中选全名, 选不出给空串
-    —— 类别拿不准的走「从列表中选取」让用户点 (1.18.0 交互入账)。"""
+    —— 类别拿不准的走「从列表中选取」让用户点 (1.18.0 交互入账)。
+    goods 是用户点名的备注口径: 买的东西优先, 店铺只做兜底。"""
     url = _conf("MYMONEY_RECEIPT_LLM_URL")
     token = _conf("MYMONEY_RECEIPT_LLM_TOKEN")
     if not url or not token:
@@ -92,8 +95,8 @@ def _post_messages(url: str, token: str, payload: dict[str, object]) -> str:
     return "\n".join(texts)
 
 
-def _extract(answer: str) -> tuple[float, str, str, str] | None:
-    """从模型答文里抠 {amount, merchant, kind, category}; 不像话就 None。"""
+def _extract(answer: str) -> tuple[float, str, str, str, str] | None:
+    """从模型答文里抠 {amount, merchant, goods, kind, category}; 不像话 None。"""
     match = _JSON_OBJ_RE.search(answer)
     if not match:
         return None
@@ -101,12 +104,13 @@ def _extract(answer: str) -> tuple[float, str, str, str] | None:
         obj = json.loads(match.group(0))
         amount = float(obj["amount"])
         merchant = str(obj.get("merchant", "")).strip()
+        goods = str(obj.get("goods", "")).strip()
         kind = str(obj.get("kind", "expense")).strip()
         category = str(obj.get("category", "")).strip()
     except (KeyError, TypeError, ValueError):
         return None
     if not (0 < amount <= 1e9) or not merchant:
-        return None                    # 金额不像钱/商户空: 交给 OCR 再试
+        return None                    # 金额不像钱/店铺空: 交给 OCR 再试
     if kind not in ("expense", "income"):
         kind = "expense"
-    return amount, merchant[:40], kind, category[:24]
+    return amount, merchant[:40], goods[:40], kind, category[:24]

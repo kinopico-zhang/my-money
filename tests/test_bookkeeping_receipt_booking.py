@@ -37,63 +37,63 @@ def _token_of(client) -> str:
     return str(r.json()["token"])
 
 
-def test_receipt_auto_enters_when_category_guessed(usersdb, monkeypatch, tmp_path):
-    """1.18.0 交互入账 (用户令「判断不出来类别才让用户选」): AI 猜中树内
-    类别 → 收图当场直接落账 (草稿即收档, 通知一句完事); AI 幻觉的树外
-    类别当没猜中 → 待选路。服务端行 = recurring.materialize 同款,
-    同步协议本来就认 —— 下次 sync 下行带这笔。"""
+def test_receipt_form_flow_when_category_guessed(usersdb, monkeypatch, tmp_path):
+    """1.18.3 表单流 (用户定稿「弹出表单, 填好之后再提交」): 收图不自动
+    入账 —— 回执带 form_url (打开即预填的记一笔表单), 草稿留待记; 幻觉
+    树外类别当没认出 (cat 空)。账行只在用户保存后才出现。"""
     _setup(monkeypatch, tmp_path)
     monkeypatch.setattr(receipt_api, "llm_parse_receipt",
-                        lambda *a: (15.99, "拼多多", "expense", "购物"))
+                        lambda *a: (15.99, "拼多多", "拖把", "expense", "购物"))
     jia, _ = _user(usersdb, "记账人甲")
     token = {"x-receipt-token": _token_of(jia)}
     r = jia.post(_RC, json={"image": _b64(_PNG)}, headers=token)
     body = r.json()
-    assert body["entered"] and body["category"] == "购物" and not body["categories"]
-    assert jia.get(_LIST).json() == []              # 草稿已收档
-    rows = _sync(jia)                                # 下行: 服务端行的正常路
-    made = [e for e in rows["entries"]
-            if e["amount"] == 15.99 and e["note"] == "拼多多"]
-    assert made and made[0]["created_by_name"] == "记账人甲"
-    # 幻觉类别 (树外): 当没猜中 → 待选回执带候选
+    assert body["category"] == "购物"
+    form = body["form_url"]
+    assert form.startswith("/bookkeeping/?")
+    for frag in ("rc=", "amt=15.99", "note=%E6%8B%96%E6%8A%8A", "cat="):
+        assert frag in form, frag              # 金额/买的东西/类别全带
+    assert _sync(jia)["entries"] == []         # 没自动入账 (等表单保存)
+    rows = jia.get(_LIST).json()
+    assert len(rows) == 1 and rows[0]["amount"] == 15.99
+    # 幻觉类别 (树外): cat 空, 表单照弹
     monkeypatch.setattr(receipt_api, "llm_parse_receipt",
-                        lambda *a: (9.9, "某店", "expense", "不存在的类"))
+                        lambda *a: (9.9, "某店", "", "expense", "不存在的类"))
     r2 = jia.post(_RC, json={"image": _b64(_JPG)}, headers=token)
-    assert not r2.json()["entered"] and r2.json()["categories"]
+    assert "cat=&" in r2.json()["form_url"]
+
 
 
 def test_receipt_confirm_books_entry(usersdb, monkeypatch, tmp_path):
-    """确认入账: 快捷指令「从列表中选取」点完类别 POST confirm → 服务端
-    落账 + 草稿收档; 金额没认出的草稿不许 confirm (进 app 补); 别人的
+    """确认入账 (API 路; 快捷指令主路已改表单流): 用户点了类别 → 服务端
+    落账 + 草稿收档; 金额没认出的草稿不许 confirm (进表单补); 别人的
     草稿 404; 重复 confirm 400。"""
     _setup(monkeypatch, tmp_path)
     monkeypatch.setattr(receipt_api, "llm_parse_receipt",
-                        lambda *a: (98.0, "全家便利店", "expense", ""))
+                        lambda *a: (98.0, "全家便利店", "便当", "expense", ""))
     jia, _ = _user(usersdb, "记账人甲")
     token = {"x-receipt-token": _token_of(jia)}
     body = jia.post(_RC, json={"image": _b64(_PNG)}, headers=token).json()
     rid = body["receipt_id"]
-    cats = body["categories"]
-    assert cats                          # 候选大类在场 (弹列表用)
-    pick = cats[0]
-    r = jia.post(f"{_LIST}/{rid}/confirm", json={"category": pick})
-    assert r.status_code == 200 and r.json()["entered"] and r.json()["category"] == pick
+    r = jia.post(f"{_LIST}/{rid}/confirm", json={"category": "餐饮"})
+    assert r.status_code == 200 and r.json()["category"] == "餐饮"
     assert jia.get(_LIST).json() == []
     rows = _sync(jia)
-    assert any(e["amount"] == 98.0 and e["category"] == pick
-               for e in rows["entries"])
+    assert any(e["amount"] == 98.0 and e["category"] == "餐饮"
+               and e["note"] == "便当" for e in rows["entries"])
     # 重复 confirm: 400 (已经记过)
     assert jia.post(f"{_LIST}/{rid}/confirm",
-                    json={"category": pick}).status_code == 400
-    # 金额没认出: 400 (进 app 补)
-    monkeypatch.setattr(receipt_api, "llm_parse_receipt", lambda *a: (0, "", "expense", ""))
+                    json={"category": "餐饮"}).status_code == 400
+    # 金额没认出: 400 (进表单补)
+    monkeypatch.setattr(receipt_api, "llm_parse_receipt", lambda *a: (0, "", "", "expense", ""))
     b2 = jia.post(_RC, json={"image": _b64(_JPG)}, headers=token).json()
     assert jia.post(f"{_LIST}/{b2['receipt_id']}/confirm",
-                    json={"category": pick}).status_code == 400
+                    json={"category": "餐饮"}).status_code == 400
     # 别人的草稿: 404
     yi, _ = _user(usersdb, "记账人乙")
     assert yi.post(f"{_LIST}/{b2['receipt_id']}/confirm",
-                   json={"category": pick}).status_code == 404
+                   json={"category": "餐饮"}).status_code == 404
+
 
 
 def test_receipt_delete_removes_row_and_image(usersdb, monkeypatch, tmp_path):
@@ -101,7 +101,7 @@ def test_receipt_delete_removes_row_and_image(usersdb, monkeypatch, tmp_path):
     收档的也能删 (图不留)。"""
     folder = _setup(monkeypatch, tmp_path)
     monkeypatch.setattr(receipt_api, "llm_parse_receipt",
-                        lambda *a: (5.0, "店", "expense", ""))
+                        lambda *a: (5.0, "店", "", "expense", ""))
     jia, _ = _user(usersdb, "记账人甲")
     token = {"x-receipt-token": _token_of(jia)}
     body = jia.post(_RC, json={"image": _b64(_PNG)}, headers=token).json()
@@ -122,35 +122,34 @@ def test_receipt_accepts_multipart_and_token_query(usersdb, monkeypatch, tmp_pat
     notify 通知文案 (快捷指令「显示通知」直出)。"""
     _setup(monkeypatch, tmp_path)
     monkeypatch.setattr(receipt_api, "llm_parse_receipt",
-                        lambda *a: (15.99, "拼多多", "expense", "购物"))
+                        lambda *a: (15.99, "拼多多", "拖把", "expense", "购物"))
     client, _ = _user(usersdb, "记账人甲")
     token = _token_of(client)
     r = client.post(f"{_RC}?token={token}",
                     files={"image": ("pay.png", _PNG, "image/png")})
     body = r.json()
     assert r.status_code == 200, r.text
-    assert body["entered"] and body["category"] == "购物"
-    assert body["notify"] == "已记 拼多多 ¥15.99 → 购物"
+    assert body["category"] == "购物" and "form_url" in body
+    assert "note=%E6%8B%96%E6%8A%8A" in body["form_url"]   # 备注口径: 商品
     # 令牌错在 URL 里: 401 (会话兜底没带)
     bare = TestClient(m_app.app)
     bad = bare.post(f"{_RC}?token=wrong", files={"image": ("p.png", _PNG, "image/png")})
     assert bad.status_code == 401
     # 类别没猜中: notify 引导进 app
     monkeypatch.setattr(receipt_api, "llm_parse_receipt",
-                        lambda *a: (9.9, "店", "expense", ""))
+                        lambda *a: (9.9, "店", "", "expense", ""))
     r2 = client.post(f"{_RC}?token={token}",
                      files={"image": ("p2.jpg", _JPG, "image/jpeg")})
-    assert "打开账本" in r2.json()["notify"]
+    assert "form_url" in r2.json()
 
 
-def test_receipt_notify_for_zero_amount(usersdb, monkeypatch, tmp_path):
-    """金额没认出: notify 如实说「打开账本补一下」, 草稿照落。"""
+def test_receipt_form_url_for_zero_amount(usersdb, monkeypatch, tmp_path):
+    """金额没认出: form_url 照带 (amt 空), 表单弹开等手填。"""
     _setup(monkeypatch, tmp_path, ocr_text="")
     client, _ = _user(usersdb, "记账人甲")
     token = {"x-receipt-token": _token_of(client)}
     r = client.post(_RC, json={"image": _b64(_PNG)}, headers=token)
-    assert "打开账本" in r.json()["notify"]
-    assert r.json()["amount"] == 0
+    assert r.json()["amount"] == 0 and "amt=&" in r.json()["form_url"]
 
 
 def test_receipt_body_diagnoses_wrong_shapes(usersdb, monkeypatch, tmp_path):

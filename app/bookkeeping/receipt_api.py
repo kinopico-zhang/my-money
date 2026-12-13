@@ -11,6 +11,7 @@
 """
 import hashlib
 import secrets
+from urllib.parse import urlencode
 from datetime import timedelta, timezone
 from pathlib import Path
 
@@ -30,7 +31,7 @@ from .store.engine import PROJECT_DIR
 
 router = APIRouter(prefix="/api")
 
-_HOME_TZ = timezone(timedelta(hours=8))   # 家用口径: 入账日期时刻按东八区
+_HOME_TZ = timezone(timedelta(hours=8))   # 家用口径: 表单日期时刻按东八区
 
 
 class ReceiptReport(BaseModel):
@@ -41,11 +42,10 @@ class ReceiptReport(BaseModel):
     receipt_id: int
     amount: float
     merchant: str
+    goods: str = ""                  # 买的东西 (备注用它; 空 = 店铺兜底)
     kind: str = "expense"            # expense / income
     category: str = ""               # AI 认出的类别 (树内全名; 空 = 待选)
-    categories: list[str] = []       # 待选时候选 (大类, 快捷指令弹列表用)
-    entered: bool = False            # 已直接落账 (通知一句完事)
-    notify: str = ""                 # 通知文案 (快捷指令「显示通知」直出)
+    form_url: str = ""               # 打开即预填的记一笔表单 (快捷指令末步)
 
 
 def _auth_user(request: Request, users: Session, bk: Session) -> str:
@@ -98,57 +98,42 @@ async def upload_receipt(request: Request,
     folder.mkdir(parents=True, exist_ok=True)
     fname = f"{secrets.token_hex(8)}{ext}"
     (folder / fname).write_bytes(raw)
-    amount, merchant, kind, category = _recognize(str(folder / fname), bk)
+    amount, merchant, goods, kind, category = _recognize(str(folder / fname), bk)
     if category and category not in store.category_names(bk, kind):
         category = ""                       # AI 幻觉的树外名: 当没认出
-    entered = bool(amount and category)
-    row = store.create_receipt(bk, user, fname, md5, amount, merchant,
-                               f"{amount} {merchant} {kind} {category}")
-    if entered:
-        _book_receipt(bk, row, kind, category)
-    return _report(bk, row, kind, category, entered)
+    row = store.create_receipt(bk, user, fname, md5, amount, merchant, goods,
+                               f"{amount} {merchant} {goods} {kind} {category}")
+    # 表单流 (1.18.3 用户定稿「弹出表单, 填好之后再提交」): 不自动入账,
+    # 回执带 form_url —— 快捷指令最后一步「打开 URL」弹出记一笔表单,
+    # 全部预填, 用户过目调整后点保存才入账 (走正常建账路)。
+    return _report(row, kind, category)
 
 
-def _report(bk: Session, row: Receipt, kind: str, category: str,
-            entered: bool) -> ReceiptReport:
-    """收图回执: 已入账的带类别; 待选的带候选大类 (快捷指令弹列表用)。
-
-    notify 是给快捷指令「显示通知」的整句文案 —— 4 动作版指令里没有
-    字段拼接, 服务器把话配好直接念。"""
-    if entered:
-        return ReceiptReport(
-            receipt_id=row.id, amount=row.amount, merchant=row.merchant,
-            kind=kind, category=category, entered=True,
-            notify=f"已记 {row.merchant} ¥{row.amount:.2f} → {category}")
-    if row.amount > 0:
-        tops = [name for name in store.category_names(bk, kind) if "/" not in name]
-        return ReceiptReport(
-            receipt_id=row.id, amount=row.amount, merchant=row.merchant,
-            kind=kind, category="", categories=tops,
-            notify=f"¥{row.amount:.2f} {row.merchant} 收到, 类别待选 —— 打开账本点一下")
-    return ReceiptReport(
-        receipt_id=row.id, amount=0, merchant=row.merchant, kind=kind,
-        notify="这张图没认出金额 —— 打开账本补一下")
-
-
-def _book_receipt(bk: Session, row: Receipt, kind: str, category: str) -> None:
-    """草稿直接落账 (recurring.materialize 同款服务端行) + 草稿收档。"""
+def _report(row: Receipt, kind: str, category: str) -> ReceiptReport:
+    """收图回执 (表单流): form_url 打开即预填的记一笔表单 —— 金额/备注
+    (买的东西)/类别/日期时刻全带, 快捷指令「打开 URL」一步弹给用户,
+    检查调整后保存才入账 (填好之后再提交)。"""
     when = row.created_at.astimezone(_HOME_TZ)
-    store.create_entry_from_receipt(
-        bk, row.user, when.strftime("%Y-%m-%d"), when.strftime("%H:%M"),
-        row.amount, kind, category, row.merchant)
-    store.mark_done(bk, row.id)
+    display = row.goods or row.merchant          # 备注口径: 买的东西优先
+    form = urlencode({
+        "rc": row.id, "amt": row.amount or "", "note": display,
+        "merch": row.merchant, "cat": category, "kind": kind,
+        "d": when.strftime("%Y-%m-%d"), "t": when.strftime("%H:%M")})
+    return ReceiptReport(
+        receipt_id=row.id, amount=row.amount, merchant=row.merchant,
+        goods=row.goods, kind=kind, category=category,
+        form_url=f"/bookkeeping/?{form}")
 
 
-def _recognize(path: str, bk: Session) -> tuple[float, str, str, str]:
-    """识别: AI 优先 (喂家里的真树猜类别) → 本地 OCR 兜底 (不猜类别)。"""
+def _recognize(path: str, bk: Session) -> tuple[float, str, str, str, str]:
+    """识别: AI 优先 (喂家里的真树猜类别) → 本地 OCR 兜底 (不猜类别/商品)。"""
     parsed = llm_parse_receipt(path, store.category_names(bk, "expense"),
                                store.category_names(bk, "income"))
     if parsed is not None:
         return parsed
     text = ocr_receipt(path)
     amount, merchant = parse_payment(text)
-    return amount, merchant, "expense", ""
+    return amount, merchant, "", "expense", ""
 
 
 @router.get("/receipt-token", response_model=TokenOut)

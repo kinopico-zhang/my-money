@@ -37,7 +37,7 @@ def list_receipts(request: Request,
     return [ReceiptOut(
         id=row.id,
         created_at=row.created_at.replace(tzinfo=timezone.utc),
-        amount=row.amount, merchant=row.merchant,
+        amount=row.amount, merchant=row.merchant, goods=row.goods,
         image_url=f"/bookkeeping/api/receipts/{row.id}/image")
         for row in store.list_pending(bk, user.uuid)]
 
@@ -63,11 +63,11 @@ def receipt_confirm(receipt_id: int, body: ConfirmIn, request: Request,
     when = row.created_at.astimezone(_HOME_TZ)
     store.create_entry_from_receipt(
         bk, row.user, when.strftime("%Y-%m-%d"), when.strftime("%H:%M"),
-        row.amount, kind, body.category, row.merchant)
+        row.amount, kind, body.category, row.goods or row.merchant)
     store.mark_done(bk, row.id)
     return ReceiptReport(receipt_id=row.id, amount=row.amount,
-                         merchant=row.merchant, kind=kind,
-                         category=body.category, entered=True)
+                         merchant=row.merchant, goods=row.goods, kind=kind,
+                         category=body.category)
 
 
 def _kind_for_category(bk: Session, category: str) -> str | None:

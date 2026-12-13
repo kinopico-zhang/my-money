@@ -108,7 +108,8 @@ class Receipt(EntryBase):
     image: Mapped[str]                                    # 文件名 (data/receipts/ 下)
     md5: Mapped[str]                                      # 图指纹 (去重)
     amount: Mapped[float] = mapped_column(default=0.0)    # 认出的金额 (0 = 待人工)
-    merchant: Mapped[str] = mapped_column(default="")     # 商户名 (空 = 待人工)
+    merchant: Mapped[str] = mapped_column(default="")     # 店铺/收款方 (空 = 待人工)
+    goods: Mapped[str] = mapped_column(default="")        # 买的东西 (1.18.3: 备注用它, 空 = 店铺兜底)
     ocr_text: Mapped[str] = mapped_column(default="")     # OCR 全文 (复核/排障)
     status: Mapped[str] = mapped_column(default="pending")   # pending / done
 

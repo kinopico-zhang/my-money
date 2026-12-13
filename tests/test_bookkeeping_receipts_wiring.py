@@ -30,7 +30,7 @@ def test_receipts_view_and_home_card_wiring():
     assert 'pushView("receipts")' in receipts
     # 装车序: receipts.js 在 entry-sheet 之前 (noteReceiptSaved 定义先于调用方)
     assert html.index("bookkeeping-receipts.js") < html.index("bookkeeping-entry-sheet.js")
-    assert 'bookkeeping-receipts.js?v=5"' in html
+    assert 'bookkeeping-receipts.js?v=7"' in html
 
 
 def test_receipt_to_entry_prefill_and_done_hook():
@@ -40,7 +40,7 @@ def test_receipt_to_entry_prefill_and_done_hook():
     receipts = _js("bookkeeping-receipts.js")
     pad = _js("bookkeeping-amount-pad.js")
     assert "function openReceiptSheet(row)" in receipts
-    assert 'note: row.merchant,' in receipts
+    assert 'note: row.goods || row.merchant || ""' in receipts
     assert "row.amount || \"\"" in receipts          # 0 (没认出) = 空着等手填
     assert "rcState.sheetReceiptId = row.id;" in receipts
     assert "function noteReceiptSaved()" in receipts
@@ -70,7 +70,7 @@ def test_receipt_llm_first_ocr_fallback_wiring():
     llm = _js_path("../receipt_llm.py")
     assert "parsed = llm_parse_receipt(path, store.category_names" in api
     assert api.index("llm_parse_receipt(path") < api.index("ocr_receipt(path)")
-    assert "kind, category = _recognize" in api       # 回执带方向+类别
+    assert "amount, merchant, goods, kind, category = _recognize" in api
     assert "MYMONEY_RECEIPT_LLM_URL" in llm
     assert "MYMONEY_RECEIPT_LLM_TOKEN" in llm
     assert "MYMONEY_RECEIPT_LLM_MODEL" in llm
@@ -89,7 +89,9 @@ def test_receipt_shortcut_install_wiring():
     # 带 token 的整条 URL (复制即用, 免请求头)
     assert "rc-steps" in receipts
     assert "Base64 编码" in receipts and "JSON" in receipts
-    assert "image" in receipts and "notify" in receipts
+    # 备注口径 (1.18.3 用户点名「备注是买的东西」): goods 优先店铺兜底
+    assert "note: row.goods || row.merchant" in receipts
+    assert "image" in receipts and "form_url" in receipts
     assert "token=${body.token}" in receipts
     assert "download_receipt_shortcut" in sc        # 端点住 shortcut 模块
     assert "build_shortcut(token, receipt_url)" in sc
@@ -123,11 +125,10 @@ def test_receipt_confirm_and_delete_wiring():
     # AI 猜类别: 树喂进提示词, 幻觉树外名当没猜中
     assert '"category": "类别"' in api or 'category' in api
     assert 'if category and category not in store.category_names' in api
-    assert "entered = bool(amount and category)" in api
-    assert "_book_receipt(bk, row, kind, category)" in api
-    # 回执字段: entered / category / categories (快捷指令「如果」分支用)
-    assert "entered: bool = False" in api
-    assert "categories: list[str] = []" in api
+    assert "form_url" in api and "urlencode" in api
+    assert '"填好之后再提交"' in api or "填好之后再提交" in api
+    # 回执字段: form_url (快捷指令末步「打开 URL」弹预填表单)
+    assert 'form_url: str = ""' in api
     # confirm / delete 路由 (draft 分家文件)
     assert '@router.post("/receipts/{receipt_id}/confirm"' in draft
     assert '@router.delete("/receipts/{receipt_id}")' in draft

@@ -85,6 +85,11 @@ def migrate_columns(eng: Engine | None = None) -> None:
         if "tags" not in cols:     # v2.5: 标签 (逗号连接)
             conn.exec_driver_sql(
                 "ALTER TABLE entries ADD COLUMN tags TEXT NOT NULL DEFAULT ''")
+        rc_cols = {r[1] for r in
+                   conn.exec_driver_sql("PRAGMA table_info(receipts)")}
+        if rc_cols and "goods" not in rc_cols:   # 1.18.3: 买的东西 (备注用它)
+            conn.exec_driver_sql(
+                "ALTER TABLE receipts ADD COLUMN goods TEXT NOT NULL DEFAULT ''")
         cat_cols = {r[1] for r in
                     conn.exec_driver_sql("PRAGMA table_info(categories)")}
         if cat_cols and "color" not in cat_cols:   # 1.4.0: 图标自选色 (空 = 方向色);

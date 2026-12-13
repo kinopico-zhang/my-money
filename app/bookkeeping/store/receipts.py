@@ -26,10 +26,12 @@ def find_receipt_by_md5(bk: Session, user: str, md5: str) -> Receipt | None:
 
 
 def create_receipt(bk: Session, user: str, image: str, md5: str,
-                   amount: float, merchant: str, ocr_text: str) -> Receipt:
+                   amount: float, merchant: str, goods: str,
+                   ocr_text: str) -> Receipt:
     """落一张草稿 (草稿不删行: 记好的收档成 done, 图供回看)。"""
     row = Receipt(user=user, created_at=_now(), image=image, md5=md5,
-                  amount=amount, merchant=merchant[:60], ocr_text=ocr_text[:4000])
+                  amount=amount, merchant=merchant[:60], goods=goods[:60],
+                  ocr_text=ocr_text[:4000])
     bk.add(row)
     bk.commit()
     return row

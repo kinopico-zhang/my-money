@@ -23,12 +23,12 @@ def test_llm_none_without_gateway_config():
 
 def test_extract_takes_json_object():
     """干净 JSON / fenced 前后带杂字都认; 没对象/金额不像钱/商户空 → None。"""
-    assert _extract('{"amount": 12.5, "merchant": "瑞幸咖啡", '
+    assert _extract('{"amount": 12.5, "merchant": "瑞幸", "goods": "拿铁", '
                     '"kind": "expense", "category": "餐饮/饮品"}') \
-        == (12.5, "瑞幸咖啡", "expense", "餐饮/饮品")
+        == (12.5, "瑞幸", "拿铁", "expense", "餐饮/饮品")
     assert _extract('好的!```json\n{"amount": 58, "merchant": "全家",'
-                    ' "kind": "income", "category": "工资"}\n```以上') \
-        == (58.0, "全家", "income", "工资")
+                    ' "goods": "便当", "kind": "income", "category": "工资"}\n```以上') \
+        == (58.0, "全家", "便当", "income", "工资")
     assert _extract("我看不清这张图") is None
     assert _extract('{"amount": 0, "merchant": "x"}') is None      # 金额不像钱
     assert _extract('{"amount": 12.5, "merchant": ""}') is None    # 商户空
@@ -37,10 +37,10 @@ def test_extract_takes_json_object():
 def test_extract_normalizes_kind_and_caps():
     """方向认不出的归支出; 类别/商户超长截断 (不入库的脏值不外带)。"""
     got = _extract('{"amount": 9.9, "merchant": "店", "kind": "花销"}')
-    assert got is not None and got[2] == "expense"
+    assert got is not None and got[3] == "expense"
     long_cat = _extract('{"amount": 9.9, "merchant": "店", "kind": "income",'
                         ' "category": "' + "长" * 40 + '"}')
-    assert long_cat is not None and long_cat[3] == "长" * 24
+    assert long_cat is not None and long_cat[4] == "长" * 24
 
 
 def test_llm_parses_gateway_answer(monkeypatch):
@@ -51,11 +51,11 @@ def test_llm_parses_gateway_answer(monkeypatch):
     def fake_post(url, token, payload):
         text = str(payload["messages"][0]["content"][-1]["text"])
         assert "餐饮/饮品" in text and "工资" in text   # 树真喂进了提示词
-        return '思考中…\n{"amount": 12.50, "merchant": "瑞幸咖啡(上梅林店)", '\
-               '"kind": "expense", "category": "餐饮/饮品"}'
+        return '思考中…\n{"amount": 12.50, "merchant": "瑞幸(上梅林店)", '\
+               '"goods": "生椰拿铁", "kind": "expense", "category": "餐饮/饮品"}'
 
     monkeypatch.setattr(receipt_llm, "_post_messages", fake_post)
-    assert _call() == (12.5, "瑞幸咖啡(上梅林店)", "expense", "餐饮/饮品")
+    assert _call() == (12.5, "瑞幸(上梅林店)", "生椰拿铁", "expense", "餐饮/饮品")
 
 
 def test_llm_failure_degrades_to_none(monkeypatch):

@@ -71,6 +71,7 @@ class ReceiptOut(BaseModel):
     created_at: datetime
     amount: float
     merchant: str
+    goods: str = ""                  # 买的东西 (备注预填用它; 空 = 店铺兜底)
     image_url: str
 
 

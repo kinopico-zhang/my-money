@@ -8,7 +8,8 @@
 // 个收图接口 (有会话 cookie, 令牌只给快捷指令用)。
 "use strict";
 /* global $, esc, openSheet, pushView, pushStack */
-/* exported noteReceiptSaved, rcState, refreshReceipts, renderReceiptsView */
+/* exported noteReceiptSaved, openReceiptFromUrl, rcState, refreshReceipts,
+            renderReceiptsView */
 
 const rcState = { rows: [], sheetReceiptId: null };   // 草稿列表 + 正在记的那张
 let rcToastTimer = 0;                                // 小提示的自收定时器
@@ -58,16 +59,16 @@ async function renderReceiptsView(target) {
         「显示更多」→ 请求体选 <code>JSON</code> → 添加字段:名称
         <code>image</code>,值选上游的「Base64 编码的文本」</li>
         <li><b>获取词典值</b>:取上游「获取 URL 内容的结果」里的
-        <code>notify</code></li>
-        <li><b>显示通知</b>:内容选上游的「词典值」</li>
+        <code>form_url</code></li>
+        <li><b>打开 URL</b>:网址选上游的「词典值」</li>
       </ol>
       <div class="rc-token-row">
         <code id="rc-url">…</code>
         <button type="button" class="rc-copy" id="rc-copy-url">复制网址</button>
       </div>
       <p class="rc-install-note">配完绑到 设置→辅助功能→触控→轻点背面→
-      轻点两下。付完款双击背面: 类别认出来直接入账 (通知报金额), 没认出
-      通知会说「打开账本点一下」。</p>
+      轻点两下。付完款双击背面: 记一笔表单当场弹出, 金额/备注/类别全都
+      填好了, 过目调整后点保存才入账。</p>
       <div class="rc-token-row">
         <code id="rc-token">…</code>
         <button type="button" class="rc-copy" id="rc-copy">复制令牌</button>
@@ -127,7 +128,7 @@ function renderReceiptList(scope) {
       <img class="rc-thumb" alt="截图" src="${esc(row.image_url)}">
       <div class="rc-mid">
         <b class="rc-amt">${row.amount ? `¥${Number(row.amount).toFixed(2)}` : "金额待填"}</b>
-        <span class="rc-who">${esc(row.merchant || "商户待填")} ·
+        <span class="rc-who">${esc(row.goods || row.merchant || "待填")} ·
           ${when.getMonth() + 1}/${when.getDate()} ${String(when.getHours()).padStart(2, "0")}:${String(when.getMinutes()).padStart(2, "0")}</span>
       </div>
       <button type="button" class="rc-bin" aria-label="删除草稿">删</button>
@@ -177,7 +178,7 @@ function bindRowDelete(btn, row) {
   });
 }
 
-/** 草稿 → 记一笔: 预填金额/备注(商户)/日期时刻, 保存后收档。 */
+/** 草稿 → 记一笔: 预填金额/备注(买的东西)/类别/日期时刻, 保存后收档。 */
 function openReceiptSheet(row) {
   rcState.sheetReceiptId = row.id;
   const when = new Date(row.created_at);
@@ -185,10 +186,32 @@ function openReceiptSheet(row) {
   const time = `${String(when.getHours()).padStart(2, "0")}:${String(when.getMinutes()).padStart(2, "0")}`;
   openSheet({
     id: null,                                  // 新账 (id 由 saveEntry 生成)
-    kind: "expense", amount: row.amount || "",  // 0 (没认出) = 空着等手填
-    category: "", tags: [],
-    note: row.merchant, date, time,            // 商户进备注, 日期时刻跟截图
+    kind: row.kind || "expense",
+    amount: row.amount || "",                  // 0 (没认出) = 空着等手填
+    category: row.category || "", tags: [],
+    // 备注口径 (1.18.3 用户点名「备注是买的东西」): 商品优先, 店铺兜底
+    note: row.goods || row.merchant || "", date, time,
   });
+}
+
+/** ?rc= 表单入口 (1.18.3 定稿「弹出表单, 填好之后再提交」): 快捷指令
+    末步「打开 URL」带着识别结果落到这里 —— 记一笔当场弹开, 全预填,
+    过目调整后保存才入账; URL 用完即清 (刷新不重弹)。 */
+function openReceiptFromUrl() {
+  const q = new URLSearchParams(location.search);
+  if (!q.get("rc")) return;
+  const row = {
+    id: Number(q.get("rc")),
+    amount: Number(q.get("amt")) || 0,
+    goods: q.get("note") || "",
+    merchant: q.get("merch") || "",
+    category: q.get("cat") || "",
+    kind: q.get("kind") === "income" ? "income" : "expense",
+    created_at: q.get("d") && q.get("t")
+      ? `${q.get("d")}T${q.get("t")}:00` : new Date().toISOString(),
+  };
+  history.replaceState(null, "", "/bookkeeping/");   // 用完清 URL
+  openReceiptSheet(row);
 }
 
 /** saveEntry 落账后的收档钩 (amount-pad 调): 这笔记自草稿 → 收档 + 刷新。 */
