@@ -173,11 +173,19 @@ def test_receipt_receipt_image_in_bill_wiring():
     assert "receiptId: rcState.sheetReceiptId || 0" in pad    # saveEntry 带关联
     assert "receipt_id: receiptId || 0" in merge              # 上行
     assert "receiptId: e.receipt_id || 0" in sync             # 下行
-    assert "renderReceiptThumb(entry);" in sheet              # 编辑层缩略图
+    assert "renderReceiptThumb(entry);" in sheet              # 编辑层看图钮
+    assert '$("#note-btn").after(shot);' in sheet               # 备注行最右 (1.18.8)
     assert "function openReceiptZoom" in _js("bookkeeping-receipts.js")
     assert "receipt_id: Mapped[int]" in models                # 落库
     assert "receipt_id=entry.receipt_id" in sync_py           # 新行
     assert "stored.receipt_id = entry.receipt_id" in sync_py  # LWW 覆盖
     assert "receipt_id: int = Field(default=0" in schemas     # EntryIn
     assert "receipt_id: int = 0" in schemas                   # EntryOut
-    assert "#sheet-receipt-thumb {" in css
+    assert "#note-shot-btn {" in css and ".row-shot {" in css
+
+
+def test_receipt_row_shot_mark_wiring():
+    """流水行标记 (1.18.8 用户令「列表里能看出自动记还是手动记」):
+    flatRowHtml 尾行带相机标 (仅 receiptId), 手记行无。"""
+    stats = (_STATIC / "bookkeeping-stats.js").read_text(encoding="utf-8")
+    assert 'e.receiptId ? \' <i class="row-shot"' in stats

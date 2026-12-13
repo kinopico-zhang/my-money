@@ -12,7 +12,8 @@ _JS = (Path(__file__).parent.parent / "app" / "bookkeeping" / "static"
 def test_versions_wellformed():
     """独立版本线从 1.0.0 起; 每版字段齐全, 文案是用户视角的一句话。"""
     vs = changelog.entries()
-    assert [v.version for v in vs] == ["1.18.7", "1.18.6", "1.18.4", "1.18.3", "1.18.0", "1.17.0",
+    assert [v.version for v in vs] == ["1.18.8", "1.18.7", "1.18.6", "1.18.4", "1.18.3", "1.18.0",
+                                       "1.17.0",
                                        "1.16.0", "1.15.0",
                                        "1.14.0", "1.13.0", "1.12.0", "1.11.1", "1.11.0",
                                        "1.10.0", "1.9.0", "1.8.0",
@@ -23,7 +24,7 @@ def test_versions_wellformed():
                                        "1.0.1", "1.0.0"]
     assert vs[0].date == "2026-12-13"   # 1.18.0 实际发布日 (发布日钉真实日)
     assert vs[1].date == "2026-12-13"   # 1.18.0 (交互入账)
-    assert vs[6].date == "2026-12-01"   # 1.16.0
+    assert vs[7].date == "2026-12-01"   # 1.16.0
     kinds = {it.kind for it in vs[0].items}
     assert kinds <= {"新增", "改进", "修复"}   # 合并批次 (单功能批次不硬凑修复)
     for v in vs:

@@ -1019,7 +1019,9 @@ function flatRowHtml(e, withDate, batch) {
   const bits = [];
   if (e.note) bits.push(esc(e.note));
   for (const t of e.tags || []) bits.push("#" + esc(t));
-  const l2 = (withDate ? `${mdShort(e.date)} ${e.time || ""} ` : `${e.time || ""} `) + esc(creatorName(e));
+  // 1.18.8 用户令「列表里能看出自动记还是手动记」: 截图记的行带相机标
+  const l2 = (withDate ? `${mdShort(e.date)} ${e.time || ""} ` : `${e.time || ""} `)
+    + esc(creatorName(e)) + (e.receiptId ? ' <i class="row-shot" aria-label="截图记账"></i>' : "");
   return `<div class="${batch ? "db-row" : "entry"}" data-id="${esc(e.id)}">` +
     (batch ? "" : '<button type="button" class="sw-del">删除</button>') +
     '<div class="sw-body">' +

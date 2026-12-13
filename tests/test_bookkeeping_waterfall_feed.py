@@ -60,7 +60,7 @@ def test_bookkeeping_ledger_waterfall_feed():
     assert 'e.category ? e.category.split("/").pop() : "未分类"' in stats
     assert 'bits.push("#" + esc(t))' in stats
     assert '` <span class="sub">${bits.join(" ")}</span>`' in stats
-    assert '${e.time || ""} ` : `${e.time || ""} `) + esc(creatorName(e));' in stats
+    assert 'esc(creatorName(e)) + (e.receiptId ? \' <i class="row-shot"' in stats
     # 十五轮: withDate 行日期去年份 — 2026/08/06 14:07 → 8/6 14:07 (类别账单/
     # 搜索/明细平铺·分组行同一副模板; mdShort 单源, 防全日期/内联双源回魂)
     assert 'withDate ? `${mdShort(e.date)} ${e.time || ""} `' in stats

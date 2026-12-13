@@ -446,27 +446,27 @@ function openSheet(entry, dayPrefill) {
   amtTail();       // 开层金额栏露尾 (改账带出的长金额也看得见末位)
 }
 
-/** 截图记账关联的原图缩略图 (1.18.7 用户令「能在账单里看到截图」):
-    有 receiptId 的行, 编辑层顶上亮缩略图, 点击放大对照 (zoom 层住
-    bookkeeping-receipts)。手记的行没有, 不占地方。 */
+/** 截图记账的看图钮 (1.18.8 用户令「备注最右边留图片按钮, 点开看截
+    图」): 有 receiptId 的行, 备注胶囊右边亮一枚相机钮, 点击放大对照
+    (zoom 层住 bookkeeping-receipts)。手记的行没有, 不占地方。 */
 function renderReceiptThumb(entry) {
-  let thumb = document.getElementById("sheet-receipt-thumb");
+  let shot = document.getElementById("note-shot-btn");
   if (!entry || !entry.receiptId) {
-    if (thumb) thumb.hidden = true;
+    if (shot) shot.hidden = true;
     return;
   }
-  if (!thumb) {
-    thumb = document.createElement("button");
-    thumb.type = "button";
-    thumb.id = "sheet-receipt-thumb";
-    thumb.setAttribute("aria-label", "查看截图");
-    thumb.addEventListener("click", () =>
-      openReceiptZoom(Number(thumb.dataset.receiptId)));
-    $("#grab-zone").after(thumb);
+  if (!shot) {
+    shot = document.createElement("button");
+    shot.type = "button";
+    shot.id = "note-shot-btn";
+    shot.className = "field";
+    shot.setAttribute("aria-label", "查看账单截图");
+    shot.addEventListener("click", () =>
+      openReceiptZoom(Number(shot.dataset.receiptId)));
+    $("#note-btn").after(shot);   // 备注行最右 (row-note 的 flex 末端)
   }
-  thumb.dataset.receiptId = String(entry.receiptId);
-  thumb.hidden = false;
-  thumb.innerHTML = `<img alt="截图" src="/bookkeeping/api/receipts/${entry.receiptId}/image">`;
+  shot.dataset.receiptId = String(entry.receiptId);
+  shot.hidden = false;
 }
 
 function closeSheet() {
