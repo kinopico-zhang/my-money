@@ -50,7 +50,7 @@ def test_receipt_form_flow_when_category_guessed(usersdb, monkeypatch, tmp_path)
     body = r.json()
     assert body["category"] == "购物"
     form = body["form_url"]
-    assert form.startswith("/bookkeeping/?")
+    assert form.startswith("http://") and "/bookkeeping/?" in form
     for frag in ("rc=", "amt=15.99", "note=%E6%8B%96%E6%8A%8A", "cat="):
         assert frag in form, frag              # 金额/买的东西/类别全带
     assert _sync(jia)["entries"] == []         # 没自动入账 (等表单保存)
@@ -169,3 +169,18 @@ def test_receipt_body_diagnoses_wrong_shapes(usersdb, monkeypatch, tmp_path):
     # 非对象 JSON: 400 自述配置
     r3 = client.post(_RC, json=["x"], headers=token)
     assert r3.status_code == 400 and "JSON" in r3.text
+
+
+def test_receipt_text_format_returns_plain_url(usersdb, monkeypatch, tmp_path):
+    """fmt=text (快捷指令 4 动作版): 回纯文本整条表单网址 —— JSON 字符串
+    被 iOS 当多信息文本, 「打开 URL」拒转 (2026-12-13 用户实报); 纯文本
+    上游输出直接给「打开 URL」吃。"""
+    _setup(monkeypatch, tmp_path)
+    monkeypatch.setattr(receipt_api, "llm_parse_receipt",
+                        lambda *a: (6.6, "便利店", "咖啡", "expense", "餐饮"))
+    jia, _ = _user(usersdb, "记账人甲")
+    token = {"x-receipt-token": _token_of(jia)}
+    r = jia.post(f"{_RC}?fmt=text", json={"image": _b64(_PNG)}, headers=token)
+    assert r.status_code == 200
+    assert r.headers["content-type"].startswith("text/plain")
+    assert r.text.startswith("http://") and "rc=" in r.text and "note=" in r.text

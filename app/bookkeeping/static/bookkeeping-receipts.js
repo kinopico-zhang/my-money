@@ -89,7 +89,7 @@ async function renderReceiptsView(target) {
       tokenEl.textContent = body.token;
       // 网址带令牌 (动作 2 整条粘贴, 免再配请求头)
       target.querySelector("#rc-url").textContent =
-        `${location.origin}/bookkeeping/api/receipt?token=${body.token}`;
+        `${location.origin}/bookkeeping/api/receipt?token=${body.token}&fmt=text`;
     })
     .catch(() => { /* 断网: 令牌行着占位 */ });
   target.querySelector("#rc-copy-url").addEventListener("click", () =>

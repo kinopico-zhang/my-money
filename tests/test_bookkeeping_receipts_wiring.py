@@ -30,7 +30,7 @@ def test_receipts_view_and_home_card_wiring():
     assert 'pushView("receipts")' in receipts
     # 装车序: receipts.js 在 entry-sheet 之前 (noteReceiptSaved 定义先于调用方)
     assert html.index("bookkeeping-receipts.js") < html.index("bookkeeping-entry-sheet.js")
-    assert 'bookkeeping-receipts.js?v=7"' in html
+    assert 'bookkeeping-receipts.js?v=8"' in html
 
 
 def test_receipt_to_entry_prefill_and_done_hook():
@@ -92,7 +92,7 @@ def test_receipt_shortcut_install_wiring():
     # 备注口径 (1.18.3 用户点名「备注是买的东西」): goods 优先店铺兜底
     assert "note: row.goods || row.merchant" in receipts
     assert "image" in receipts and "form_url" in receipts
-    assert "token=${body.token}" in receipts
+    assert "token=${body.token}&fmt=text" in receipts
     assert "download_receipt_shortcut" in sc        # 端点住 shortcut 模块
     assert "build_shortcut(token, receipt_url)" in sc
     assert "filename*=UTF-8" in sc                  # 中文文件名走 RFC 5987

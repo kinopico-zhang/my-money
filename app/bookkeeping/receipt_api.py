@@ -16,6 +16,7 @@ from datetime import timedelta, timezone
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import Response
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -75,10 +76,10 @@ def _receipts_dir() -> Path:
     return PROJECT_DIR / "data" / "receipts"
 
 
-@router.post("/receipt", response_model=ReceiptReport)
+@router.post("/receipt", response_model=None)
 async def upload_receipt(request: Request,
                          users: Session = Depends(database.get_users_db),
-                         bk: Session = Depends(store.get_db)) -> ReceiptReport:
+                         bk: Session = Depends(store.get_db)) -> ReceiptReport | Response:
     """收一张图: 存档 → 识别 (AI 优先/OCR 兜底) → 落草稿; 类别猜中直接落账。
 
     三种入参 (2026-12-13 iOS 未签名快捷指令拒导入后定型): JSON body
@@ -106,10 +107,17 @@ async def upload_receipt(request: Request,
     # 表单流 (1.18.3 用户定稿「弹出表单, 填好之后再提交」): 不自动入账,
     # 回执带 form_url —— 快捷指令最后一步「打开 URL」弹出记一笔表单,
     # 全部预填, 用户过目调整后点保存才入账 (走正常建账路)。
-    return _report(row, kind, category)
+    # ?fmt=text: 回纯文本整条网址 (快捷指令 4 动作版: 上游输出直接给
+    # 「打开 URL」, 免「获取词典值」—— JSON 字符串会被 iOS 当多信息
+    # 文本, 打开 URL 拒转, 2026-12-13 用户实报)。
+    report = _report(row, kind, category, request)
+    if request.query_params.get("fmt") == "text":
+        return Response(report.form_url, media_type="text/plain; charset=utf-8")
+    return report
 
 
-def _report(row: Receipt, kind: str, category: str) -> ReceiptReport:
+def _report(row: Receipt, kind: str, category: str,
+            request: Request) -> ReceiptReport:
     """收图回执 (表单流): form_url 打开即预填的记一笔表单 —— 金额/备注
     (买的东西)/类别/日期时刻全带, 快捷指令「打开 URL」一步弹给用户,
     检查调整后保存才入账 (填好之后再提交)。"""
@@ -119,10 +127,11 @@ def _report(row: Receipt, kind: str, category: str) -> ReceiptReport:
         "rc": row.id, "amt": row.amount or "", "note": display,
         "merch": row.merchant, "cat": category, "kind": kind,
         "d": when.strftime("%Y-%m-%d"), "t": when.strftime("%H:%M")})
+    origin = f"{request.url.scheme}://{request.url.netloc}"   # 打开 URL 要绝对地址
     return ReceiptReport(
         receipt_id=row.id, amount=row.amount, merchant=row.merchant,
         goods=row.goods, kind=kind, category=category,
-        form_url=f"/bookkeeping/?{form}")
+        form_url=f"{origin}/bookkeeping/?{form}")
 
 
 def _recognize(path: str, bk: Session) -> tuple[float, str, str, str, str]:
