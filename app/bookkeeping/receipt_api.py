@@ -64,9 +64,16 @@ def _receipts_dir() -> Path:
 
 
 def _decode_image(body: ReceiptIn) -> tuple[bytes, str]:
-    """base64 → 原始字节 + 扩展名 (PNG/JPEG 魔数认, 别的拒收)。"""
+    """base64 → 原始字节 + 扩展名 (PNG/JPEG 魔数认, 别的拒收)。
+
+    宽容化 (2026-12-13 用户实报「通知显示不是合法 base64」): iOS 快捷指令
+    的 Base64 编码输出可能带 MIME 换行 (76 字符一折) 或 data: URL 前缀
+    —— 剥前缀 + 默认解码 (丢弃换行等表外字符), 乱输入由魔数关兜底。"""
+    image = body.image.strip()
+    if image.startswith("data:"):
+        image = image.split(",", 1)[-1]        # data:image/png;base64,xxxx
     try:
-        raw = base64.b64decode(body.image, validate=True)
+        raw = base64.b64decode(image)          # validate=False: 容换行
     except (binascii.Error, ValueError) as exc:
         raise HTTPException(400, "图不是合法的 base64") from exc
     if len(raw) > _MAX_IMAGE_BYTES:
