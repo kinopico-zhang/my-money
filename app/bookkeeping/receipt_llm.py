@@ -17,6 +17,7 @@ import re
 import urllib.error
 import urllib.request
 from pathlib import Path
+from typing import NamedTuple
 
 _TIMEOUT_S = 12
 _DEFAULT_MODEL = "deepseek-v4.1-flash"
@@ -29,8 +30,11 @@ _PROMPT_HEAD = ("这是支付截图。只输出 JSON (不要多余文字): "
                 "商品或服务 (页面上的商品名/订单摘要, 如「拖把」「拿铁咖啡」), "
                 "认不出填空串 —— 用户备注要的是买的东西, 不是店铺名"
                 " (2026-12-13 用户点名)。"
-                "date/time 是页面上的交易时刻 (页面写「今天」则 date 填空, "
-                "钟点认不出 time 填空 —— 2026-12-13 用户点名, 认不出就用空)。"
+                "date/time 是页面上的交易时刻, 优先付款/成交时间, 没有"
+                "就报下单时间 (订单页常见): 页面写「今天」则 date 填空串"
+                "(按收图日处理), 页面有明确日期 (含往日订单) 就填 "
+                "YYYY-MM-DD; 钟点认不出 time 填空串。别把日期和钟点配错"
+                " (2026-12-13 用户实报: 往日订单的钟点被拼到今天)。"
                 "支付/消费页 kind=expense, 收款/转账到账页 kind=income; "
                 "category 从下面两份列表里选全名, 都不贴切或看不出填空串。"
                 "支出类别: ")
@@ -38,12 +42,24 @@ _PROMPT_HEAD = ("这是支付截图。只输出 JSON (不要多余文字): "
 _JSON_OBJ_RE = re.compile(r"\{[^{}]*}")
 
 
+class ReceiptVision(NamedTuple):
+    """一次识别的全部结果 (NamedTuple: 按元组解包/比较的旧代码也成立)。"""
+    amount: float
+    merchant: str
+    goods: str
+    kind: str
+    category: str
+    clock: str      # 页面钟点 HH:MM (空 = 认不出, 回落当前)
+    day: str        # 页面日期 YYYY-MM-DD (空 = 今天/认不出, 回落收图日)
+
+
 def llm_parse_receipt(image_path: str,
                       categories: list[str],
                       income_categories: list[str],
                       hints: list[str] | None = None
-                      ) -> tuple[float, str, str, str, str, str] | None:
-    """视觉模型读图 → (金额, 店铺, 买的东西, 方向, 类别, 时刻); 不顺利 None。
+                      ) -> ReceiptVision | None:
+    """视觉模型读图 → (金额, 店铺, 买的东西, 方向, 类别, 钟点, 日期);
+    不顺利 None。
 
     类别列表由调用方喂 (家里的真树): AI 只能从中选全名, 选不出给空串。
     goods 是用户点名的备注口径: 买的东西优先, 店铺只做兜底。
@@ -103,7 +119,7 @@ def _post_messages(url: str, token: str, payload: dict[str, object]) -> str:
     return "\n".join(texts)
 
 
-def _extract(answer: str) -> tuple[float, str, str, str, str, str] | None:
+def _extract(answer: str) -> ReceiptVision | None:
     """从模型答文里抠六个字段; 不像话 None。date 合到时刻里返回吗 — 不,
     date 不走模型返 (页面「今天」占多数, 服务端按收图日兜更稳), 模型
     给的明确日期由调用方另行校验消费。这里只抠 time。"""
@@ -126,4 +142,8 @@ def _extract(answer: str) -> tuple[float, str, str, str, str, str] | None:
         kind = "expense"
     if not re.fullmatch(r"([01][0-9]|2[0-3]):[0-5][0-9]", clock):
         clock = ""                     # 时刻不像钟点: 当没认出 (回落当前)
-    return amount, merchant[:40], goods[:40], kind, category[:24], clock
+    day = str(obj.get("date", "")).strip()
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day):
+        day = ""                       # 日期不像日期: 当没认出 (回落收图日)
+    return ReceiptVision(amount, merchant[:40], goods[:40], kind,
+                         category[:24], clock, day)

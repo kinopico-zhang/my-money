@@ -50,17 +50,17 @@ async function renderReceiptsView(target) {
   target.innerHTML = `
     <div class="rc-head">
       <h2>截图记账</h2>
-      <p>iPhone 上新建一条快捷指令, 五个动作 (下面的网址一点就复制, 含你的
-      令牌):</p>
+      <p>iPhone 上新建一条快捷指令, 四个动作 (下面的网址一点就复制, 含
+      令牌、回纯文本表单网址):</p>
       <ol class="rc-steps">
         <li><b>截取屏幕截图</b></li>
         <li><b>Base64 编码</b>:输入选上游的「截取的屏幕截图」</li>
         <li><b>获取 URL 内容</b>:网址粘贴复制来的那条;方法 POST;展开
         「显示更多」→ 请求体选 <code>JSON</code> → 添加字段:名称
         <code>image</code>,值选上游的「Base64 编码的文本」</li>
-        <li><b>获取词典值</b>:取上游「获取 URL 内容的结果」里的
-        <code>form_url</code></li>
-        <li><b>打开 URL</b>:网址选上游的「词典值」</li>
+        <li><b>显示 Web 视图</b>(Safari 类动作, 没有就用「打开 URL」):
+        网址选上游「获取 URL 内容的结果」—— 表单在快捷指令自己的界面里
+        弹出, 填完点「完成」即收, 不留 Safari 标签</li>
       </ol>
       <div class="rc-token-row">
         <code id="rc-url">…</code>

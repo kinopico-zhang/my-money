@@ -11,9 +11,9 @@
 """
 import hashlib
 import json
+from datetime import datetime, timedelta, timezone
 import secrets
 from urllib.parse import urlencode
-from datetime import timedelta, timezone
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -25,7 +25,7 @@ from .. import account_store, database
 from ..models import User
 from . import store
 from .receipt_body import decode_bytes, read_image
-from .receipt_llm import llm_parse_receipt
+from .receipt_llm import ReceiptVision, llm_parse_receipt
 from .receipt_ocr import ocr_receipt, parse_payment
 from .schemas import TokenOut
 from .store.models import Receipt
@@ -81,14 +81,10 @@ def _receipts_dir() -> Path:
 async def upload_receipt(request: Request,
                          users: Session = Depends(database.get_users_db),
                          bk: Session = Depends(store.get_db)) -> ReceiptReport | Response:
-    """收一张图: 存档 → 识别 (AI 优先/OCR 兜底) → 落草稿; 类别猜中直接落账。
+    """收一张图: 存档 → 识别 (AI 优先/OCR 兜底) → 落草稿 + 表单回执。
 
-    三种入参 (2026-12-13 iOS 未签名快捷指令拒导入后定型): JSON body
-    {image: base64} (页内导入/旧快捷指令); multipart 文件字段 image=
-    (快捷指令 4 动作版 —— 请求体选「自定义/文件」, 免变量插值); 令牌
-    可在 X-Receipt-Token 头或 ?token= 查询参数 (URL 里带令牌, 快捷指
-    令的 URL 一行纯文本可复制)。回执多一枚 notify 文案 —— 快捷指令的
-    「显示通知」直接展示它, 不用在指令里拼字段。"""
+    入参: JSON {image: base64} (页内导入) 或 multipart 文件字段 (快捷
+    指令); 令牌在 X-Receipt-Token 头或 ?token= (URL 整条可复制)。"""
     user = _auth_user(request, users, bk)
     raw, ext = decode_bytes(await read_image(request))
     md5 = hashlib.md5(raw).hexdigest()      # noqa: S324 (去重指纹, 非安全用途)
@@ -104,24 +100,20 @@ async def upload_receipt(request: Request,
     folder.mkdir(parents=True, exist_ok=True)
     fname = f"{secrets.token_hex(8)}{ext}"
     (folder / fname).write_bytes(raw)
-    amount, merchant, goods, kind, category, clock = _recognize(
-        str(folder / fname), bk)
-    if category and category not in store.category_names(bk, kind):
-        category = ""                       # AI 幻觉的树外名: 当没认出
-    category = _final_category(bk, user, merchant, kind, category, clock)
-    row = store.create_receipt(bk, user, fname, md5, amount, merchant, goods,
-                               f"{amount} {merchant} {goods} {kind} {category}",
-                               ai_raw=json.dumps(
-                                   {"amount": amount, "note": goods,
-                                    "category": category, "kind": kind,
-                                    "time": clock}, ensure_ascii=False))
-    # 表单流 (1.18.3 用户定稿「弹出表单, 填好之后再提交」): 不自动入账,
-    # 回执带 form_url —— 快捷指令最后一步「打开 URL」弹出记一笔表单,
-    # 全部预填, 用户过目调整后点保存才入账 (走正常建账路)。
-    # ?fmt=text: 回纯文本整条网址 (快捷指令 4 动作版: 上游输出直接给
-    # 「打开 URL」, 免「获取词典值」—— JSON 字符串会被 iOS 当多信息
-    # 文本, 打开 URL 拒转, 2026-12-13 用户实报)。
-    report = _report(row, kind, category, request)
+    vision = _recognize(str(folder / fname), bk)
+    category = store.final_category(bk, user, vision.merchant, vision.kind,
+                                    vision.category, vision.clock)
+    row = store.create_receipt(
+        bk, user, fname, md5, vision.amount, vision.merchant, vision.goods,
+        f"{vision.amount} {vision.merchant} {vision.goods} "
+        f"{vision.kind} {category}",
+        ai_raw=_ai_raw_dump(vision.amount, vision.goods, category,
+                            vision.kind, vision.clock, vision.day))
+    # 表单流 (1.18.3 用户定稿): 不自动入账, 回执带 form_url, 快捷指令
+    # 末步「显示 Web 视图/打开 URL」弹预填表单, 用户过目保存才入账。
+    # ?fmt=text: 回纯文本整条网址 (JSON 字符串被 iOS 当多信息文本,
+    # 打开 URL 拒转 — 2026-12-13 用户实报)。
+    report = _report(row, vision.kind, category, request)
     if request.query_params.get("fmt") == "text":
         return Response(report.form_url, media_type="text/plain; charset=utf-8")
     return report
@@ -132,15 +124,7 @@ def _report(row: Receipt, kind: str, category: str,
     """收图回执 (表单流): form_url 打开即预填的记一笔表单 —— 金额/备注
     (买的东西)/类别/日期时刻全带, 快捷指令「打开 URL」一步弹给用户,
     检查调整后保存才入账 (填好之后再提交)。"""
-    # 时刻口径 (1.18.4 用户点名): 页面上的交易钟点优先, 认不出回落当前
-    when = row.created_at.astimezone(_HOME_TZ)
-    if row.ai_raw:
-        try:
-            clock = json.loads(row.ai_raw).get("time", "")
-        except ValueError:
-            clock = ""
-        if clock:
-            when = when.replace(hour=int(clock[:2]), minute=int(clock[3:5]))
+    when = _form_when(row)
     display = row.goods or row.merchant          # 备注口径: 买的东西优先
     form = urlencode({
         "rc": row.id, "amt": row.amount or "", "note": display,
@@ -153,29 +137,47 @@ def _report(row: Receipt, kind: str, category: str,
         form_url=f"{origin}/bookkeeping/?{form}")
 
 
-def _final_category(bk: Session, user: str, merchant: str, kind: str,
-                    category: str, clock: str) -> str:
-    """类别三关 (1.18.4): 学习覆盖 (同商户用户改过的直接生效, 不让 AI
-    重犯) → 树内校验 (幻觉当没认出) → 餐饮按钟点细分早/午/晚/夜宵。"""
-    for pick in (store.learned_category(bk, user, merchant), category):
-        if pick and pick in store.category_names(bk, kind):
-            category = pick
-            break
-    return store.meal_detail(bk, kind, category, clock)
+def _ai_raw_dump(amount: float, goods: str, category: str, kind: str,
+                clock: str, day: str) -> str:
+    """AI 原始识别留档 (学习闭环的对照面)。"""
+    return json.dumps({"amount": amount, "note": goods, "category": category,
+                       "kind": kind, "time": clock, "date": day},
+                      ensure_ascii=False)
 
 
-def _recognize(path: str, bk: Session
-               ) -> tuple[float, str, str, str, str, str]:
-    """识别: AI 优先 (真树猜类别 + 同商户修正史喂习惯) → OCR 兜底。
+def _form_when(row: Receipt) -> datetime:
+    """表单的日期时刻: 页面上的交易日期+钟点优先 (付款时间, 订单页则
+    下单时间 —— 往日订单的日期别拼到今天, 2026-12-13 品胜订单实报),
+    认不出回落收图时刻。"""
+    when = row.created_at.astimezone(_HOME_TZ)
+    if row.ai_raw:
+        try:
+            raw = json.loads(row.ai_raw)
+            day, clock = raw.get("date", ""), raw.get("time", "")
+        except ValueError:
+            return when
+        if day:
+            try:
+                when = when.replace(year=int(day[:4]), month=int(day[5:7]),
+                                    day=int(day[8:10]))
+            except ValueError:
+                pass
+        if clock:
+            when = when.replace(hour=int(clock[:2]), minute=int(clock[3:5]))
+    return when
 
-    第六位是页面上的交易钟点 (HH:MM), 认不出空串 (回落当前时刻)。"""
+
+
+
+def _recognize(path: str, bk: Session) -> ReceiptVision:
+    """识别: AI 优先 (真树猜类别) → OCR 兜底 (金额/店铺, 其余空)。"""
     parsed = llm_parse_receipt(path, store.category_names(bk, "expense"),
                                store.category_names(bk, "income"))
-    if parsed is not None:
-        return parsed                    # 学习在调用方做覆盖 (learned_category)
-    text = ocr_receipt(path)
-    amount, merchant = parse_payment(text)
-    return amount, merchant, "", "expense", "", ""
+    if parsed is not None:              # 桩/旧代码可能回裸元组 — 收拢
+        return parsed if isinstance(parsed, ReceiptVision) \
+            else ReceiptVision(*parsed)
+    amount, merchant = parse_payment(ocr_receipt(path))
+    return ReceiptVision(amount, merchant, "", "expense", "", "", "")
 
 
 

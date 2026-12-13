@@ -25,10 +25,10 @@ def test_extract_takes_json_object():
     """干净 JSON / fenced 前后带杂字都认; 没对象/金额不像钱/商户空 → None。"""
     assert _extract('{"amount": 12.5, "merchant": "瑞幸", "goods": "拿铁", '
                     '"time": "14:23", "kind": "expense", "category": "餐饮/饮品"}') \
-        == (12.5, "瑞幸", "拿铁", "expense", "餐饮/饮品", "14:23")
+        == (12.5, "瑞幸", "拿铁", "expense", "餐饮/饮品", "14:23", "")
     assert _extract('好的!```json\n{"amount": 58, "merchant": "全家",'
                     ' "goods": "便当", "kind": "income", "category": "工资"}\n```以上') \
-        == (58.0, "全家", "便当", "income", "工资", "")   # 没钟点 = 空
+        == (58.0, "全家", "便当", "income", "工资", "", "")  # 没钟点 = 空
     assert _extract("我看不清这张图") is None
     assert _extract('{"amount": 0, "merchant": "x"}') is None      # 金额不像钱
     assert _extract('{"amount": 12.5, "merchant": ""}') is None    # 商户空
@@ -60,7 +60,7 @@ def test_llm_parses_gateway_answer(monkeypatch):
 
     monkeypatch.setattr(receipt_llm, "_post_messages", fake_post)
     assert _call() == (12.5, "瑞幸(上梅林店)", "生椰拿铁", "expense",
-                       "餐饮/饮品", "14:23")
+                       "餐饮/饮品", "14:23", "")
 
 
 def test_llm_failure_degrades_to_none(monkeypatch):

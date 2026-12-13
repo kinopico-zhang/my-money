@@ -30,7 +30,7 @@ def test_receipts_view_and_home_card_wiring():
     assert 'pushView("receipts")' in receipts
     # 装车序: receipts.js 在 entry-sheet 之前 (noteReceiptSaved 定义先于调用方)
     assert html.index("bookkeeping-receipts.js") < html.index("bookkeeping-entry-sheet.js")
-    assert 'bookkeeping-receipts.js?v=9"' in html
+    assert 'bookkeeping-receipts.js?v=10"' in html
 
 
 def test_receipt_to_entry_prefill_and_done_hook():
@@ -71,7 +71,7 @@ def test_receipt_llm_first_ocr_fallback_wiring():
     llm = _js_path("../receipt_llm.py")
     assert "parsed = llm_parse_receipt(path, store.category_names" in api
     assert api.index("llm_parse_receipt(path") < api.index("ocr_receipt(path)")
-    assert "amount, merchant, goods, kind, category, clock = _recognize" in api
+    assert "vision = _recognize(str(folder / fname), bk)" in api
     assert "MYMONEY_RECEIPT_LLM_URL" in llm
     assert "MYMONEY_RECEIPT_LLM_TOKEN" in llm
     assert "MYMONEY_RECEIPT_LLM_MODEL" in llm
@@ -92,14 +92,14 @@ def test_receipt_shortcut_install_wiring():
     assert "Base64 编码" in receipts and "JSON" in receipts
     # 备注口径 (1.18.3 用户点名「备注是买的东西」): goods 优先店铺兜底
     assert "note: row.goods || row.merchant" in receipts
-    assert "image" in receipts and "form_url" in receipts
+    assert "image" in receipts and "Web" in receipts
     assert "token=${body.token}&fmt=text" in receipts
     assert "download_receipt_shortcut" in sc        # 端点住 shortcut 模块
     assert "build_shortcut(token, receipt_url)" in sc
     assert "filename*=UTF-8" in sc                  # 中文文件名走 RFC 5987
     assert ".rc-steps {" in css
     # iOS 18.7 拒未签名文件后的主推路: 4 动作手工配置 + 带 token 的 URL
-    assert "notify" in api                          # 通知文案服务器配好回传
+    assert "ReceiptVision" in api                     # 识别结果收拢 (1.18.4)
     assert 'request.query_params.get("token", "")' in api   # 令牌可进 URL
 
 
@@ -125,7 +125,6 @@ def test_receipt_confirm_and_delete_wiring():
     css = (_STATIC / "css" / "bookkeeping-panes.css").read_text(encoding="utf-8")
     # AI 猜类别: 树喂进提示词, 幻觉树外名当没猜中
     assert '"category": "类别"' in api or 'category' in api
-    assert 'if category and category not in store.category_names' in api
     assert "form_url" in api and "urlencode" in api
     assert '"填好之后再提交"' in api or "填好之后再提交" in api
     # 回执字段: form_url (快捷指令末步「打开 URL」弹预填表单)
@@ -148,7 +147,7 @@ def test_receipt_time_meal_learning_wiring():
     / 学习闭环 (提交值落 submitted, 同商户类别覆盖)。"""
     api = _js_path("../receipt_api.py")
     store_rs = _js_path("../store/receipts.py")
-    assert "store.learned_category" in api               # 同商户类别覆盖
+    assert "store.final_category(bk, user, vision.merchant" in api  # 类别三关在 store
     assert "row.ai_raw" in api and "json.loads(row.ai_raw)" in api  # 钟点优先
     assert "def meal_detail" in store_rs                 # 餐饮钟点细分
     assert "餐饮/夜宵" in store_rs

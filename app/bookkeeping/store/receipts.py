@@ -184,3 +184,13 @@ def meal_detail(bk: Session, kind: str, category: str,
     else:
         detail = "餐饮/晚餐"
     return detail if detail in category_names(bk, "expense") else category
+
+
+def final_category(bk: Session, user: str, merchant: str,
+                    kind: str, category: str, clock: str) -> str:
+    """类别三关 (1.18.4): 学习覆盖 (同商户用户改过的直接生效, 不让 AI
+    重犯) → 树内校验 (幻觉当没认出) → 餐饮按钟点细分早/午/晚/夜宵。"""
+    for pick in (learned_category(bk, user, merchant), category):
+        if pick and pick in category_names(bk, kind):
+            return meal_detail(bk, kind, pick, clock)
+    return meal_detail(bk, kind, "", clock)   # 全不过树: 幻觉名当没认出

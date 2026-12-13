@@ -62,7 +62,7 @@ def test_receipt_duplicate_also_returns_form(usersdb, monkeypatch, tmp_path):
     一笔); fmt=text 回的也是网址文本。"""
     _setup(monkeypatch, tmp_path)
     monkeypatch.setattr(receipt_api, "llm_parse_receipt",
-                        lambda *a: (3.3, "店", "", "expense", "", ""))
+                        lambda *a: (3.3, "店", "", "expense", "", "", ""))
     jia, _ = _user(usersdb, "记账人甲")
     token = {"x-receipt-token": _token_of(jia)}
     r1 = jia.post(_RC, json={"image": _b64(_PNG)}, headers=token).json()
@@ -78,7 +78,7 @@ def test_receipt_uses_page_clock_and_meal_detail(usersdb, monkeypatch, tmp_path)
     _setup(monkeypatch, tmp_path)
     monkeypatch.setattr(receipt_api, "llm_parse_receipt",
                         lambda *a, **k: (6.0, "面馆", "牛肉面", "expense",
-                                         "餐饮", "12:30"))
+                                         "餐饮", "12:30", ""))
     jia, _ = _user(usersdb, "记账人甲")
     token = {"x-receipt-token": _token_of(jia)}
     r = jia.post(_RC, json={"image": _b64(_PNG)}, headers=token).json()
@@ -93,7 +93,7 @@ def test_receipt_learning_loop(usersdb, monkeypatch, tmp_path):
     _setup(monkeypatch, tmp_path)
     monkeypatch.setattr(receipt_api, "llm_parse_receipt",
                         lambda *a, **k: (12.0, "面馆", "牛肉面", "expense",
-                                         "餐饮", "12:00"))
+                                         "餐饮", "12:00", ""))
     jia, _ = _user(usersdb, "记账人甲")
     token = {"x-receipt-token": _token_of(jia)}
     first = jia.post(_RC, json={"image": _b64(_PNG)}, headers=token).json()
