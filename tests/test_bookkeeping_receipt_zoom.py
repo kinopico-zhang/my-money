@@ -16,6 +16,24 @@ def test_receipt_zoom_version_stamp_and_404_reason():
     assert 'JSON.parse(err.body || "{}").detail' in receipts
 
 
+def test_receipt_zoom_drag_down_to_dismiss():
+    """按住下滑退出 (12-14 用户令「截图按住往下滑退出」): 拖跟手 (浮层
+    随拖变淡, 上滑不倒飞), 松手过 110 收层、不足弹回 (CSS transition
+    接管); 滑完的收尾点击当场吃掉 (行滑动同款), 轻点照旧收。"""
+    receipts = (_STATIC / "bookkeeping-receipts.js").read_text(encoding="utf-8")
+    panes = (_STATIC / "css" / "bookkeeping-panes.css").read_text(encoding="utf-8")
+    assert "function bindZoomDismiss(layer) {" in receipts
+    assert "if (dy > 110) { layer.remove(); return; }" in receipts
+    assert "const down = Math.max(0, dy);" in receipts   # 上滑不倒飞
+    gesture = receipts.split("function bindZoomDismiss")[1]
+    assert "e.preventDefault();" in gesture        # 跟手段钉住页面
+    assert 'if (!moved) layer.remove();' in gesture   # 轻点收; 滑过只清旗
+    img_rule = panes.split("#rc-zoom img")[1].split("}")[0]
+    assert "transition: transform .25s ease;" in img_rule   # 弹回落幕
+    zoom_rule = panes.split("#rc-zoom {")[1].split("}")[0]
+    assert "transition: opacity .25s ease;" in zoom_rule
+
+
 def test_receipt_zoom_clears_ios_top_band():
     """放大层顶带让位 (12-14 用户实报「截图太高, 窜进 PWA 上方模糊区」):
     图钉在 --top-clear 之下 (iOS27 独立模式地板 80), 高度上限跟内容区

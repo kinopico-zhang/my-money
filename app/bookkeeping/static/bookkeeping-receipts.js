@@ -273,17 +273,57 @@ function loadReceiptBlob(url, img) {
     });
 }
 
-/** 放大看原图 (点缩略图/相机钮): 全屏浮层, 点任意处收。 */
+/** 放大看原图 (点缩略图/相机钮): 全屏浮层, 点任意处收; 按住往下拖
+ * 跟手 (12-14 用户令「截图按住往下滑退出」) — 浮层随拖变淡, 松手过
+ * 阈值收层, 不足弹回。 */
 function showReceiptImage(row) {
   let layer = document.getElementById("rc-zoom");
   if (!layer) {
     layer = document.createElement("div");
     layer.id = "rc-zoom";
-    layer.addEventListener("click", () => layer.remove());
+    bindZoomDismiss(layer);
     document.body.appendChild(layer);
   }
   layer.innerHTML = `<img alt="截图放大"><span class="rc-zoom-ver">v${RC_JS_VER}</span>`;
   loadReceiptBlob(row.image_url, layer.querySelector("img"));
+}
+
+/** 浮层手势 (绑一次): 轻点收; 按住下滑跟手, 松手过 110px 收、不足弹回
+ * (transform/opacity 的 CSS transition 接管); 滑完的收尾点击当场吃掉
+ * (行滑动同款), 不顺着误触关层。 */
+function bindZoomDismiss(layer) {
+  const img = () => layer.querySelector("img");
+  let y0 = null, moved = false;
+  layer.addEventListener("click", () => {
+    if (!moved) layer.remove();
+    moved = false;                 // 滑动过 (弹回了): 这记收尾点击只清旗
+  });
+  layer.addEventListener("touchstart", e => {
+    y0 = e.touches[0].clientY; moved = false;
+    const i = img(); if (i) i.style.transition = "none";   // 跟手段不动画
+  }, { passive: true });
+  layer.addEventListener("touchmove", e => {
+    if (y0 === null) return;
+    const dy = e.touches[0].clientY - y0;
+    if (Math.abs(dy) > 10) moved = true;
+    if (!moved) return;
+    e.preventDefault();            // 跟手了就不许页面跟着滚
+    const i = img(); if (!i) return;
+    const down = Math.max(0, dy);  // 上滑只回一点, 不倒着飞
+    i.style.transform = `translateY(${down}px)`;
+    layer.style.opacity = String(Math.max(.25, 1 - down / 400));
+  }, { passive: false });
+  layer.addEventListener("touchend", e => {
+    if (y0 === null) return;
+    const dy = e.changedTouches[0].clientY - y0;
+    y0 = null;
+    const i = img();
+    if (!moved || !i) return;
+    if (dy > 110) { layer.remove(); return; }   // 过阈值: 收
+    i.style.transition = "";                    // 弹回交还 CSS 动画
+    i.style.transform = "";
+    layer.style.opacity = "";
+  });
 }
 
 /** 小提示 (不打断, 1.8s 自收)。 */
