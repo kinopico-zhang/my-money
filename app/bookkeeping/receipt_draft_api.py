@@ -137,28 +137,24 @@ def _own_receipt(bk: Session, user: User, receipt_id: int) -> bool:
 def receipt_image(receipt_id: int, request: Request,
                   users: Session = Depends(database.get_users_db),
                   bk: Session = Depends(store.get_db)) -> FileResponse | Response:
-    """看原图 (确认时对照; 会话鉴权, 只看自己的)。
+    """看原图 (1.18.14 用户令「所有的图都可以彼此看到」: 账本全家一本,
+    截图跟着共享 —— 登录即可看, 收档/删除/确认仍只归主人)。
 
     所有响应 (含 401/404) 都带 no-cache (1.18.9): 401 裂图一旦被 iOS
     缓存住, 之后一直吐裂图 (用户实报「图片打不开」的服务端唯一可疑
     面); no-cache 走 ETag 协商, 图没变 304 省流量, 变了现拉。"""
     try:
-        user = _require_user(request, users)
+        _require_user(request, users)    # 会话闸: 登录即可 (谁的不重要了)
     except HTTPException as exc:      # 401 也带 no-cache (裂图别被 iOS 缓存住)
         return Response(status_code=exc.status_code,
                         headers={"Cache-Control": "no-cache"})
     row = store.get_receipt(bk, receipt_id)
-    path = _receipts_dir() / row.image if row is not None and row.user == user.uuid \
-        else None
+    path = _receipts_dir() / row.image if row is not None else None
     if path is None or not path.is_file():
-        # 404 自报成因 (1.18.12): 行不在/不是自己的/文件不在 —— 服务端视角
-        # 直接落 front-doctor, HTTP 体带人话 (客户端 alt 直显, 不再两头猜;
-        # 12-14 实锤一例: iPhone 会话被换成 admin, 大导子的图 404, 用户
-        # 只见裂图不知道登错号)
+        # 404 自报成因 (1.18.12): 行不在/文件不在 —— 服务端视角直接落
+        # front-doctor, HTTP 体带人话 (客户端 alt 直显, 不再两头猜)
         if row is None:
             why, say = "行不在", "这张截图没记录了"
-        elif row.user != user.uuid:
-            why, say = "不是自己的", "截图不是当前账号的 (账号换人了)"
         else:
             why, say = "图文件不在", "截图文件不在了"
         log_server_front("img-404", f"rc={receipt_id} {why} "

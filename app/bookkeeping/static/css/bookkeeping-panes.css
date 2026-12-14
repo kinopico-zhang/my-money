@@ -1080,8 +1080,12 @@
 #rc-zoom {
   position: fixed; inset: 0; z-index: 90; background: rgba(0, 0, 0, .88);
   display: flex; align-items: center; justify-content: center;
+  /* iOS27 顶带 (12-14 用户实报「截图窜进上方模糊区」): 图钉在带子下头,
+     底部让开 home 条 —— 家法同 --top-clear, 浏览器无带自动回到安全区+7 */
+  padding-top: var(--top-clear);
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 10px);
 }
-#rc-zoom img { max-width: 94vw; max-height: 88vh; border-radius: 8px; }
+#rc-zoom img { max-width: 94vw; max-height: 88%; border-radius: 8px; }
 
 /* 小提示 (导入/复制回执): 底部浮条, 1.8s 自收 */
 #rc-toast {
@@ -1122,7 +1126,8 @@
 
 /* ---------- zoom 版本戳 (1.18.12 排障): 右下角小字, 判设备跑的代码代 */
 .rc-zoom-ver {
-  position: fixed; right: 10px; bottom: 8px; z-index: 91;
+  position: fixed; right: 10px; bottom: calc(env(safe-area-inset-bottom, 0px) + 8px);
+  z-index: 91;
   font-size: 10px; color: rgba(255, 255, 255, .35); pointer-events: none;
 }
 img.img-failed { width: 70vw; height: 20vh; object-fit: contain; }

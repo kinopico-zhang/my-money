@@ -263,7 +263,7 @@ function loadReceiptBlob(url, img) {
     })
     .catch(err => {
       let why = err && err.message ? err.message : "断网";
-      try {                                    // {"detail":"截图不是当前账号的…"}
+      try {                                    // {"detail":"截图文件不在了"}
         const say = JSON.parse(err.body || "{}").detail;
         if (say) why += ` · ${say}`;
       } catch (_e) { /* 体不是 JSON: 只报状态码 */ }

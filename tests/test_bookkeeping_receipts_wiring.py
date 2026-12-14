@@ -29,10 +29,8 @@ def test_receipts_view_and_home_card_wiring():
     assert "hm-stats" not in receipts and "rc-card" not in receipts
     # 装车序: receipts.js 在 entry-sheet 之前 (noteReceiptSaved 定义先于调用方)
     assert html.index("bookkeeping-receipts.js") < html.index("bookkeeping-entry-sheet.js")
-    assert 'bookkeeping-receipts.js?v=17"' in html
-    # 放大层版本戳从 ?v= 动态取 (不再手抄): v14 假戳曾让用户误判旧缓存
-    assert "const RC_JS_VER" in receipts and "currentScript.src" in receipts
-    assert 'v${RC_JS_VER}' in receipts and '">v1' not in receipts
+    assert 'bookkeeping-receipts.js?v=18"' in html
+    # (放大层版本戳/顶带让位钉拆去 test_bookkeeping_receipt_zoom.py)
 
 
 def test_receipt_to_entry_prefill_and_done_hook():
@@ -53,9 +51,6 @@ def test_receipt_to_entry_prefill_and_done_hook():
     # 令牌接口路径 + 令牌鉴权头
     assert '"/bookkeeping/api/receipt-token"' in receipts
     assert '"x-receipt-token"' not in receipts      # 页内导入走会话, 令牌只给快捷指令
-    # 404 成因直显 (12-14 实锤: 会话登成 admin, 大导子的图 404 裂图无言):
-    # 服务端 JSON detail 进 alt/打点, 裂图自带人话
-    assert 'JSON.parse(err.body || "{}").detail' in receipts
 
 
 def test_receipt_middleware_allows_token_path():

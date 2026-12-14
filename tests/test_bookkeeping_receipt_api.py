@@ -138,9 +138,10 @@ def test_receipt_ocr_failure_still_lands(usersdb, monkeypatch, tmp_path):
     assert len(client.get(_LIST).json()) == 1
 
 
-def test_receipt_done_and_image_are_owner_only(usersdb, monkeypatch, tmp_path):
-    """归属校验 (截图 api 要能识别用户): 令牌认主收图, 页内收档/看图
-    只能动自己的草稿 —— 别人的按 404 不漏「存在」。"""
+def test_receipt_done_is_owner_only_image_shared(usersdb, monkeypatch, tmp_path):
+    """归属校验 (截图 api 要能识别用户): 令牌认主收图, 收档只能动自己
+    的草稿 —— 别人的按 404 不漏「存在」。看图例外 (1.18.14 用户令
+    「所有的图都可以彼此看到」): 账本全家一本, 图登录即看。"""
     _setup(monkeypatch, tmp_path)
     jia, _ = _user(usersdb, "记账人甲")
     token = {"x-receipt-token": _token_of(jia)}
@@ -148,7 +149,8 @@ def test_receipt_done_and_image_are_owner_only(usersdb, monkeypatch, tmp_path):
     yi, _ = _user(usersdb, "记账人乙")
     rid = body["receipt_id"]
     assert yi.post(f"{_LIST}/{rid}/done").status_code == 404
-    assert yi.get(f"{_LIST}/{rid}/image").status_code == 404
+    r = yi.get(f"{_LIST}/{rid}/image")       # 家人互看: 乙看甲的图也 200
+    assert r.status_code == 200 and r.headers["content-type"].startswith("image/")
     assert jia.post(f"{_LIST}/{rid}/done").status_code == 200   # 主人照常
 
 
