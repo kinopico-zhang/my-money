@@ -7,7 +7,7 @@
 from datetime import timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -132,17 +132,25 @@ def _own_receipt(bk: Session, user: User, receipt_id: int) -> bool:
     return row is not None and row.user == user.uuid
 
 
-@router.get("/receipts/{receipt_id}/image")
+@router.get("/receipts/{receipt_id}/image", response_model=None)
 def receipt_image(receipt_id: int, request: Request,
                   users: Session = Depends(database.get_users_db),
-                  bk: Session = Depends(store.get_db)) -> FileResponse:
-    """看原图 (确认时对照; 会话鉴权, 不带缓存头, 只看自己的)。"""
-    user = _require_user(request, users)
+                  bk: Session = Depends(store.get_db)) -> FileResponse | Response:
+    """看原图 (确认时对照; 会话鉴权, 只看自己的)。
+
+    所有响应 (含 401/404) 都带 no-cache (1.18.9): 401 裂图一旦被 iOS
+    缓存住, 之后一直吐裂图 (用户实报「图片打不开」的服务端唯一可疑
+    面); no-cache 走 ETag 协商, 图没变 304 省流量, 变了现拉。"""
+    try:
+        user = _require_user(request, users)
+    except HTTPException as exc:      # 401 也带 no-cache (裂图别被 iOS 缓存住)
+        return Response(status_code=exc.status_code,
+                        headers={"Cache-Control": "no-cache"})
     row = store.get_receipt(bk, receipt_id)
-    if row is None or row.user != user.uuid:
-        raise HTTPException(404, "没这张草稿")
-    path = _receipts_dir() / row.image
-    if not path.is_file():
-        raise HTTPException(404, "图文件不在了")
+    path = _receipts_dir() / row.image if row is not None and row.user == user.uuid \
+        else None
+    if path is None or not path.is_file():
+        return Response(status_code=404, headers={"Cache-Control": "no-cache"})
     media = "image/png" if path.suffix == ".png" else "image/jpeg"
-    return FileResponse(path, media_type=media)
+    return FileResponse(path, media_type=media,
+                        headers={"Cache-Control": "no-cache"})
