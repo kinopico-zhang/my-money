@@ -43,14 +43,16 @@ async def sqlalchemy_error_handler(
 
 def _page(fname: str, request: Request, directory: Path | None = None) -> FileResponse:
     """HTML 页面: 带 ?v= 的一年 immutable (?v= 家规配套 — 2026-10-03 点子页
-    秒开的主修, 手机公网点页不再先等服务器点头), 不带的必须带 ETag 重新校验
-    (与主应用同一策略)。
+    秒开的主修, 手机公网点页不再先等服务器点头), 不带的 **no-store** —
+    no-cache+ETag 的协商版 iOS PWA 首启根本不发 (直接吃磁盘缓存, 旧
+    JS 滞留数日, 2026-12-14 实报「PWA 里旧代码看图裂」); no-store 每次
+    启动必拿最新页面 (页面几 KB, 家用无感)。
 
     目录缺省记账应用自己的静态目录; 登录页是门厅共享层的。"""
     resp = FileResponse((directory or STATIC_DIR) / fname)
     resp.headers["Cache-Control"] = (
         "public, max-age=31536000, immutable"
-        if "v" in request.query_params else "no-cache")
+        if "v" in request.query_params else "no-store")
     return resp
 
 
