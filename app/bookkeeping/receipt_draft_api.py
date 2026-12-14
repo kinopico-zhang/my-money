@@ -7,7 +7,7 @@
 from datetime import timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -151,13 +151,20 @@ def receipt_image(receipt_id: int, request: Request,
     path = _receipts_dir() / row.image if row is not None and row.user == user.uuid \
         else None
     if path is None or not path.is_file():
-        # 404 自报成因 (1.18.12): 行不在/不是自己的/文件不在, 服务端视角
-        # 直接落 front-doctor —— 裂图排障不用再两头猜
-        why = ("行不在" if row is None else
-               "不是自己的" if row.user != user.uuid else "图文件不在")
+        # 404 自报成因 (1.18.12): 行不在/不是自己的/文件不在 —— 服务端视角
+        # 直接落 front-doctor, HTTP 体带人话 (客户端 alt 直显, 不再两头猜;
+        # 12-14 实锤一例: iPhone 会话被换成 admin, 大导子的图 404, 用户
+        # 只见裂图不知道登错号)
+        if row is None:
+            why, say = "行不在", "这张截图没记录了"
+        elif row.user != user.uuid:
+            why, say = "不是自己的", "截图不是当前账号的 (账号换人了)"
+        else:
+            why, say = "图文件不在", "截图文件不在了"
         log_server_front("img-404", f"rc={receipt_id} {why} "
                                     f"({row.image if row else '-'})")
-        return Response(status_code=404, headers={"Cache-Control": "no-cache"})
+        return JSONResponse({"detail": say}, status_code=404,
+                            headers={"Cache-Control": "no-cache"})
     media = "image/png" if path.suffix == ".png" else "image/jpeg"
     return FileResponse(path, media_type=media,
                         headers={"Cache-Control": "no-cache"})

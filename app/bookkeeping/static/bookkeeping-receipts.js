@@ -253,14 +253,20 @@ function openReceiptZoom(receiptId) {
     PWA 壳丢) —— 图全裂。JS fetch 的 credentials 可控, 绕开这坑。 */
 function loadReceiptBlob(url, img) {
   fetch(url, { credentials: "include" })
-    .then(r => (r.ok ? r.blob()
-      : Promise.reject(new Error(`HTTP ${r.status}`))))
+    .then(r => r.ok ? r.blob()
+      // 404 体里带人话成因 (服务端自报): 原样带给 catch 直显
+      : r.text().then(body => Promise.reject(
+          Object.assign(new Error(`HTTP ${r.status}`), { body }))))
     .then(blob => {
       img.src = URL.createObjectURL(blob);
       logFront("img-ok", url.slice(-30));
     })
     .catch(err => {
-      const why = err && err.message ? err.message : "断网";
+      let why = err && err.message ? err.message : "断网";
+      try {                                    // {"detail":"截图不是当前账号的…"}
+        const say = JSON.parse(err.body || "{}").detail;
+        if (say) why += ` · ${say}`;
+      } catch (_e) { /* 体不是 JSON: 只报状态码 */ }
       img.alt = `图没取到 (${why})`;
       img.classList.add("img-failed");
       logFront("img-fail", `${why} ${url.slice(-30)}`);

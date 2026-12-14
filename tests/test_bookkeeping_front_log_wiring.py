@@ -17,7 +17,7 @@ def test_front_log_wiring():
     # 装车序: 打点发送器在所有业务脚本之前 (boot 都能报)
     assert html.index("bookkeeping-front-log.js") < html.index("bookkeeping-boot.js")
     assert 'bookkeeping-front-log.js?v=1"' in html
-    assert 'bookkeeping-receipts.js?v=16"' in html
+    assert 'bookkeeping-receipts.js?v=17"' in html
     assert 'bookkeeping-boot.js?v=18"' in html
     assert 'bookkeeping-sync.js?v=10"' in html
     # boot 报版本全集 (设备跑哪代代码, 服务器一眼可见)

@@ -94,9 +94,9 @@ def test_image_404_logs_reason(usersdb, monkeypatch, tmp_path):
     monkeypatch.setattr(receipt_draft_api, "_receipts_dir",
                         lambda: tmp_path / "receipts")
     jia, _ = _user(usersdb, "记账人甲")
-    # 行不在
+    # 行不在 (HTTP 体也带人话)
     r = jia.get("/bookkeeping/api/receipts/999/image")
-    assert r.status_code == 404
+    assert r.status_code == 404 and "没记录" in r.json()["detail"]
     # 文件不在 (行在)
     monkeypatch.setattr(receipt_api, "llm_parse_receipt",
                         lambda *a, **k: (5.0, "店", "货", "expense", "餐饮", "12:00", ""))
@@ -108,8 +108,14 @@ def test_image_404_logs_reason(usersdb, monkeypatch, tmp_path):
     (tmp_path / "front.jsonl").unlink(missing_ok=True)
     for f in (tmp_path / "receipts").iterdir():       # 收图真写了盘 — 删掉造缺档
         f.unlink()
+    yi, _ = _user(usersdb, "记账人乙")
+    # 不是自己的 (12-14 实锤场景: iPhone 会话登成 admin, 看大导子的图)
+    r3 = yi.get(f"/bookkeeping/api/receipts/{rid}/image")
+    assert r3.status_code == 404 and "不是当前账号" in r3.json()["detail"]
     r2 = jia.get(f"/bookkeeping/api/receipts/{rid}/image")
     assert r2.status_code == 404                      # 图文件不在
+    assert "文件不在" in r2.json()["detail"]
     rows = [_json.loads(x) for x in
             (tmp_path / "front.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert any(x["line"] == "img-404" and "不是自己的" in x["detail"] for x in rows)
     assert any(x["line"] == "img-404" and "图文件不在" in x["detail"] for x in rows)
