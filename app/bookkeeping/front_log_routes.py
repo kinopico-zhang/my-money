@@ -46,6 +46,14 @@ def front_log(body: FrontLogReport, request: Request,
     return {"ok": True}
 
 
+def log_server_front(line: str, detail: str) -> None:
+    """服务端侧打点 (1.18.12): 404 等自报成因, 与前端事件同一份档。"""
+    append_jsonl(_log_path(), [{
+        "recv": round(time.time(), 3), "user": "server", "ua": "",
+        "t": int(time.time() * 1000), "line": line[:24],
+        "detail": detail[:200]}])
+
+
 def _log_path() -> Path:
     """落盘位置 (函数化: 测试 monkeypatch 到临时目录, 不写真档)。"""
     return PROJECT_DIR / "data" / "front-doctor.jsonl"

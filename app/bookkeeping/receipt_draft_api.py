@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from .. import database
 from ..models import User
+from .front_log_routes import log_server_front
 from . import store
 from .receipt_api import ReceiptReport, _auth_user, _receipts_dir, _require_user
 from .schemas import ReceiptOut
@@ -150,6 +151,12 @@ def receipt_image(receipt_id: int, request: Request,
     path = _receipts_dir() / row.image if row is not None and row.user == user.uuid \
         else None
     if path is None or not path.is_file():
+        # 404 自报成因 (1.18.12): 行不在/不是自己的/文件不在, 服务端视角
+        # 直接落 front-doctor —— 裂图排障不用再两头猜
+        why = ("行不在" if row is None else
+               "不是自己的" if row.user != user.uuid else "图文件不在")
+        log_server_front("img-404", f"rc={receipt_id} {why} "
+                                    f"({row.image if row else '-'})")
         return Response(status_code=404, headers={"Cache-Control": "no-cache"})
     media = "image/png" if path.suffix == ".png" else "image/jpeg"
     return FileResponse(path, media_type=media,

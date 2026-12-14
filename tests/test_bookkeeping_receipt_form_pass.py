@@ -82,3 +82,35 @@ def test_front_log_endpoint(usersdb, monkeypatch, tmp_path):
     assert len(rows) == 2
     assert rows[0]["user"] != "匿名" and rows[0]["detail"].startswith("receipts")
     assert rows[1]["line"] == "img-fail"
+
+
+def test_image_404_logs_reason(usersdb, monkeypatch, tmp_path):
+    """404 自报成因 (1.18.12): 行不在/不是自己的/文件不在, 服务端落
+    front-doctor —— 裂图排障不猜。"""
+    from app.bookkeeping import front_log_routes, receipt_api, receipt_draft_api
+    monkeypatch.setattr(front_log_routes, "_log_path",
+                        lambda: tmp_path / "front.jsonl")
+    monkeypatch.setattr(receipt_api, "_receipts_dir", lambda: tmp_path / "receipts")
+    monkeypatch.setattr(receipt_draft_api, "_receipts_dir",
+                        lambda: tmp_path / "receipts")
+    jia, _ = _user(usersdb, "记账人甲")
+    # 行不在
+    r = jia.get("/bookkeeping/api/receipts/999/image")
+    assert r.status_code == 404
+    # 文件不在 (行在)
+    from tests.bookkeeping_sync_helpers import _entry, _sync  # noqa: F401
+    monkeypatch.setattr(receipt_api, "llm_parse_receipt",
+                        lambda *a, **k: (5.0, "店", "货", "expense", "餐饮", "12:00", ""))
+    tok = {"x-receipt-token": _token_of(jia)}
+    body = jia.post("/bookkeeping/api/receipt", json={"image": _b64(_PNG)},
+                    headers=tok).json()
+    rid = body["receipt_id"]
+    import json as _json
+    (tmp_path / "front.jsonl").unlink(missing_ok=True)
+    for f in (tmp_path / "receipts").iterdir():       # 收图真写了盘 — 删掉造缺档
+        f.unlink()
+    r2 = jia.get(f"/bookkeeping/api/receipts/{rid}/image")
+    assert r2.status_code == 404                      # 图文件不在
+    rows = [_json.loads(x) for x in
+            (tmp_path / "front.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert any(x["line"] == "img-404" and "图文件不在" in x["detail"] for x in rows)
