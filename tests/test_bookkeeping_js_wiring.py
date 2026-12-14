@@ -192,4 +192,4 @@ def test_bookkeeping_search_remote_and_boot_fullsync():
     assert "maybeFullResync()" in boot_js
     # 家法: 改过的文件版本号齐升
     assert 'bookkeeping-search.js?v=3"' in html
-    assert 'bookkeeping-boot.js?v=17"' in html
+    assert 'bookkeeping-boot.js?v=18"' in html

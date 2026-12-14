@@ -6,13 +6,19 @@
 // 懒加载哨兵都随蓝封面版面一起拆了 — 首页即明细, 只铺当月不设窗口)。
 "use strict";
 /* global $, render, loadCategories, syncNow, maybeFullResync, catTree,
-          setCatColors, bindEntryList, pushView, refreshReceipts, openReceiptFromUrl */
+          setCatColors, bindEntryList, pushView, refreshReceipts,
+          logFront, openReceiptFromUrl */
 
 /* ---------- 主页接线 (装在最后: bindEntryList 住 entry-sheet / pushView 住
    push, 都比 render 晚几辆 — 跨模块的顶层调用只能放这) ---------- */
 // 行机器 (左滑删除/点行直开编辑) 绑在列表容器上; 只铺当月, 无懒加载哨兵
 bindEntryList($("#hf-list"));
 $("#ht-search").addEventListener("click", () => pushView("search"));
+
+// 1.18.12 开机打点: 页面加载的 JS 版本全集 —— 设备跑的是哪代代码,
+// 服务器一眼可见 (排障不再瞎猜; 用户令「多加前端日志」)
+logFront("boot", [...document.querySelectorAll("script[src]")]
+  .map(s2 => s2.src.split("/").pop()).join(" ").slice(0, 200));
 
 /* ---------- 启动 ---------- */
 setCatColors(catTree);          // 缓存树里的自选图标色先灌上 (刷新前也带色)

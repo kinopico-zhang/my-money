@@ -102,7 +102,7 @@ def test_row_click_direct_edit():
         and 'bookkeeping-search.js?v=3' in html \
         and 'bookkeeping-push.js?v=24' in html \
         and 'bookkeeping-ledger.js?v=7' in html \
-        and 'bookkeeping-boot.js?v=17' in html
+        and 'bookkeeping-boot.js?v=18' in html
 
 
 def test_push_wiring_search_and_tabs():

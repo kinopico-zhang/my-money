@@ -60,3 +60,25 @@ def test_receipt_form_pass_grants_session(usersdb, monkeypatch, tmp_path):
     assert bare.get(f"/bookkeeping/form/{rc}?st={bad_exp}").status_code == 401
     assert bare.get(f"/bookkeeping/form/{rc}?st={st[:-4]}0000").status_code == 401
     assert bare.get(f"/bookkeeping/form/999?st={st}").status_code == 401
+
+
+def test_front_log_endpoint(usersdb, monkeypatch, tmp_path):
+    """front-log 落盘 + 字段封顶; 匿名 401。"""
+    from app.bookkeeping import front_log_routes
+    monkeypatch.setattr(front_log_routes, "_log_path",
+                        lambda: tmp_path / "front-doctor.jsonl")
+    bare = TestClient(m_app.app)
+    assert bare.post("/bookkeeping/api/front-log", json={
+        "ua": "x", "events": [{"line": "boot", "detail": "d"}]}).status_code == 401
+    jia, _ = _user(usersdb, "记账人甲")
+    r = jia.post("/bookkeeping/api/front-log", json={
+        "ua": "probe-ua", "events": [
+            {"t": 1, "line": "boot", "detail": "receipts.js?v=15 boot.js?v=18"},
+            {"t": 2, "line": "img-fail", "detail": "HTTP 401 /receipts/9/image"}]})
+    assert r.status_code == 200
+    import json as _json
+    rows = [_json.loads(x) for x in
+            (tmp_path / "front-doctor.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert len(rows) == 2
+    assert rows[0]["user"] != "匿名" and rows[0]["detail"].startswith("receipts")
+    assert rows[1]["line"] == "img-fail"

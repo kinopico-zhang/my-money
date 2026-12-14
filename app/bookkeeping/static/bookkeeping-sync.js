@@ -9,7 +9,7 @@
 // 恢复/定时器全静默, 连「同步中…」都不闪; 离线/没连上仍要说 (账存本机得有
 // 个交代), 但降为 hush 弱化样式钉在顶沿, 问题解除自己收 — 想看报时下拉。
 "use strict";
-/* global $, entries: writable, dirty: writable, lastSync: writable,
+/* global logFront, $, entries: writable, dirty: writable, lastSync: writable,
           catTree: writable, persist, saveLS, loadLS, pad, todayStr, render,
           fillChips, mergeEntries, entriesToUpload, setCatColors,
           flushCycleQueue */
@@ -93,6 +93,7 @@ async function syncNow(show) {   // show 真值 = 下拉手动同步, 亮条报�
     lastSync = data.server_now;          // 游标: 服务器钟 (增量按它取, 不动)
     syncedAt = Date.now();               // 展示: 客户端钟 (跟手机状态栏一致)
     syncFailed = false;       // 这次连上了
+    logFront("sync-ok", `下行 ${data.entries.length} 行`);
     saveLS("bk-last-sync", lastSync);
     saveLS("bk-synced-at", String(syncedAt));
     persist();
@@ -100,6 +101,7 @@ async function syncNow(show) {   // show 真值 = 下拉手动同步, 亮条报�
     flushCycleQueue();   // 连上了: 断网时排队的周期账规则一并补交 (bookkeeping-recurring)
   } catch (_e) {
     syncFailed = true;        // 没连上/失败: 如实记下, 条子统一在 finally 画
+    logFront("sync-fail", String(_e && _e.message || _e).slice(0, 80))
   } finally {
     syncing = false;
     renderSyncStrip();        // 结果落定才画: 静默成功=收, 失败/亮条窗口各自态

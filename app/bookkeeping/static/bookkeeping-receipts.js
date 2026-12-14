@@ -4,7 +4,7 @@
 // + 相册导入。首页待记卡已退役 (1.18.7 用户令「当时没记就忽略」)。
 // 账单↔截图关联 (1.18.7): saveEntry 带 receiptId, 编辑层显缩略图
 // (openReceiptZoom 放大对照)。"use strict";
-/* global esc, openSheet, pushStack */
+/* global esc, logFront, openSheet, pushStack */
 /* exported noteReceiptSaved, openReceiptFromUrl, openReceiptZoom,
             rcState, refreshReceipts, renderReceiptsView */
 
@@ -249,9 +249,18 @@ function openReceiptZoom(receiptId) {
     PWA 壳丢) —— 图全裂。JS fetch 的 credentials 可控, 绕开这坑。 */
 function loadReceiptBlob(url, img) {
   fetch(url, { credentials: "include" })
-    .then(r => (r.ok ? r.blob() : Promise.reject(new Error(`HTTP ${r.status}`))))
-    .then(blob => { img.src = URL.createObjectURL(blob); })
-    .catch(() => { img.alt = "图没取到"; });
+    .then(r => (r.ok ? r.blob()
+      : Promise.reject(new Error(`HTTP ${r.status}`))))
+    .then(blob => {
+      img.src = URL.createObjectURL(blob);
+      logFront("img-ok", url.slice(-30));
+    })
+    .catch(err => {
+      const why = err && err.message ? err.message : "断网";
+      img.alt = `图没取到 (${why})`;
+      img.classList.add("img-failed");
+      logFront("img-fail", `${why} ${url.slice(-30)}`);
+    });
 }
 
 /** 放大看原图 (点缩略图/相机钮): 全屏浮层, 点任意处收。 */
@@ -263,7 +272,7 @@ function showReceiptImage(row) {
     layer.addEventListener("click", () => layer.remove());
     document.body.appendChild(layer);
   }
-  layer.innerHTML = '<img alt="截图放大">';
+  layer.innerHTML = '<img alt="截图放大"><span class="rc-zoom-ver">v14</span>';
   loadReceiptBlob(row.image_url, layer.querySelector("img"));
 }
 
