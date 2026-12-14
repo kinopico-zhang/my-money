@@ -18,8 +18,8 @@ def test_front_log_wiring():
     assert html.index("bookkeeping-front-log.js") < html.index("bookkeeping-boot.js")
     assert 'bookkeeping-front-log.js?v=1"' in html
     assert 'bookkeeping-receipts.js?v=18"' in html
-    assert 'bookkeeping-boot.js?v=18"' in html
-    assert 'bookkeeping-sync.js?v=10"' in html
+    assert 'bookkeeping-boot.js?v=19"' in html
+    assert 'bookkeeping-sync.js?v=11"' in html
     # boot 报版本全集 (设备跑哪代代码, 服务器一眼可见)
     assert 'logFront("boot"' in boot
     assert "s2.src.split" in boot

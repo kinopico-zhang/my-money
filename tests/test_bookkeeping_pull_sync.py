@@ -31,13 +31,15 @@ def test_sync_strip_transient_css():
 
 
 def test_sync_strip_quiet_unless_pulled():
-    """亮条窗口只有下拉一个入口 (1.11.1): syncNow(true) 全库只此一唤 (手势
-    里), 进页/联网恢复都走无参静默; 静默重试起手不 render (钉住的「没连上」
-    不闪), 结果落定才在 finally 画; 问题态 hush 弱化钉住; 成功后 syncedAt
-    落客户端钟并持久化 (游标照旧服务器钟); 退场闸到点先摘 .show 再重判。"""
+    """亮条窗口只有下拉一个入口 (1.11.1): syncNow(true, …) 全库只此一唤
+    (手势里), 进页/联网恢复都走无参静默; 静默重试起手不 render (钉住的
+    「没连上」不闪), 结果落定才在 finally 画; 问题态 hush 弱化钉住; 成功后
+    syncedAt 落客户端钟并持久化 (游标照旧服务器钟); 退场闸到点先摘 .show
+    再重判。1.18.15 服务器为准: 打开/回前台/下拉整本对账 (游标清零拿
+    全本 + 清鬼), 例行轮 (联网/定时/记完一笔) 照旧增量。"""
     js = _static("bookkeeping-sync.js")
-    assert js.count("syncNow(true)") == 1        # 唯一亮条入口: 下拉手势里
-    assert "async function syncNow(show) {" in js
+    assert js.count("syncNow(true, true)") == 1  # 唯一亮条入口: 下拉手势 (整本)
+    assert "async function syncNow(show, full) {" in js
     assert "let syncShown = false;" in js and "let stripHideTimer = null;" in js
     assert 'let syncedAt = Number(loadLS("bk-synced-at", "0")) || 0;' in js
     assert "syncedAt = Date.now();" in js and 'saveLS("bk-synced-at"' in js
@@ -45,10 +47,19 @@ def test_sync_strip_quiet_unless_pulled():
     assert 'strip.classList.remove("show");' in js  # 退场闸摘的是 .show
     assert "if (syncShown) renderSyncStrip();" in js  # 静默起手不亮「同步中…」
     assert 'if (pin && !loud) strip.classList.add("hush");' in js  # 问题态弱化
-    assert "syncNow();" in _static("bookkeeping-boot.js")  # 进页静默 (1.11.1)
+    # 整本对账机器 (1.18.15): fullDue 排队 (并发吞/断网吞不丢, 失败补),
+    # 整本轮清鬼 (全本里没有的本地行 = 服务器不认)
+    assert "let fullDue = false;" in js
+    assert "const goFull = fullDue;" in js and "if (goFull) lastSync = null;" in js
+    assert "if (goFull) {   // 整本轮清鬼 (服务器为准): 全本里没有的本地行逐出" in js
+    assert "fullDue = goFull;" in js and "if (fullDue) syncNow();" in js
+    assert "if (!document.hidden) syncNow(false, true);" in js  # 回前台整本
+    merge = _static("bookkeeping-merge.js")
+    assert "function dropGhostEntries(" in merge
+    assert "syncNow(false, true);" in _static("bookkeeping-boot.js")  # 启动整本
     assert 'addEventListener("online", () => syncNow());' in js  # 联网恢复静默
     html = _static("bookkeeping.html")
-    assert "bookkeeping-sync.js?v=10" in html and "bookkeeping-boot.js?v=18" in html \
+    assert "bookkeeping-sync.js?v=11" in html and "bookkeeping-boot.js?v=19" in html \
         and "css/bookkeeping-page.css?v=76" in html
 
 
@@ -61,5 +72,5 @@ def test_pull_to_sync_gesture():
     js = _static("bookkeeping-sync.js")
     assert "let pullY = null;" in js and "let pullFired = false;" in js
     assert 'e.target.closest("main") && window.scrollY <= 0' in js
-    assert "e.touches[0].clientY - pullY > 70) { pullFired = true; syncNow(true); }" in js
+    assert "e.touches[0].clientY - pullY > 70) { pullFired = true; syncNow(true, true); }" in js
     assert "{ passive: true });" in js

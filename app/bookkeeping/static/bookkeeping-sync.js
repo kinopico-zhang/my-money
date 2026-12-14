@@ -1,5 +1,9 @@
 // bookkeeping-sync — My Money 同步: 状态条 + 上行/增量下行 (LWW 纯逻辑在 bookkeeping-merge.js)
 // + 触发点 (进页/联网/回前台/每分钟/记完一笔) + 类别树拉取 (缓存先用, 联网刷新)。
+// 1.18.15 服务器为准 (用户令「任何时候都以远程服务器上的数据为准」):
+// 看账时刻 (打开/回前台/下拉) 整本对账 —— 游标清零拿全本 + 清鬼 (全本里
+// 没有的本地行逐出, 服务器不认就不是账); 例行轮 (定时/联网恢复/记完一笔)
+// 照旧增量, 省流量。
 // 拆自 bookkeeping.js (结构化重构: 代码逐字节未动, 经典脚本按 bookkeeping.html 里的顺序加载, 跨模块引用走全局)。
 // 1.11.0 同步条改 transient (用户点名不常驻顶端): 平时收在顶沿外, 主页下拉
 // 到头的手动同步亮一下报「已同步」即退场; 「已同步」后的时间改客户端本地
@@ -11,8 +15,8 @@
 "use strict";
 /* global logFront, $, entries: writable, dirty: writable, lastSync: writable,
           catTree: writable, persist, saveLS, loadLS, pad, todayStr, render,
-          fillChips, mergeEntries, entriesToUpload, setCatColors,
-          flushCycleQueue */
+          fillChips, mergeEntries, entriesToUpload, dropGhostEntries,
+          setCatColors, flushCycleQueue */
 /* exported renderSyncStrip, syncNow, scheduleSync, loadCategories,
             maybeFullResync */
 
@@ -22,6 +26,7 @@ let syncFailed = false;      // 上次尝试没连上 (没待传的账时会误�
 let syncShown = false;       // 亮条窗口: 只有下拉手动同步置真 (1.11.1 起唯一通道)
 let syncedAt = Number(loadLS("bk-synced-at", "0")) || 0;  // 展示钟: 客户端本地时刻
 let stripHideTimer = null;   // 报完「已同步」的退场闸 (2.6 秒后收)
+let fullDue = false;   // 整本轮还没跑成 (被并发吞/启动时断网): 连上后补
 
 function renderSyncStrip() {
   const strip = $("#sync-strip");
@@ -64,10 +69,14 @@ function renderSyncStrip() {
   }
 }
 
-async function syncNow(show) {   // show 真值 = 下拉手动同步, 亮条报进度; 其余静默
+async function syncNow(show, full) {   // show = 下拉亮条; full = 整本对账 (打开/前台/下拉)
   if (show) syncShown = true;
+  if (full) fullDue = true;       // 记住要整本: 正跑着/断网吞了不丢, 连上就补
   if (syncing || !navigator.onLine) { renderSyncStrip(); return; }
   syncing = true;
+  const goFull = fullDue;         // 排队先到先得 (吞过的整本轮在下一轮兑现)
+  fullDue = false;
+  if (goFull) lastSync = null;    // 游标清零 → 服务器整本下发
   if (syncShown) renderSyncStrip();   // 只有亮条窗口报「同步中…」; 静默重试不动条子
   try {
     const r = await fetch("/bookkeeping/api/sync", {
@@ -89,6 +98,9 @@ async function syncNow(show) {   // show 真值 = 下拉手动同步, 亮条报�
       createdByName: e.created_by_name, updatedByName: e.updated_by_name,
     }));
     entries = mergeEntries(entries, remote);
+    if (goFull) {   // 整本轮清鬼 (服务器为准): 全本里没有的本地行逐出
+      entries = dropGhostEntries(entries, remote, [...dirty]);
+    }
     dirty = new Set();        // 服务器收下了, 脏名单清空 (失败不清, 下次重传)
     lastSync = data.server_now;          // 游标: 服务器钟 (增量按它取, 不动)
     syncedAt = Date.now();               // 展示: 客户端钟 (跟手机状态栏一致)
@@ -101,11 +113,13 @@ async function syncNow(show) {   // show 真值 = 下拉手动同步, 亮条报�
     flushCycleQueue();   // 连上了: 断网时排队的周期账规则一并补交 (bookkeeping-recurring)
   } catch (_e) {
     syncFailed = true;        // 没连上/失败: 如实记下, 条子统一在 finally 画
+    fullDue = goFull;         // 整本轮没跑成: 下轮照整本补 (不欠账)
     logFront("sync-fail", String(_e && _e.message || _e).slice(0, 80))
   } finally {
     syncing = false;
     renderSyncStrip();        // 结果落定才画: 静默成功=收, 失败/亮条窗口各自态
     syncShown = false;        // 这轮亮完了, 下轮默认静默
+    if (fullDue) syncNow();   // 吞过的整本轮立刻补 (服务器为准不欠账)
   }
 }
 
@@ -127,10 +141,11 @@ function scheduleSync() {      // 记完一笔不急着打接口, 稍聚一下
   syncTimer = setTimeout(syncNow, 1200);
 }
 
-// 触发点: 回到前台 / 每分钟 / 记完一笔 / 主页下拉(亮) — 除下拉外一律静默
+// 触发点: 回到前台/打开/下拉 = 整本对账 (1.18.15); 其余 (联网/每分钟/
+// 记完一笔) 增量。除下拉外一律静默
 addEventListener("online", () => syncNow());
 document.addEventListener("visibilitychange", () => {
-  if (!document.hidden) syncNow();
+  if (!document.hidden) syncNow(false, true);
 });
 setInterval(syncNow, 60000);
 
@@ -148,7 +163,7 @@ document.addEventListener("touchstart", (e) => {
 }, { passive: true });
 document.addEventListener("touchmove", (e) => {
   if (pullY === null || pullFired) return;
-  if (e.touches[0].clientY - pullY > 70) { pullFired = true; syncNow(true); }
+  if (e.touches[0].clientY - pullY > 70) { pullFired = true; syncNow(true, true); }
 }, { passive: true });
 
 async function loadCategories() {   // 类别树: 缓存先用, 联网刷新 (离线优先同账目)

@@ -1,6 +1,6 @@
 /* bookkeeping-merge.js (记账同步纯合并逻辑) 的 node --test 单元测试。
    覆盖: LWW 归并 (新行/覆盖/平局归服务器/本地更新保留)、脏名单上行、
-   展示过滤 (月份/记账人/墓碑)、月度合计。 */
+   展示过滤 (月份/记账人/墓碑)、月度合计、整本清鬼 (1.18.15)。 */
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 const require = createRequire(import.meta.url);
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), "../../app/bookkeeping/static");
 const { mergeEntries, entriesToUpload, remoteWins,
-        visibleEntries, monthTotals } = require(path.join(dir, "bookkeeping-merge.js"));
+        visibleEntries, monthTotals, dropGhostEntries } = require(path.join(dir, "bookkeeping-merge.js"));
 
 const e = (id, updatedAt, extra = {}) => Object.assign({
   id, date: "2026-09-01", amount: 10, kind: "expense",
@@ -113,4 +113,21 @@ test("monthTotals: 支出收入分开, 墓碑和别的月不算", () => {
   ];
   assert.deepEqual(monthTotals(entries, "2026-09"), { expense: 12.5, income: 7.5 });
   assert.deepEqual(monthTotals(entries, "2026-08"), { expense: 88, income: 0 });
+});
+
+test("dropGhostEntries: 全本里没有的本地行逐出 (服务器不认就不是账)", () => {
+  const local = [e("a", "2026-09-01T00:00:01Z"),
+                 e("ghost", "2026-09-02T00:00:01Z"),
+                 e("gone", "2026-09-03T00:00:01Z", { deleted: true })];
+  const remote = [e("a", "2026-09-01T00:00:01Z")];
+  assert.deepEqual(dropGhostEntries(local, remote, []),
+                   [e("a", "2026-09-01T00:00:01Z")]);
+});
+
+test("dropGhostEntries: 待上行的例外 (还没交给服务器的新改不是鬼)", () => {
+  const local = [e("a", "2026-09-01T00:00:01Z"),
+                 e("dirty", "2026-09-02T00:00:01Z")];
+  const remote = [e("a", "2026-09-01T00:00:01Z")];
+  const kept = dropGhostEntries(local, remote, ["dirty"]);
+  assert.deepEqual(kept.map(x => x.id), ["a", "dirty"]);
 });

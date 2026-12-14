@@ -73,7 +73,7 @@ def test_front_log_endpoint(usersdb, monkeypatch, tmp_path):
     jia, _ = _user(usersdb, "记账人甲")
     r = jia.post("/bookkeeping/api/front-log", json={
         "ua": "probe-ua", "events": [
-            {"t": 1, "line": "boot", "detail": "receipts.js?v=15 boot.js?v=18"},
+            {"t": 1, "line": "boot", "detail": "receipts.js?v=15 boot.js?v=19"},
             {"t": 2, "line": "img-fail", "detail": "HTTP 401 /receipts/9/image"}]})
     assert r.status_code == 200
     import json as _json

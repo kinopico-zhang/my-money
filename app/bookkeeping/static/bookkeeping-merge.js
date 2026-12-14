@@ -26,6 +26,16 @@ function mergeEntries(localEntries, remoteEntries) {
   return [...byId.values()];
 }
 
+// 整本对账后的清鬼 (1.18.15 用户令「任何时候以服务器上的数据为准」):
+// 全量响应里没有的本地行 = 服务器已不认, 逐出账本; 待上行的例外
+// (还没交给服务器的本地新改, 不是鬼)。只在整本轮清 (增量响应本来
+// 就不带全本, 没法判鬼)。
+function dropGhostEntries(localEntries, remoteEntries, dirtyIds) {
+  const ids = new Set(remoteEntries.map(e => e.id));
+  const dirty = new Set(dirtyIds);
+  return localEntries.filter(e => ids.has(e.id) || dirty.has(e.id));
+}
+
 // 本地要上行的条目: 脏名单里的 (上次同步成功后有本地改动的 id)。
 // 不用时间戳比较挑上行 —— 客户端时钟若慢于服务器, 新建条目的
 // updatedAt 会早于上次同步游标, 按时间挑就永远漏传。
@@ -58,5 +68,6 @@ function monthTotals(entries, month) {
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { mergeEntries, entriesToUpload, remoteWins, visibleEntries, monthTotals };
+  module.exports = { mergeEntries, entriesToUpload, remoteWins, visibleEntries,
+                     monthTotals, dropGhostEntries };
 }

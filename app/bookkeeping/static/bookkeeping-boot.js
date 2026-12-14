@@ -27,7 +27,7 @@ loadCategories();
 refreshReceipts();   // 截图记账 (1.17.0): 有待记草稿就在首页亮卡
 openReceiptFromUrl();   // ?rc= 表单入口 (1.18.3): 快捷指令末步打开的预填表单
 maybeFullResync(); // 开机全量对账自愈 (1.16.0, 住在 sync.js — 见那边注释)
-syncNow();         // 首同步静默 (1.11.1: 亮条只归下拉 — 进页不再闪条)
+syncNow(false, true);   // 首同步 = 整本对账 (1.18.15 服务器为准; 静默)
 
 // 全应用禁双指缩放 (跟 My Music / My Tesla 一致): body 的 touch-action: pan-y
 // 挡得住安卓/桌面, iOS Safari 的捏合缩放不吃 touch-action —— 非标准手势事件
