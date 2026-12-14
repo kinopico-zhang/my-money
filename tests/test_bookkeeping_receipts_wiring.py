@@ -29,7 +29,10 @@ def test_receipts_view_and_home_card_wiring():
     assert "hm-stats" not in receipts and "rc-card" not in receipts
     # 装车序: receipts.js 在 entry-sheet 之前 (noteReceiptSaved 定义先于调用方)
     assert html.index("bookkeeping-receipts.js") < html.index("bookkeeping-entry-sheet.js")
-    assert 'bookkeeping-receipts.js?v=15"' in html
+    assert 'bookkeeping-receipts.js?v=16"' in html
+    # 放大层版本戳从 ?v= 动态取 (不再手抄): v14 假戳曾让用户误判旧缓存
+    assert "const RC_JS_VER" in receipts and "currentScript.src" in receipts
+    assert 'v${RC_JS_VER}' in receipts and '">v1' not in receipts
 
 
 def test_receipt_to_entry_prefill_and_done_hook():

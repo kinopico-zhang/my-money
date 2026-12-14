@@ -10,6 +10,10 @@
 
 const rcState = { rows: [], sheetReceiptId: null };   // 草稿列表 + 正在记的那张
 let rcToastTimer = 0;                                // 小提示的自收定时器
+// 放大层版本戳取自家 <script> 的 ?v= (1.18.12 前手抄 v14 没跟升号漂成
+// 假戳, 用户误判旧缓存 — 戳与地址从此同一来源, 升号自动真)
+const RC_JS_VER = ((document.currentScript ? document.currentScript.src : "")
+  .match(/[?&]v=(\d+)/) || [])[1] || "?";
 
 /** 拉待记列表 + 刷首页卡 (boot 进页一拍 + 记好/导入之后)。 */
 async function refreshReceipts() {
@@ -272,7 +276,7 @@ function showReceiptImage(row) {
     layer.addEventListener("click", () => layer.remove());
     document.body.appendChild(layer);
   }
-  layer.innerHTML = '<img alt="截图放大"><span class="rc-zoom-ver">v14</span>';
+  layer.innerHTML = `<img alt="截图放大"><span class="rc-zoom-ver">v${RC_JS_VER}</span>`;
   loadReceiptBlob(row.image_url, layer.querySelector("img"));
 }
 

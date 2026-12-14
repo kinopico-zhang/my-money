@@ -87,7 +87,7 @@ def test_front_log_endpoint(usersdb, monkeypatch, tmp_path):
 def test_image_404_logs_reason(usersdb, monkeypatch, tmp_path):
     """404 自报成因 (1.18.12): 行不在/不是自己的/文件不在, 服务端落
     front-doctor —— 裂图排障不猜。"""
-    from app.bookkeeping import front_log_routes, receipt_api, receipt_draft_api
+    from app.bookkeeping import front_log_routes
     monkeypatch.setattr(front_log_routes, "_log_path",
                         lambda: tmp_path / "front.jsonl")
     monkeypatch.setattr(receipt_api, "_receipts_dir", lambda: tmp_path / "receipts")
@@ -98,7 +98,6 @@ def test_image_404_logs_reason(usersdb, monkeypatch, tmp_path):
     r = jia.get("/bookkeeping/api/receipts/999/image")
     assert r.status_code == 404
     # 文件不在 (行在)
-    from tests.bookkeeping_sync_helpers import _entry, _sync  # noqa: F401
     monkeypatch.setattr(receipt_api, "llm_parse_receipt",
                         lambda *a, **k: (5.0, "店", "货", "expense", "餐饮", "12:00", ""))
     tok = {"x-receipt-token": _token_of(jia)}
