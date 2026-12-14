@@ -104,7 +104,7 @@ function renderReceiptList(scope) {
     const item = document.createElement("div");
     item.className = "rc-row";
     item.innerHTML = `
-      <img class="rc-thumb" alt="截图" src="${esc(row.image_url)}">
+      <img class="rc-thumb" alt="截图" data-img="${esc(row.image_url)}">
       <div class="rc-mid">
         <b class="rc-amt">${row.amount ? `¥${Number(row.amount).toFixed(2)}` : "金额待填"}</b>
         <span class="rc-who">${esc(row.goods || row.merchant || "待填")} ·
@@ -112,6 +112,7 @@ function renderReceiptList(scope) {
       </div>
       <button type="button" class="rc-bin" aria-label="删除草稿">删</button>
       <span class="chev">›</span>`;
+    loadReceiptBlob(row.image_url, item.querySelector(".rc-thumb"));
     item.querySelector(".rc-thumb").addEventListener("click", (e) => {
       e.stopPropagation();
       showReceiptImage(row);
@@ -243,7 +244,17 @@ function openReceiptZoom(receiptId) {
   showReceiptImage({ image_url: `/bookkeeping/api/receipts/${receiptId}/image` });
 }
 
-/** 放大看原图 (点缩略图): 全屏浮层, 点任意处收。 */
+/** 取原图 (1.18.10): fetch 显式带 cookie → blob 本地地址。iOS 的 PWA
+    (standalone) 里 <img> 标签请求可能不带登录 cookie (Safari 正常,
+    PWA 壳丢) —— 图全裂。JS fetch 的 credentials 可控, 绕开这坑。 */
+function loadReceiptBlob(url, img) {
+  fetch(url, { credentials: "include" })
+    .then(r => (r.ok ? r.blob() : Promise.reject(new Error(`HTTP ${r.status}`))))
+    .then(blob => { img.src = URL.createObjectURL(blob); })
+    .catch(() => { img.alt = "图没取到"; });
+}
+
+/** 放大看原图 (点缩略图/相机钮): 全屏浮层, 点任意处收。 */
 function showReceiptImage(row) {
   let layer = document.getElementById("rc-zoom");
   if (!layer) {
@@ -252,7 +263,8 @@ function showReceiptImage(row) {
     layer.addEventListener("click", () => layer.remove());
     document.body.appendChild(layer);
   }
-  layer.innerHTML = `<img alt="截图放大" src="${esc(row.image_url)}">`;
+  layer.innerHTML = '<img alt="截图放大">';
+  loadReceiptBlob(row.image_url, layer.querySelector("img"));
 }
 
 /** 小提示 (不打断, 1.8s 自收)。 */
