@@ -1,11 +1,8 @@
-"""截图记账草稿的存取 (1.17.0): 收图落草稿 / 列待记 / 记好收档 / 上传令牌。
+"""截图记账草稿的存取 (1.17.0): 收图落草稿 / 列待记 / 记好收档 / 收档闸。
 
-草稿不进 entries (账行必须客户端生成 —— 见 models.Receipt 头注), 令牌
-是快捷指令那头的鉴权 (没 cookie, 头里带过来)。令牌比对走
-hmac.compare_digest (防时序侧信道, 家庭口径下属于顺手做对)。"""
-import hmac
+草稿不进 entries (账行必须客户端生成 —— 见 models.Receipt 头注)。
+上传令牌拆去了 tokens (1.18.17 按域分家)。"""
 import json
-import secrets
 from uuid import uuid4
 from datetime import datetime, timezone
 
@@ -60,34 +57,11 @@ def mark_done(bk: Session, receipt_id: int) -> bool:
     return True
 
 
-def token_for(bk: Session, user: str) -> str:
-    """令牌 get-or-create: 设置页第一次打开时生成, 之后一直用它。"""
-    row = bk.get(ReceiptToken, user)
-    if row is None:
-        row = ReceiptToken(user=user, token=secrets.token_hex(20),
-                           created_at=_now())
-        bk.add(row)
-        bk.commit()
-    return row.token
-
-
-def reset_token(bk: Session, user: str) -> str:
-    """换一枚令牌 (旧的即废: 旧手机丢了/令牌泄露时用)。"""
-    row = bk.get(ReceiptToken, user)
-    if row is None:
-        return token_for(bk, user)
-    row.token = secrets.token_hex(20)
-    row.created_at = _now()
-    bk.commit()
-    return row.token
-
-
-def user_for_token(bk: Session, token: str) -> str | None:
-    """令牌 → 账号 uuid (收图接口的鉴权); 不认得返回 None。"""
-    for row in bk.scalars(select(ReceiptToken)):
-        if hmac.compare_digest(row.token, token):
-            return row.user
-    return None
+def entry_for_receipt(bk: Session, receipt_id: int) -> Entry | None:
+    """收档闸 (1.18.17): 账没落服务器不许收 —— 秒关 Web 视图吞掉上行的
+    实案 (草稿收了账没上, 两头空)。墓碑不算 (那笔已删)。"""
+    return bk.scalar(select(Entry).where(Entry.receipt_id == receipt_id,
+                                         Entry.deleted.is_(False)))
 
 
 def category_names(bk: Session, kind: str) -> list[str]:

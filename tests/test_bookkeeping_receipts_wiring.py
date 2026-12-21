@@ -29,7 +29,7 @@ def test_receipts_view_and_home_card_wiring():
     assert "hm-stats" not in receipts and "rc-card" not in receipts
     # 装车序: receipts.js 在 entry-sheet 之前 (noteReceiptSaved 定义先于调用方)
     assert html.index("bookkeeping-receipts.js") < html.index("bookkeeping-entry-sheet.js")
-    assert 'bookkeeping-receipts.js?v=19"' in html
+    assert 'bookkeeping-receipts.js?v=20"' in html
     # (放大层版本戳/顶带让位钉拆去 test_bookkeeping_receipt_zoom.py)
 
 
@@ -47,7 +47,9 @@ def test_receipt_to_entry_prefill_and_done_hook():
     assert "amount: String(entry.amount)" in receipts      # 提交值带回
     assert "function importReceiptFile(file)" in receipts   # 相册导入兜底
     assert "/bookkeeping/api/receipts\" &&" not in pad     # 收档逻辑不进键盘模块
-    assert "noteReceiptSaved(entry);" in pad       # 落账后带提交值收档 (学习闭环)
+    # 1.18.17 收档链: 键盘只喊 fileReceiptAfterSync, 先上行落地才收档
+    # (秒关 Web 视图吞上行 = 两头空, 2026-12-21 三笔实案)
+    assert "fileReceiptAfterSync(entry);" in pad
     # 令牌接口路径 + 令牌鉴权头
     assert '"/bookkeeping/api/receipt-token"' in receipts
     assert '"x-receipt-token"' not in receipts      # 页内导入走会话, 令牌只给快捷指令

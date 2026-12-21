@@ -116,10 +116,16 @@ def receipt_done(receipt_id: int, request: Request,
     """草稿收档 (页内记一笔保存完调): 图留着, 列表里不再出现。
 
     body 带用户最终提交的表单值 (1.18.4 学习闭环): 存进 submitted ——
-    收图时按同商户查修正史喂 AI, 不重犯用户改过的错。"""
+    收图时按同商户查修正史喂 AI, 不重犯用户改过的错。
+
+    收档闸 (1.18.17): 对应账行必须已在服务器 —— 前端保存后 1.2 秒才
+    上行, 秒关 Web 视图会把上行吞掉 (2026-12-21 三笔实案: 收了档账
+    没上, 两头空)。没账行 400, 草稿留待记, 网恢复重记不丢。"""
     user = _require_user(request, users)
     if not _own_receipt(bk, user, receipt_id):
         raise HTTPException(404, "没这张草稿")
+    if store.entry_for_receipt(bk, receipt_id) is None:
+        raise HTTPException(400, "这笔还没入账, 先在表单里保存")
     if body is not None:
         store.record_submission(bk, receipt_id, body.model_dump())
     if not store.mark_done(bk, receipt_id):

@@ -1,12 +1,13 @@
 // bookkeeping-receipts — 截图记账: iOS 双击背面 → 快捷指令截图 → POST
 // /api/receipt (令牌鉴权) → AI 识别 → 表单流 (?rc= 弹预填表单, 保存后
-// noteReceiptSaved 收档)。「截图记账」推入层: 令牌/复制网址 + 草稿列表
-// + 相册导入。首页待记卡已退役 (1.18.7 用户令「当时没记就忽略」)。
+// fileReceiptAfterSync 先上行落地再收档)。「截图记账」推入层: 令牌/复制
+// 网址 + 草稿列表 + 相册导入。首页待记卡已退役 (1.18.7 用户令「当时没
+// 记就忽略」)。
 // 账单↔截图关联 (1.18.7): saveEntry 带 receiptId, 编辑层显缩略图
 // (openReceiptZoom 放大对照)。"use strict";
-/* global esc, logFront, openSheet, pushStack */
-/* exported noteReceiptSaved, openReceiptFromUrl, openReceiptZoom,
-            rcState, refreshReceipts, renderReceiptsView */
+/* global esc, logFront, openSheet, pushStack, syncNow, syncFailed, dirty */
+/* exported fileReceiptAfterSync, noteReceiptSaved, openReceiptFromUrl,
+            openReceiptZoom, rcState, refreshReceipts, renderReceiptsView */
 
 const rcState = { rows: [], sheetReceiptId: null };   // 草稿列表 + 正在记的那张
 let rcToastTimer = 0;                                // 小提示的自收定时器
@@ -198,8 +199,23 @@ function openReceiptFromUrl() {
   openReceiptSheet(row);
 }
 
-/** saveEntry 落账后的收档钩 (amount-pad 调): 这笔记自草稿 → 收档 +
-    提交值带回 (1.18.4 学习闭环: 与 AI 原始识别对照, 同商户学修正)。 */
+/** saveEntry 落账后的收档链 (amount-pad 调, 1.18.17): 草稿账先立即上行
+    (不等 1.2 秒聚批), 服务器收到才收档 —— 保存后秒关 Web 视图会把延迟
+    上行吞掉 (2026-12-21 实案: 收档成功账没上, 待记列表也不再显示,
+    两头空)。上行没落地草稿留待记, 网一恢复重记不丢。 */
+async function fileReceiptAfterSync(entry) {
+  await syncNow();
+  for (let i = 0; i < 10 && dirty.has(entry.id); i++) {
+    // 撞上正跑的一轮 (syncNow 被吞): 等它落地再补 —— 上行成功必清脏
+    await new Promise(resolve => setTimeout(resolve, 600));
+    await syncNow();
+  }
+  if (!syncFailed && !dirty.has(entry.id)) {
+    noteReceiptSaved(entry);   // 账已上服务器: 收档 + 提交值带回 (学习闭环)
+  }
+}
+
+/** 收档 + 提交值带回 (1.18.4 学习闭环: 与 AI 原始识别对照, 同商户学修正)。 */
 function noteReceiptSaved(entry) {
   const id = rcState.sheetReceiptId;
   if (!id) return;

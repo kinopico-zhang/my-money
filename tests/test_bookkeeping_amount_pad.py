@@ -12,6 +12,7 @@ _PAD_CSS = (_STATIC / "css" / "bookkeeping-amount-pad.css").read_text(encoding="
 _SHEET_CSS = (_STATIC / "css" / "bookkeeping-entry-sheet.css").read_text(encoding="utf-8")
 _SHEET_JS = (_STATIC / "bookkeeping-entry-sheet.js").read_text(encoding="utf-8")
 _PAD_JS = (_STATIC / "bookkeeping-amount-pad.js").read_text(encoding="utf-8")
+_RC_JS = (_STATIC / "bookkeeping-receipts.js").read_text(encoding="utf-8")
 
 
 def test_amount_pad_wacai_layout():
@@ -121,3 +122,26 @@ def test_again_key_chain_and_day_prefill():
     pick_sel = '"#cat-pick.on .cp-x, #when-pick.on .cp-x, ' \
                '#tag-pick.on .cp-x, #cyc-pick.on .cp-x"'
     assert pick_sel in _SHEET_JS    # 顶上的选层先收 (各带 .cp-x)
+
+
+def test_receipt_save_syncs_before_filing():
+    """草稿账的保存链 (1.18.17, 2026-12-21 三笔实案): 表单流收档是立即
+    fetch, 上行同步却排在 1.2 秒聚批后 —— 保存后秒关 Web 视图 (快捷指令
+    的 Web 视图自动收起) 把上行吞掉: 草稿收了档、账没上服务器、待记列
+    表也不再显示, 两头空。修法 = 记自草稿的保存不走聚批: fileReceiptAfterSync
+    立即 syncNow, 脏名单清了 (上行落地) 才 noteReceiptSaved 收档; 没落地
+    草稿留待记, 网恢复重记不丢。服务端收档闸 (无账行 400) 在 receipt_api
+    测试那头盖。"""
+    assert "fileReceiptAfterSync(entry);" in _PAD_JS \
+        and "scheduleSync();" in _PAD_JS          # 普通账照旧聚批
+    # 草稿分支替换了直调收档 (老代码: scheduleSync 后立刻 noteReceiptSaved)
+    pad_tail = _PAD_JS[_PAD_JS.index("if (rcState.sheetReceiptId) {"):]
+    assert "noteReceiptSaved" not in pad_tail
+    assert "async function fileReceiptAfterSync" in _RC_JS \
+        and "await syncNow();" in _RC_JS \
+        and "dirty.has(entry.id)" in _RC_JS \
+        and "noteReceiptSaved(entry);" in _RC_JS
+    # 升号防中间态缓存 (车机/iOS immutable 缓存坑: 改内容必升 ?v=)
+    assert "bookkeeping-receipts.js?v=20" in _HTML \
+        and "bookkeeping-amount-pad.js?v=17" in _HTML
+

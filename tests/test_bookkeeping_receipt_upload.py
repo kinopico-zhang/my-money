@@ -3,7 +3,7 @@
 import base64
 
 from app.bookkeeping import receipt_api, receipt_draft_api
-from tests.bookkeeping_sync_helpers import _user
+from tests.bookkeeping_sync_helpers import _entry, _sync, _user
 
 _RC = "/bookkeeping/api/receipt"
 _LIST = "/bookkeeping/api/receipts"
@@ -98,6 +98,9 @@ def test_receipt_learning_loop(usersdb, monkeypatch, tmp_path):
     token = {"x-receipt-token": _token_of(jia)}
     first = jia.post(_RC, json={"image": _b64(_PNG)}, headers=token).json()
     assert first["category"] == "餐饮/午餐"      # AI: 大类 + 钟点细分
+    # 收档闸 (1.18.17): 账行先上服务器才准收档
+    _sync(jia, [_entry(f"gate-row-{first['receipt_id']:06d}", "2026-12-13T04:00:00Z",
+                       receipt_id=first["receipt_id"], amount=12.0)])
     # 用户把类别改成「餐饮/早餐」提交 (学习样本入库)
     jia.post(f"{_LIST}/{first['receipt_id']}/done", json={
         "amount": "12", "note": "红烧牛肉面", "category": "餐饮/早餐",

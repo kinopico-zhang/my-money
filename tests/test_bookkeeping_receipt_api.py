@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 import app.main as m_app
 from app.bookkeeping import receipt_api, receipt_draft_api
-from tests.bookkeeping_sync_helpers import _user
+from tests.bookkeeping_sync_helpers import _entry, _sync, _user
 
 _RC = "/bookkeeping/api/receipt"
 _LIST = "/bookkeeping/api/receipts"
@@ -82,6 +82,12 @@ def test_receipt_roundtrip_persists_draft(usersdb, monkeypatch, tmp_path):
     assert len(rows) == 1 and rows[0]["amount"] == 12.5
     img = client.get(rows[0]["image_url"])
     assert img.status_code == 200 and img.content == _PNG
+    # 收档闸 (1.18.17): 账没上服务器不许收 —— 保存后秒关 Web 视图吞掉
+    # 上行同步的实案子 (草稿收了账没上, 两头空)。400 + 草稿留待记。
+    assert client.post(f"{_LIST}/{rows[0]['id']}/done").status_code == 400
+    assert len(client.get(_LIST).json()) == 1
+    _sync(client, [_entry(f"gate-row-{rows[0]['id']:06d}", "2026-12-21T04:00:00Z",
+                          receipt_id=rows[0]["id"], amount=12.5)])
     assert client.post(f"{_LIST}/{rows[0]['id']}/done").status_code == 200
     assert client.get(_LIST).json() == []
 
@@ -151,6 +157,9 @@ def test_receipt_done_is_owner_only_image_shared(usersdb, monkeypatch, tmp_path)
     assert yi.post(f"{_LIST}/{rid}/done").status_code == 404
     r = yi.get(f"{_LIST}/{rid}/image")       # 家人互看: 乙看甲的图也 200
     assert r.status_code == 200 and r.headers["content-type"].startswith("image/")
+    # 收档闸 (1.18.17): 账行先落 (谁记的都行 —— 图全家互看, 甲收档)
+    _sync(yi, [_entry(f"gate-row-{rid:06d}", "2026-12-21T04:00:00Z",
+                      receipt_id=rid, amount=12.5)])
     assert jia.post(f"{_LIST}/{rid}/done").status_code == 200   # 主人照常
 
 
